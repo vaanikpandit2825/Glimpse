@@ -43,6 +43,7 @@ import com.google.firebase.database.ValueEventListener
 import kotlinx.coroutines.delay
 import java.text.DateFormat
 import java.util.Date
+import com.example.glimpse.firebase.GlimpseMessagingService
 
 private val RecipientRed = Color(0xFFDC3545)
 private val RecipientPurple = Color(0xFF4F46E5)
@@ -61,6 +62,9 @@ fun SosRecipientScreen(
     senderUid: String,
     eventId: String
 ) {
+
+    val context = LocalContext.current
+
     val auth = remember {
         FirebaseAuth.getInstance()
     }
@@ -397,6 +401,30 @@ fun SosRecipientScreen(
         val authorizedEvent =
             contactAccepted && event != null
 
+        LaunchedEffect(
+            uid,
+            event?.status,
+            acknowledgedBy,
+            authorizedEvent
+        ) {
+            val recipientUid = uid ?: return@LaunchedEffect
+            if (auth.currentUser?.uid != recipientUid) return@LaunchedEffect
+            if (
+                authorizedEvent &&
+                (
+                        !acknowledgedBy.isNullOrBlank() ||
+                                event?.status in listOf("cancelled", "canceled", "resolved")
+                        )
+            ) {
+                GlimpseMessagingService.suppressSosNotifications(
+                    context,
+                    recipientUid,
+                    senderUid,
+                    eventId
+                )
+            }
+        }
+
         val activeEvent =
             authorizedEvent && event?.status == "active"
 
@@ -683,6 +711,14 @@ fun SosRecipientScreen(
                                     active && detailsLoading,
                                 active = active
                             )
+
+                            if (active && contactAccepted) {
+                                SosCallbackButton(
+                                    senderUid = senderUid,
+                                    eventId = eventId,
+                                    enabled = connected && uid != null
+                                )
+                            }
 
                             RecipientInfoCard(
                                 title = "SOS activated",
