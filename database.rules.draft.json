@@ -211,10 +211,11 @@
     },
     "sosEvents": {
       "$senderUid": {
+        ".read": "auth != null && auth.uid === $senderUid",
         ".indexOn": ["status"],
         "$eventId": {
           ".read": "auth != null && (auth.uid === $senderUid || (data.child('recipientUids').child(auth.uid).val() === true && root.child('emergencyContacts').child($senderUid).child(auth.uid).child('status').val() === 'accepted'))",
-          ".write": "auth != null && auth.uid === $senderUid && !data.exists() && newData.exists() && newData.child('id').val() === $eventId && newData.child('userUid').val() === $senderUid && newData.child('status').val() === 'active' && newData.child('createdAt').isNumber() && newData.child('createdAt').val() >= now - 300000 && newData.child('createdAt').val() <= now + 30000 && newData.child('updatedAt').val() === newData.child('createdAt').val() && newData.child('recipientUids').hasChildren()",
+          ".write": false,
           ".validate": "newData.hasChildren(['id','userUid','createdAt','updatedAt','status','recipientUids'])",
           "id": {
             ".validate": "newData.isString() && newData.val() === $eventId"
@@ -291,6 +292,18 @@
         }
       }
     },
+    "sosPublicStatus": {
+      "$senderUid": {
+        "$eventId": {
+          ".read": "auth != null && auth.uid === $senderUid && root.child('sosEvents').child($senderUid).child($eventId).child('userUid').val() === auth.uid",
+          ".write": false
+        }
+      }
+    },
+    "sosEscalationState": {
+      ".read": false,
+      ".write": false
+    },
     "sosPhoneSettings": {
       ".read": false,
       ".write": false
@@ -312,6 +325,27 @@
         "$eventId": {
           ".read": "auth != null && (auth.uid === $senderUid || (root.child('sosEvents').child($senderUid).child($eventId).child('recipientUids').child(auth.uid).val() === true && root.child('emergencyContacts').child($senderUid).child(auth.uid).child('status').val() === 'accepted'))",
           ".write": false
+        }
+      }
+    },
+    "sosLocations": {
+      "$senderUid": {
+        "$eventId": {
+          ".read": "auth != null && auth.uid === $senderUid && root.child('sosEvents').child($senderUid).child($eventId).child('status').val() === 'active'",
+          ".write": "auth != null && auth.uid === $senderUid && newData.exists() && root.child('sosEvents').child($senderUid).child($eventId).child('id').val() === $eventId && root.child('sosEvents').child($senderUid).child($eventId).child('userUid').val() === $senderUid && root.child('sosEvents').child($senderUid).child($eventId).child('status').val() === 'active'",
+          ".validate": "newData.hasChildren(['latitude','longitude','timestamp']) && newData.child('timestamp').isNumber() && newData.child('timestamp').val() >= now - 60000 && newData.child('timestamp').val() <= now + 30000 && (!data.exists() || newData.child('timestamp').val() > data.child('timestamp').val())",
+          "latitude": {
+            ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+          },
+          "longitude": {
+            ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+          },
+          "timestamp": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       }
     },
