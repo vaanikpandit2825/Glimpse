@@ -1,9 +1,12 @@
 package com.example.glimpse.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -13,32 +16,36 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
-import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.LocationOn
-import androidx.compose.material.icons.outlined.NotificationsActive
-import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.navigation.NavController
+import com.example.glimpse.Location.SosLocationService
+import com.example.glimpse.firebase.GlimpseDatabase
 import com.example.glimpse.firebase.SOSRepository
 import com.example.glimpse.model.SOSEvent
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.DataSnapshot
+import com.google.firebase.database.DatabaseError
+import com.google.firebase.database.ValueEventListener
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
-import androidx.compose.ui.platform.LocalContext
-import com.example.glimpse.ui.screens.vibrate
-import kotlinx.coroutines.delay
-import androidx.compose.foundation.clickable
+import java.text.DateFormat
+import java.util.Date
 private val SafetyPurple = Color(0xFF4F46E5)
 private val SafetyPurpleSoft = Color(0xFFEDEBFF)
 private val SafetyRed = Color(0xFFDC3545)
@@ -47,809 +54,1020 @@ private val SafetyInk = Color(0xFF111827)
 private val SafetyMuted = Color(0xFF6B7280)
 private val SafetyBackground = Color(0xFFF8F9FC)
 private val SafetyBorder = Color(0xFFE7E9F0)
-
-private enum class SosScreenState {
+private val SafetyGreen = Color(0xFF15803D)
+private enum class SenderSafetyState {
+    Loading,
     Ready,
     Countdown,
-    LoadingIncoming,
     Creating,
-    CreateFailed,
-    Active
+    Active,
+    Failed
 }
-
 @Composable
 fun SafetyScreen(
     navController: NavController,
     incomingSenderUid: String? = null,
-    incomingEventId: String?=null
+    incomingEventId: String? = null
 ) {
-    val sosRepository = remember { SOSRepository() }
     val context = LocalContext.current
-    var screenState by remember {
-        mutableStateOf(
-            if(!incomingSenderUid.isNullOrBlank() &&
-                    !incomingEventId.isNullOrBlank()
-                ) {
-                SosScreenState.LoadingIncoming
-            }
-            else{
-                SosScreenState.Ready
-            }
-        )
+    val auth = remember { FirebaseAuth.getInstance() }
+    val database = remember { GlimpseDatabase.instance }
+    val repository = remember { SOSRepository() }
+    var currentUid by remember {
+        mutableStateOf(auth.currentUser?.uid)
     }
-    var countdown by remember { mutableIntStateOf(3) }
-    var sosEvent by remember { mutableStateOf<SOSEvent?>(null) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        vibrate(context, 100L)
-    }
-
-    BackHandler(enabled = screenState != SosScreenState.Ready) {
-        when (screenState) {
-            SosScreenState.Countdown,
-            SosScreenState.CreateFailed -> {
-                screenState = SosScreenState.Ready
-                errorMessage = null
-            }
-            SosScreenState.LoadingIncoming -> {
-                // No action while loading
-            }
-
-            SosScreenState.Active -> {
-                screenState = SosScreenState.Ready
-                sosEvent = null
-            }
-
-            SosScreenState.Creating,
-            SosScreenState.Ready -> Unit
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener {
+            currentUid = it.currentUser?.uid
+        }
+        auth.addAuthStateListener(listener)
+        onDispose {
+            auth.removeAuthStateListener(listener)
         }
     }
-
-    LaunchedEffect(incomingSenderUid, incomingEventId) {
-        if (
-            !incomingSenderUid.isNullOrBlank() &&
-            !incomingEventId.isNullOrBlank()
-        ) {
-            sosRepository.getSosEvent(
-                senderUid = incomingSenderUid,
-                eventId = incomingEventId,
-                onSuccess = { event ->
-                    sosEvent = event
-                    errorMessage = null
-                    screenState = SosScreenState.Active
-                    vibrate(context, 250L)
-                },
-                onFailure = { error ->
-                    errorMessage = error.localizedMessage
-                        ?: "Could not load the saved SOS event."
-                    screenState = SosScreenState.CreateFailed
-                }
-            )
+    key(currentUid) {
+        val uid = currentUid
+        var state by remember {
+            mutableStateOf(SenderSafetyState.Loading)
         }
-    }
-
-
-    LaunchedEffect(screenState) {
-        if (screenState == SosScreenState.Countdown) {
-            for (seconds in 3 downTo 1) {
-                countdown = seconds
-                delay(1000L)
-            }
-            screenState = SosScreenState.Creating
+        var activeEvent by remember {
+            mutableStateOf<SOSEvent?>(null)
         }
-    }
-
-
-
-    LaunchedEffect(screenState) {
-        if (
-            screenState == SosScreenState.Creating &&
-            incomingSenderUid.isNullOrBlank() &&
-            incomingEventId.isNullOrBlank()
-        ) {
-            sosRepository.createSosevents(
-                onSuccess = { event ->
-                    sosEvent = event
-                    errorMessage = null
-                    screenState = SosScreenState.Active
-                },
-                onFailure = { error ->
-                    errorMessage = error.localizedMessage
-                        ?: "Couldn't save the SOS. Please try again."
-                    screenState = SosScreenState.CreateFailed
-                }
-            )
+        var countdown by remember {
+            mutableIntStateOf(3)
         }
-    }
-
-    Scaffold(
-        containerColor = SafetyBackground,
-        topBar = {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(SafetyBackground)
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
+        var errorMessage by remember {
+            mutableStateOf("")
+        }
+        var statusMessage by remember {
+            mutableStateOf("")
+        }
+        var trackingRequested by remember {
+            mutableStateOf(false)
+        }
+        var connected by remember {
+            mutableStateOf(false)
+        }
+        var acknowledgedBy by remember {
+            mutableStateOf<String?>(null)
+        }
+        var acknowledgmentMethod by remember {
+            mutableStateOf("")
+        }
+        var acknowledgmentAvailable by remember {
+            mutableStateOf(false)
+        }
+        var closingEvent by remember {
+            mutableStateOf(false)
+        }
+        var confirmationAction by remember {
+            mutableStateOf<String?>(null)
+        }
+        var reloadKey by remember {
+            mutableIntStateOf(0)
+        }
+        var activeEventCount by remember {
+            mutableIntStateOf(0)
+        }
+        var pendingCreation by remember {
+            mutableStateOf(false)
+        }
+        fun hasLocationPermission(): Boolean {
+            val fine = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            val coarse = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            return fine || coarse
+        }
+        fun requestEmergencyTracking(event: SOSEvent) {
+            if (
+                auth.currentUser?.uid != event.userUid ||
+                event.status != "active"
             ) {
-                IconButton(
-                    enabled = screenState != SosScreenState.Creating,
-                    onClick = {
-                        when (screenState) {
-                            SosScreenState.Ready -> navController.popBackStack()
-
-                            SosScreenState.Countdown,
-
-                            SosScreenState.LoadingIncoming -> {
-
+                return
+            }
+            trackingRequested = SosLocationService.start(
+                context = context,
+                senderUid = event.userUid,
+                eventId = event.id
+            )
+            statusMessage = if (trackingRequested) {
+                "Emergency tracking requested. Check the tracking notification for upload status."
+            } else {
+                "Emergency tracking could not start. Check location permissions and resume tracking."
+            }
+        }
+        val permissionLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.RequestMultiplePermissions()
+        ) {
+            val event = activeEvent
+            if (event != null && hasLocationPermission()) {
+                requestEmergencyTracking(event)
+            } else {
+                statusMessage =
+                    "Location permission is unavailable. SOS remains active, but live tracking may be unavailable."
+            }
+        }
+        DisposableEffect(database) {
+            val reference = database.getReference(".info/connected")
+            val listener = object : ValueEventListener {
+                override fun onDataChange(snapshot: DataSnapshot) {
+                    connected = snapshot.getValue(Boolean::class.java) == true
+                }
+                override fun onCancelled(error: DatabaseError) {
+                    connected = false
+                }
+            }
+            reference.addValueEventListener(listener)
+            onDispose {
+                reference.removeEventListener(listener)
+            }
+        }
+        DisposableEffect(uid, reloadKey) {
+            if (uid == null) {
+                state = SenderSafetyState.Failed
+                errorMessage = "Please log in to use Emergency SOS."
+                onDispose {}
+            } else {
+                val query = database.getReference("sosEvents")
+                    .child(uid)
+                    .orderByChild("status")
+                    .equalTo("active")
+                val listener = object : ValueEventListener {
+                    override fun onDataChange(snapshot: DataSnapshot) {
+                        if (auth.currentUser?.uid != uid) {
+                            return
+                        }
+                        val events = snapshot.children.mapNotNull { child ->
+                            runCatching {
+                                child.getValue(SOSEvent::class.java)
+                            }.getOrNull()?.takeIf {
+                                it.id == child.key &&
+                                        it.userUid == uid &&
+                                        it.status == "active"
                             }
-
-                            SosScreenState.CreateFailed -> {
-                                screenState = SosScreenState.Ready
-                                errorMessage = null
+                        }
+                        activeEventCount = events.size
+                        val event = events.firstOrNull {
+                            it.id == activeEvent?.id
+                        } ?: events.maxByOrNull {
+                            it.createdAt
+                        }
+                        if (event != null) {
+                            activeEvent = event
+                            if (!pendingCreation) {
+                                state = SenderSafetyState.Active
                             }
-
-                            SosScreenState.Active -> {
-                                screenState = SosScreenState.Ready
-                                sosEvent = null
+                        } else if (!pendingCreation) {
+                            activeEvent = null
+                            trackingRequested = false
+                            if (state != SenderSafetyState.Countdown) {
+                                state = SenderSafetyState.Ready
                             }
-
-                            SosScreenState.Creating -> Unit
                         }
                     }
-                ) {
-                    Icon(
-                        Icons.Outlined.ArrowBack,
-                        contentDescription = "Back",
-                        tint = SafetyInk
-                    )
+                    override fun onCancelled(error: DatabaseError) {
+                        errorMessage = error.message
+                        if (activeEvent == null) {
+                            state = SenderSafetyState.Failed
+                        }
+                    }
                 }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Safety",
-                        color = SafetyInk,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "Your emergency space",
-                        color = SafetyMuted,
-                        fontSize = 12.sp
-                    )
+                query.addValueEventListener(listener)
+                onDispose {
+                    query.removeEventListener(listener)
                 }
-
-                Icon(
-                    Icons.Outlined.Shield,
-                    contentDescription = null,
-                    tint = SafetyPurple,
-                    modifier = Modifier
-                        .padding(end = 12.dp)
-                        .size(25.dp)
-                )
             }
         }
-    ) { innerPadding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(Modifier.height(10.dp))
-
-            PreviewNotice(
-                message = when (screenState) {
-                    SosScreenState.Ready ->
-                        "Hold to begin · Nothing is sent yet"
-
-                    SosScreenState.Countdown ->
-                        "Countdown running · You can still cancel"
-
-                    SosScreenState.LoadingIncoming ->
-                        "Loading Emergency Details..."
-
-                    SosScreenState.Creating ->
-                        "Saving your SOS to Firebase…"
-
-                    SosScreenState.CreateFailed ->
-                        "SOS was not saved · Please retry"
-
-                    SosScreenState.Active ->
-                        "SOS record saved · Contact alerts not configured"
+        val eventId = activeEvent?.id
+        DisposableEffect(uid, eventId) {
+            acknowledgedBy = null
+            acknowledgmentMethod = ""
+            acknowledgmentAvailable = false
+            if (uid == null || eventId == null) {
+                onDispose {}
+            } else {
+                val reference = database.getReference("sosAcknowledgements")
+                    .child(uid)
+                    .child(eventId)
+                val listener = object : ValueEventListener {
+                    override fun onDataChange(snapshot: DataSnapshot) {
+                        if (
+                            auth.currentUser?.uid != uid ||
+                            activeEvent?.id != eventId
+                        ) {
+                            return
+                        }
+                        acknowledgedBy = snapshot.child("acknowledgedBy")
+                            .getValue(String::class.java)
+                        acknowledgmentMethod = snapshot.child("method")
+                            .getValue(String::class.java).orEmpty()
+                        acknowledgmentAvailable = true
+                    }
+                    override fun onCancelled(error: DatabaseError) {
+                        acknowledgmentAvailable = false
+                    }
                 }
-            )
-
-            Spacer(Modifier.height(22.dp))
-
-            when (screenState) {
-                SosScreenState.Ready -> ReadyContent(
-                    onHoldComplete = {
-                        countdown = 3
-                        errorMessage = null
-                        screenState = SosScreenState.Countdown
-                    },
-                    onEmergencyContacts = {
-                        navController.navigate("emergencyContacts") {
+                reference.addValueEventListener(listener)
+                onDispose {
+                    reference.removeEventListener(listener)
+                }
+            }
+        }
+        LaunchedEffect(uid, eventId, state) {
+            if (
+                state == SenderSafetyState.Active &&
+                activeEvent != null
+            ) {
+                if (hasLocationPermission()) {
+                    requestEmergencyTracking(activeEvent!!)
+                } else {
+                    trackingRequested = false
+                    statusMessage =
+                        "Grant location permission to enable emergency tracking."
+                }
+            }
+        }
+        LaunchedEffect(state) {
+            if (state == SenderSafetyState.Countdown) {
+                countdown = 3
+                while (countdown > 0) {
+                    delay(1000)
+                    countdown--
+                }
+                if (state == SenderSafetyState.Countdown) {
+                    if (
+                        !connected ||
+                        auth.currentUser?.uid != uid ||
+                        uid == null
+                    ) {
+                        errorMessage =
+                            "Internet connection and login are required to activate SOS."
+                        state = SenderSafetyState.Failed
+                        return@LaunchedEffect
+                    }
+                    if (activeEvent != null) {
+                        state = SenderSafetyState.Active
+                        return@LaunchedEffect
+                    }
+                    pendingCreation = true
+                    state = SenderSafetyState.Creating
+                    repository.createSosevents(
+                        onSuccess = { event ->
+                            pendingCreation = false
+                            if (auth.currentUser?.uid == uid) {
+                                activeEvent = event
+                                state = SenderSafetyState.Active
+                            }
+                        },
+                        onFailure = { error ->
+                            pendingCreation = false
+                            errorMessage = error.localizedMessage
+                                ?: "SOS activation failed."
+                            state = if (activeEvent != null) {
+                                SenderSafetyState.Active
+                            } else {
+                                SenderSafetyState.Failed
+                            }
+                        }
+                    )
+                }
+            }
+        }
+        fun leaveSafetyScreen() {
+            when (state) {
+                SenderSafetyState.Countdown -> {
+                    state = SenderSafetyState.Ready
+                }
+                SenderSafetyState.Creating -> {
+                    statusMessage =
+                        "Please wait while SOS activation is being confirmed."
+                }
+                else -> {
+                    if (!navController.popBackStack()) {
+                        navController.navigate("home") {
                             launchSingleTop = true
                         }
                     }
-                )
-
-                SosScreenState.Countdown -> CountdownContent(
-                    seconds = countdown,
-                    onCancel = {
-                        screenState = SosScreenState.Ready
-                    }
-                )
-
-                SosScreenState.Creating -> CreatingSosContent()
-
-                SosScreenState.LoadingIncoming -> LoadingIncomingContent()
-
-                SosScreenState.CreateFailed -> SosFailureContent(
-                    message = errorMessage ?: "Couldn't save the SOS.",
-                    onRetry = {
-                        errorMessage = null
-                        screenState = SosScreenState.Creating
-                    },
-                    onCancel = {
-                        errorMessage = null
-                        screenState = SosScreenState.Ready
-                    }
-                )
-
-                SosScreenState.Active -> ActiveSosContent(
-                    event = sosEvent,
-                    onDone = {
-                        screenState = SosScreenState.Ready
-                        sosEvent = null
-                    }
-                )
+                }
             }
         }
-    }
-}
-
-@Composable
-private fun PreviewNotice(message: String) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(SafetyPurpleSoft)
-            .padding(horizontal = 13.dp, vertical = 11.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            Icons.Outlined.Shield,
-            contentDescription = null,
-            tint = SafetyPurple,
-            modifier = Modifier.size(19.dp)
-        )
-
-        Spacer(Modifier.size(9.dp))
-
-        Text(
-            text = message,
-            color = SafetyPurple,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-@Composable
-private fun ReadyContent(
-    onHoldComplete: () -> Unit,
-    onEmergencyContacts: () -> Unit
-) {
-    var isHolding by remember { mutableStateOf(false) }
-
-    val holdProgress by animateFloatAsState(
-        targetValue = if (isHolding) 1f else 0f,
-        animationSpec = tween(1500),
-        label = "sosHoldProgress"
-    )
-
-    Text(
-        text = "Need help?",
-        color = SafetyInk,
-        fontSize = 28.sp,
-        fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center
-    )
-
-    Spacer(Modifier.height(8.dp))
-
-    Text(
-        text = "Press and hold to start the SOS flow. You can still cancel before the final step.",
-        color = SafetyMuted,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
-        textAlign = TextAlign.Center,
-        modifier = Modifier.padding(horizontal = 8.dp)
-    )
-
-    Spacer(Modifier.height(30.dp))
-
-    Box(
-        modifier = Modifier
-            .size(178.dp)
-            .clip(CircleShape)
-            .background(SafetyRedSoft)
-            .border(1.dp, Color(0xFFF7C9D0), CircleShape),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(142.dp)
-                .clip(CircleShape)
-                .background(SafetyRed)
-                .pointerInput(onHoldComplete) {
-                    detectTapGestures(
-                        onPress = {
-                            isHolding = true
-
-                            val releasedEarly = withTimeoutOrNull(1500L) {
-                                tryAwaitRelease()
-                                true
-                            }
-
-                            isHolding = false
-
-                            if (releasedEarly == null) {
-                                onHoldComplete()
-                            }
+        BackHandler {
+            leaveSafetyScreen()
+        }
+        confirmationAction?.let { action ->
+            AlertDialog(
+                onDismissRequest = {
+                    if (!closingEvent) {
+                        confirmationAction = null
+                    }
+                },
+                title = {
+                    Text(
+                        if (action == "cancel") {
+                            "Cancel emergency?"
+                        } else {
+                            "Resolve emergency?"
                         }
                     )
                 },
+                text = {
+                    Text(
+                        if (action == "cancel") {
+                            "Cancel this SOS if it was activated accidentally. Emergency tracking and further escalation will be stopped."
+                        } else {
+                            "Confirm that you are safe. Emergency tracking and further escalation will be stopped."
+                        }
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        enabled = !closingEvent && connected,
+                        onClick = {
+                            val event = activeEvent ?: return@TextButton
+                            if (auth.currentUser?.uid != event.userUid) {
+                                return@TextButton
+                            }
+                            closingEvent = true
+                            confirmationAction = null
+                            val onSuccess: () -> Unit = {
+                                closingEvent = false
+                                statusMessage = if (action == "cancel") {
+                                    "SOS cancelled."
+                                } else {
+                                    "SOS resolved."
+                                }
+                                trackingRequested = false
+                                if (activeEvent?.id == event.id) {
+                                    activeEvent = null
+                                    state = SenderSafetyState.Loading
+                                }
+                                reloadKey++
+                            }
+                            val onFailure: (Exception) -> Unit = { error ->
+                                closingEvent = false
+                                errorMessage = error.localizedMessage
+                                    ?: "Unable to end SOS."
+                            }
+                            if (action == "cancel") {
+                                repository.cancelSosEvent(
+                                    eventId = event.id,
+                                    onSuccess = onSuccess,
+                                    onFailure = onFailure
+                                )
+                            } else {
+                                repository.resolveSosEvent(
+                                    eventId = event.id,
+                                    onSuccess = onSuccess,
+                                    onFailure = onFailure
+                                )
+                            }
+                        }
+                    ) {
+                        Text(
+                            if (action == "cancel") {
+                                "Cancel SOS"
+                            } else {
+                                "Resolve SOS"
+                            },
+                            color = SafetyRed
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = {
+                            confirmationAction = null
+                        }
+                    ) {
+                        Text("Keep SOS active")
+                    }
+                }
+            )
+        }
+        Scaffold(
+            containerColor = SafetyBackground,
+            topBar = {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .statusBarsPadding()
+                        .padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(
+                        onClick = {
+                            leaveSafetyScreen()
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.ArrowBack,
+                            contentDescription = "Back",
+                            tint = SafetyInk
+                        )
+                    }
+                    Column {
+                        Text(
+                            text = "Emergency SOS",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SafetyInk
+                        )
+                        Text(
+                            text = "Your safety comes first",
+                            fontSize = 13.sp,
+                            color = SafetyMuted
+                        )
+                    }
+                }
+            }
+        ) { padding ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .verticalScroll(rememberScrollState())
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (!connected) {
+                    SenderStatusCard(
+                        title = "Connection unavailable",
+                        description =
+                            "Emergency status may be outdated. Internet access is required for new alerts and status changes.",
+                        accent = SafetyRed
+                    )
+                }
+                if (errorMessage.isNotBlank()) {
+                    SenderStatusCard(
+                        title = "Attention required",
+                        description = errorMessage,
+                        accent = SafetyRed
+                    )
+                    TextButton(
+                        onClick = {
+                            errorMessage = ""
+                        }
+                    ) {
+                        Text("Dismiss")
+                    }
+                }
+                when (state) {
+                    SenderSafetyState.Loading -> {
+                        Spacer(Modifier.height(60.dp))
+                        CircularProgressIndicator(
+                            color = SafetyPurple
+                        )
+                        Text(
+                            "Checking emergency status...",
+                            color = SafetyMuted
+                        )
+                        OutlinedButton(
+                            onClick = {
+                                reloadKey++
+                            }
+                        ) {
+                            Text("Refresh status")
+                        }
+                    }
+                    SenderSafetyState.Ready -> {
+                        SenderReadyContent(
+                            enabled = connected &&
+                                    uid != null &&
+                                    !closingEvent &&
+                                    !pendingCreation,
+                            onActivate = {
+                                errorMessage = ""
+                                statusMessage = ""
+                                state = SenderSafetyState.Countdown
+                            },
+                            onManageContacts = {
+                                navController.navigate("emergencyContacts")
+                            }
+                        )
+                        if (statusMessage.isNotBlank()) {
+                            SenderStatusCard(
+                                title = "Emergency status",
+                                description = statusMessage,
+                                accent = SafetyGreen
+                            )
+                        }
+                    }
+                    SenderSafetyState.Countdown -> {
+                        Spacer(Modifier.height(40.dp))
+                        Box(
+                            modifier = Modifier
+                                .size(200.dp)
+                                .background(
+                                    SafetyRedSoft,
+                                    CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = countdown.toString(),
+                                fontSize = 82.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = SafetyRed
+                            )
+                        }
+                        Text(
+                            text = "Activating SOS",
+                            fontSize = 25.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = SafetyInk
+                        )
+                        Text(
+                            text = "Your selected emergency contacts will be alerted.",
+                            color = SafetyMuted,
+                            textAlign = TextAlign.Center
+                        )
+                        Button(
+                            onClick = {
+                                state = SenderSafetyState.Ready
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SafetyRed
+                            )
+                        ) {
+                            Text("Cancel countdown")
+                        }
+                    }
+                    SenderSafetyState.Creating -> {
+                        Spacer(Modifier.height(60.dp))
+                        CircularProgressIndicator(
+                            color = SafetyRed
+                        )
+                        Text(
+                            "Activating emergency SOS...",
+                            fontWeight = FontWeight.Bold,
+                            color = SafetyInk
+                        )
+                        Text(
+                            "Waiting for Firebase to confirm your emergency.",
+                            textAlign = TextAlign.Center,
+                            color = SafetyMuted
+                        )
+                    }
+                    SenderSafetyState.Active -> {
+                        val event = activeEvent
+                        if (event != null) {
+                            SenderActiveContent(
+                                event = event,
+                                connected = connected,
+                                acknowledged = acknowledgedBy != null,
+                                acknowledgmentAvailable = acknowledgmentAvailable,
+                                acknowledgmentMethod = acknowledgmentMethod,
+                                trackingRequested = trackingRequested,
+                                trackingMessage = statusMessage,
+                                closingEvent = closingEvent,
+                                onResumeTracking = {
+                                    if (hasLocationPermission()) {
+                                        requestEmergencyTracking(event)
+                                    } else {
+                                        permissionLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.ACCESS_FINE_LOCATION,
+                                                Manifest.permission.ACCESS_COARSE_LOCATION
+                                            )
+                                        )
+                                    }
+                                },
+                                onCancel = {
+                                    confirmationAction = "cancel"
+                                },
+                                onResolve = {
+                                    confirmationAction = "resolve"
+                                },
+                                onReturnHome = {
+                                    leaveSafetyScreen()
+                                }
+                            )
+                            SosEscalationStatusCard(
+                                senderUid = event.userUid,
+                                eventId = event.id,
+                                connected = connected,
+                                acknowledged = acknowledgedBy != null,
+                                acknowledgmentAvailable = acknowledgmentAvailable
+                            )
+                            if (activeEventCount > 1) {
+                                SenderStatusCard(
+                                    title = "Multiple active emergencies",
+                                    description =
+                                        "More than one SOS is active. Ending this emergency will display the next active event.",
+                                    accent = SafetyRed
+                                )
+                            }
+                        }
+                    }
+                    SenderSafetyState.Failed -> {
+                        Spacer(Modifier.height(30.dp))
+                        Icon(
+                            imageVector = Icons.Default.Shield,
+                            contentDescription = null,
+                            tint = SafetyRed,
+                            modifier = Modifier.size(64.dp)
+                        )
+                        Text(
+                            "Unable to confirm SOS status",
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.Bold,
+                            textAlign = TextAlign.Center,
+                            color = SafetyInk
+                        )
+                        Button(
+                            enabled = connected && !pendingCreation,
+                            onClick = {
+                                errorMessage = ""
+                                state = SenderSafetyState.Loading
+                                reloadKey++
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = SafetyPurple
+                            )
+                        ) {
+                            Text("Refresh emergency status")
+                        }
+                        OutlinedButton(
+                            onClick = {
+                                navController.navigate("emergencyContacts")
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Manage emergency contacts")
+                        }
+                    }
+                }
+                Spacer(Modifier.height(20.dp))
+            }
+        }
+    }
+}
+@Composable
+private fun SenderReadyContent(
+    enabled: Boolean,
+    onActivate: () -> Unit,
+    onManageContacts: () -> Unit
+) {
+    var holding by remember {
+        mutableStateOf(false)
+    }
+    val latestActivate by rememberUpdatedState(onActivate)
+    val progress by animateFloatAsState(
+        targetValue = if (holding) 1f else 0f,
+        animationSpec = tween(
+            durationMillis = if (holding) 1500 else 200
+        ),
+        label = "sosHoldProgress"
+    )
+    Spacer(Modifier.height(12.dp))
+    Box(
+        modifier = Modifier.size(228.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        CircularProgressIndicator(
+            progress = { progress },
+            modifier = Modifier.fillMaxSize(),
+            color = SafetyRed,
+            trackColor = SafetyRedSoft,
+            strokeWidth = 8.dp
+        )
+        Box(
+            modifier = Modifier
+                .size(198.dp)
+                .background(
+                    if (enabled) SafetyRed else SafetyMuted,
+                    CircleShape
+                )
+                .pointerInput(enabled) {
+                    if (enabled) {
+                        detectTapGestures(
+                            onPress = {
+                                holding = true
+                                try {
+                                    val released = withTimeoutOrNull(1500L) {
+                                        tryAwaitRelease()
+                                    }
+                                    if (released == null) {
+                                        latestActivate()
+                                    }
+                                } finally {
+                                    holding = false
+                                }
+                            }
+                        )
+                    }
+                },
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    text = "SOS",
-                    color = Color.White,
-                    fontSize = 35.sp,
-                    fontWeight = FontWeight.ExtraBold
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(
+                    imageVector = Icons.Default.NotificationsActive,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(40.dp)
                 )
                 Text(
-                    text = "HOLD",
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 2.sp
+                    text = "SOS",
+                    fontSize = 46.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White
+                )
+                Text(
+                    text = "Hold to activate",
+                    fontSize = 13.sp,
+                    color = Color.White
                 )
             }
         }
     }
-
-    Spacer(Modifier.height(18.dp))
-
-    LinearProgressIndicator(
-        progress = { holdProgress },
-        modifier = Modifier
-            .fillMaxWidth(0.62f)
-            .height(4.dp)
-            .clip(CircleShape),
-        color = SafetyRed,
-        trackColor = SafetyBorder
-    )
-
-    Spacer(Modifier.height(8.dp))
-
     Text(
-        text = if (isHolding) "Keep holding…" else "Hold for 1.5 seconds",
-        color = SafetyMuted,
-        fontSize = 12.sp
-    )
-
-    Spacer(Modifier.height(30.dp))
-
-    InfoCard(
-        icon = {
-            Icon(
-                Icons.Outlined.LocationOn,
-                contentDescription = null,
-                tint = SafetyPurple
-            )
-        },
-        title = "Location sharing",
-        description = "Your latest saved location will be included if available."
-    )
-
-    Spacer(Modifier.height(12.dp))
-
-    InfoCard(
-        icon = {
-            Icon(
-                Icons.Outlined.NotificationsActive,
-                contentDescription = null,
-                tint = SafetyPurple
-            )
-        },
-        title = "Emergency Contacts",
-        description = "Add and manage your trusted emergency contacts.",
-        onClick = onEmergencyContacts
-    )
-}
-
-@Composable
-private fun CountdownContent(
-    seconds: Int,
-    onCancel: () -> Unit
-) {
-    Spacer(Modifier.height(22.dp))
-
-    Box(
-        modifier = Modifier
-            .size(112.dp)
-            .clip(CircleShape)
-            .background(SafetyRedSoft),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = seconds.toString(),
-            color = SafetyRed,
-            fontSize = 48.sp,
-            fontWeight = FontWeight.Bold
-        )
-    }
-
-    Spacer(Modifier.height(24.dp))
-
-    Text(
-        text = "Cancel if this was accidental",
-        color = SafetyInk,
+        text = "Emergency assistance",
         fontSize = 23.sp,
         fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center
+        color = SafetyInk
     )
-
-    Spacer(Modifier.height(10.dp))
-
     Text(
-        text = "No SOS record is created until the countdown finishes.",
+        text =
+            "Press and hold the SOS button for 1.5 seconds to alert your trusted emergency contacts.",
         color = SafetyMuted,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
         textAlign = TextAlign.Center
     )
-
-    Spacer(Modifier.height(28.dp))
-
+    SenderStatusCard(
+        title = "Emergency alerts",
+        description =
+            "Your selected contacts receive emergency alerts. Unanswered emergencies can escalate to automated calls when configured.",
+        accent = SafetyRed
+    )
+    SenderStatusCard(
+        title = "Emergency location",
+        description =
+            "Your location is shared during an active emergency when GPS, permissions and internet access are available.",
+        accent = SafetyPurple
+    )
+    OutlinedButton(
+        onClick = onManageContacts,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Text(
+            "Manage emergency contacts",
+            color = SafetyPurple
+        )
+    }
+    Text(
+        text = "GLIMPSE is not a replacement for emergency services.",
+        fontSize = 12.sp,
+        color = SafetyMuted,
+        textAlign = TextAlign.Center
+    )
+}
+@Composable
+private fun SenderActiveContent(
+    event: SOSEvent,
+    connected: Boolean,
+    acknowledged: Boolean,
+    acknowledgmentAvailable: Boolean,
+    acknowledgmentMethod: String,
+    trackingRequested: Boolean,
+    trackingMessage: String,
+    closingEvent: Boolean,
+    onResumeTracking: () -> Unit,
+    onCancel: () -> Unit,
+    onResolve: () -> Unit,
+    onReturnHome: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(100.dp)
+            .background(
+                if (acknowledged) {
+                    Color(0xFFE8F5E9)
+                } else {
+                    SafetyRedSoft
+                },
+                CircleShape
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = if (acknowledged) {
+                Icons.Default.CheckCircle
+            } else {
+                Icons.Default.NotificationsActive
+            },
+            contentDescription = null,
+            tint = if (acknowledged) {
+                SafetyGreen
+            } else {
+                SafetyRed
+            },
+            modifier = Modifier.size(52.dp)
+        )
+    }
+    Text(
+        text = "SOS Active",
+        fontSize = 30.sp,
+        fontWeight = FontWeight.Bold,
+        color = SafetyRed
+    )
+    Text(
+        text = "Your emergency remains active until you cancel or resolve it.",
+        color = SafetyMuted,
+        textAlign = TextAlign.Center
+    )
+    SenderStatusCard(
+        title = "Emergency created",
+        description =
+            "${event.recipientUids.count { it.value }} selected emergency contact(s). Notification and call delivery are not yet confirmed.",
+        accent = SafetyPurple
+    )
+    SenderStatusCard(
+        title = when {
+            !connected || !acknowledgmentAvailable ->
+                "Response status unavailable"
+            acknowledged ->
+                "Emergency acknowledged"
+            else ->
+                "Waiting for acknowledgment"
+        },
+        description = when {
+            !connected ->
+                "Reconnect to confirm the latest emergency response."
+            !acknowledgmentAvailable ->
+                "Unable to confirm acknowledgment status."
+            acknowledged && acknowledgmentMethod == "voice_call" ->
+                "An emergency contact acknowledged your SOS through an automated call."
+            acknowledged ->
+                "An emergency contact acknowledged your SOS through GLIMPSE."
+            else ->
+                "No acknowledgment has been recorded yet."
+        },
+        accent = if (
+            connected &&
+            acknowledgmentAvailable &&
+            acknowledged
+        ) {
+            SafetyGreen
+        } else {
+            SafetyPurple
+        }
+    )
+    SenderStatusCard(
+        title = if (trackingRequested) {
+            "Emergency tracking requested"
+        } else {
+            "Emergency tracking"
+        },
+        description = trackingMessage.ifBlank {
+            "Location tracking status is not confirmed."
+        },
+        accent = SafetyPurple
+    )
+    SenderStatusCard(
+        title = "Last known location at activation",
+        description = if (
+            event.latitude != null &&
+            event.longitude != null
+        ) {
+            val timestamp = event.locationTimestamp ?: 0L
+            if (timestamp > 0L) {
+                val recordedTime = DateFormat
+                    .getDateTimeInstance()
+                    .format(Date(timestamp))
+                "Last recorded location: $recordedTime. Live emergency tracking may provide newer updates."
+            } else {
+                "A saved location is available, but its recording time is unknown."
+            }
+        } else {
+            "No saved location was available when this emergency started."
+        },
+        accent = SafetyPurple
+    )
+    OutlinedButton(
+        onClick = onResumeTracking,
+        enabled = !closingEvent,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.LocationOn,
+            contentDescription = null
+        )
+        Spacer(Modifier.width(8.dp))
+        Text("Resume emergency tracking")
+    }
+    if (closingEvent) {
+        LinearProgressIndicator(
+            modifier = Modifier.fillMaxWidth(),
+            color = SafetyPurple
+        )
+        Text(
+            "Waiting for emergency closure confirmation...",
+            color = SafetyMuted
+        )
+    }
     Button(
-        onClick = onCancel,
+        onClick = onResolve,
+        enabled = connected && !closingEvent,
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = SafetyRed,
-            contentColor = Color.White
+            containerColor = SafetyGreen
         )
     ) {
-        Icon(Icons.Outlined.Close, contentDescription = null)
-        Spacer(Modifier.size(8.dp))
-        Text("Cancel SOS", fontWeight = FontWeight.SemiBold)
+        Text(
+            "I am safe — Resolve SOS",
+            fontWeight = FontWeight.SemiBold
+        )
     }
-
-    Spacer(Modifier.height(12.dp))
-
-    TextButton(onClick = onCancel) {
-        Text("I'm safe — go back", color = SafetyMuted)
-    }
-}
-
-@Composable
-private fun CreatingSosContent() {
-    Spacer(Modifier.height(60.dp))
-
-    CircularProgressIndicator(
-        color = SafetyPurple,
-        modifier = Modifier.size(48.dp)
-    )
-
-    Spacer(Modifier.height(24.dp))
-
-    Text(
-        text = "Saving your SOS",
-        color = SafetyInk,
-        fontSize = 24.sp,
-        fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center
-    )
-
-    Spacer(Modifier.height(10.dp))
-
-    Text(
-        text = "Recording your emergency request in Firebase. Please keep this screen open.",
-        color = SafetyMuted,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
-        textAlign = TextAlign.Center
-    )
-}
-
-@Composable
-private fun SosFailureContent(
-    message: String,
-    onRetry: () -> Unit,
-    onCancel: () -> Unit
-) {
-    Spacer(Modifier.height(42.dp))
-
-    Icon(
-        Icons.Outlined.Close,
-        contentDescription = null,
-        tint = SafetyRed,
-        modifier = Modifier.size(48.dp)
-    )
-
-    Spacer(Modifier.height(18.dp))
-
-    Text(
-        text = "SOS wasn't saved",
-        color = SafetyInk,
-        fontSize = 24.sp,
-        fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center
-    )
-
-    Spacer(Modifier.height(10.dp))
-
-    Text(
-        text = message,
-        color = SafetyMuted,
-        fontSize = 14.sp,
-        textAlign = TextAlign.Center,
-        lineHeight = 21.sp
-    )
-
-    Spacer(Modifier.height(24.dp))
-
-    Button(
-        onClick = onRetry,
+    OutlinedButton(
+        onClick = onCancel,
+        enabled = connected && !closingEvent,
         modifier = Modifier
             .fillMaxWidth()
-            .height(52.dp),
-        shape = RoundedCornerShape(15.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = SafetyPurple
-        )
+            .height(54.dp),
+        shape = RoundedCornerShape(14.dp)
     ) {
-        Text("Retry saving SOS", fontWeight = FontWeight.SemiBold)
+        Text(
+            "Cancel SOS",
+            color = SafetyRed,
+            fontWeight = FontWeight.SemiBold
+        )
     }
-
-    TextButton(onClick = onCancel) {
-        Text("Return to safety screen", color = SafetyMuted)
+    TextButton(
+        onClick = onReturnHome,
+        enabled = !closingEvent
+    ) {
+        Text(
+            "Return without ending SOS",
+            color = SafetyPurple
+        )
     }
-}
-
-@Composable
-private fun ActiveSosContent(
-    event: SOSEvent?,
-    onDone: () -> Unit
-) {
-    Spacer(Modifier.height(22.dp))
-
-    Icon(
-        Icons.Outlined.CheckCircle,
-        contentDescription = null,
-        tint = SafetyPurple,
-        modifier = Modifier.size(64.dp)
-    )
-
-    Spacer(Modifier.height(18.dp))
-
     Text(
-        text = "SOS recorded",
-        color = SafetyInk,
-        fontSize = 26.sp,
-        fontWeight = FontWeight.Bold,
-        textAlign = TextAlign.Center
-    )
-
-    Spacer(Modifier.height(8.dp))
-
-    Text(
-        text = "Firebase confirmed that your SOS record was saved. Trusted-contact notifications have not been configured yet.",
+        text =
+            "Acknowledgment does not mean help has arrived. Contact emergency services directly when necessary.",
         color = SafetyMuted,
-        fontSize = 14.sp,
-        lineHeight = 21.sp,
+        fontSize = 12.sp,
         textAlign = TextAlign.Center
     )
-
-    Spacer(Modifier.height(24.dp))
-
-    StatusCard(
-        title = "SOS record",
-        status = "Saved",
-        detail = "ID: ${event?.id ?: "Unavailable"}"
-    )
-
-    Spacer(Modifier.height(12.dp))
-
-    val hasLocation = event?.latitude != null && event.longitude != null
-
-    StatusCard(
-        title = "Location snapshot",
-        status = if (hasLocation) "Available" else "Unavailable",
-        detail = if (hasLocation) {
-            "Coordinates: ${event!!.latitude}, ${event.longitude}"
-        } else {
-            "No coordinates were included in this SOS record."
-        }
-    )
-
-    Spacer(Modifier.height(12.dp))
-
-    StatusCard(
-        title = "Trusted contacts",
-        status = "Not notified",
-        detail = "${event?.recipientUids?.size ?: 0} connected contacts recorded as recipients. This does not mean any notification was delivered."
-    )
-
-    Spacer(Modifier.height(24.dp))
-
-    Button(
-        onClick = onDone,
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(52.dp),
-        shape = RoundedCornerShape(15.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = SafetyPurple
-        )
-    ) {
-        Text("Done", fontWeight = FontWeight.SemiBold)
-    }
 }
-
 @Composable
-private fun InfoCard(
-    icon: @Composable () -> Unit,
+private fun SenderStatusCard(
     title: String,
     description: String,
-    onClick: (() -> Unit)? = null
-){
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (onClick != null) {
-                    Modifier.clickable(onClick = onClick)
-                } else {
-                    Modifier
-                }
-            ),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color.White
-        ),
-        border = BorderStroke(1.dp, SafetyBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier.padding(16.dp),
-            verticalAlignment = Alignment.Top
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(SafetyPurpleSoft),
-                contentAlignment = Alignment.Center
-            ) {
-                icon()
-            }
-
-            Spacer(Modifier.size(12.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    color = SafetyInk,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp
-                )
-
-                Spacer(Modifier.height(4.dp))
-
-                Text(
-                    text = description,
-                    color = SafetyMuted,
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatusCard(
-    title: String,
-    status: String,
-    detail: String
+    accent: Color
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = Color.White
-        ),
-        border = BorderStroke(1.dp, SafetyBorder),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title,
-                    color = SafetyInk,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f)
-                )
-
-                Surface(
-                    shape = RoundedCornerShape(50),
-                    color = SafetyRedSoft
-                ) {
-                    Text(
-                        text = status,
-                        color = SafetyRed,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.padding(
-                            horizontal = 10.dp,
-                            vertical = 5.dp
-                        )
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(9.dp))
-
-            Text(
-                text = detail,
-                color = SafetyMuted,
-                fontSize = 12.sp,
-                lineHeight = 18.sp
-            )
-        }
-    }
-}
-
-@Composable
-private fun LoadingIncomingContent() {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .background(
+                Color.White,
+                RoundedCornerShape(16.dp)
+            )
+            .border(
+                1.dp,
+                SafetyBorder,
+                RoundedCornerShape(16.dp)
+            )
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        CircularProgressIndicator()
-
-        Spacer(modifier = Modifier.height(16.dp))
-
+        Row(
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(10.dp)
+                    .background(
+                        accent,
+                        CircleShape
+                    )
+            )
+            Spacer(Modifier.width(10.dp))
+            Text(
+                text = title,
+                color = SafetyInk,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
         Text(
-            text = "Loading emergency details...",
-            style = MaterialTheme.typography.titleMedium
-        )
-
-        Text(
-            text = "Please wait while GLIMPSE retrieves the SOS event.",
-            style = MaterialTheme.typography.bodyMedium,
-            textAlign = TextAlign.Center
+            text = description,
+            color = SafetyMuted,
+            fontSize = 14.sp,
+            lineHeight = 21.sp
         )
     }
 }
