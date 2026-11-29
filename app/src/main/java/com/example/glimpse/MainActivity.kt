@@ -1,4 +1,3 @@
-
 package com.example.glimpse
 
 import android.Manifest
@@ -9,102 +8,114 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
-import com.example.glimpse.cloudinary.CloudinaryConfig
-import com.example.glimpse.navigation.AppNavigation
-import com.example.glimpse.ui.theme.GlimpseTheme
-import com.google.android.libraries.places.api.Places
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-
+import androidx.core.content.ContextCompat
+import com.example.glimpse.Location.SosTrackingRecovery
+import com.example.glimpse.cloudinary.CloudinaryConfig
+import com.example.glimpse.firebase.GlimpseMessagingService
+import com.example.glimpse.navigation.AppNavigation
+import com.example.glimpse.ui.theme.GlimpseTheme
+import com.google.android.libraries.places.api.Places
 class MainActivity : ComponentActivity() {
-
-    private var incomingSenderUid by mutableStateOf<String?>(null)
-
-    private var incomingEventId by mutableStateOf<String?>(null)
-
+    private var incomingSos by mutableStateOf<Pair<String, String>?>(null)
+    private var incomingRequestId by mutableStateOf(0L)
+    private val sosTrackingRecovery by lazy {
+        SosTrackingRecovery(this)
+    }
     private val notificationPermissionLauncher =
         registerForActivityResult(
             ActivityResultContracts.RequestPermission()
-        ) { }
-
+        ) {}
     override fun onCreate(savedInstanceState: Bundle?) {
-
         super.onCreate(savedInstanceState)
-
-        requestNotificationPermission()
-
         CloudinaryConfig.initialize(this)
-
         if (!Places.isInitialized()) {
             Places.initializeWithNewPlacesApiEnabled(
                 applicationContext,
                 BuildConfig.GOOGLE_PLACES_API_KEY
             )
         }
-
-        handleIncomingSos(intent)
-
+        if (savedInstanceState == null) {
+            handleIncomingSos(intent)
+        } else {
+            val senderUid = savedInstanceState.getString("pendingSenderUid")
+            val eventId = savedInstanceState.getString("pendingEventId")
+            incomingRequestId = savedInstanceState.getLong("incomingRequestId", 0L)
+            if (
+                senderUid != null &&
+                eventId != null &&
+                isValidKey(senderUid) &&
+                isValidKey(eventId)
+            ) {
+                incomingSos = senderUid to eventId
+            }
+        }
         setContent {
             GlimpseTheme {
                 AppNavigation(
-                    incomingSenderUid = incomingSenderUid,
-                    incomingEventId = incomingEventId
+                    incomingSenderUid = incomingSos?.first,
+                    incomingEventId = incomingSos?.second,
+                    incomingRequestId = incomingRequestId,
+                    onIncomingSosConsumed = { requestId ->
+                        if (requestId == incomingRequestId) {
+                            incomingSos = null
+                            intent?.removeExtra("senderUid")
+                            intent?.removeExtra("eventId")
+                        }
+                    }
                 )
             }
         }
-    }
-
-    override fun onNewIntent(intent: Intent) {
-
-        super.onNewIntent(intent)
-
-        setIntent(intent)
-
-        handleIncomingSos(intent)
-    }
-
-    private fun handleIncomingSos(intent: Intent?) {
-
-        val senderUid =
-            intent?.getStringExtra("senderUid")
-
-        val eventId =
-            intent?.getStringExtra("eventId")
-
-        val validKey = Regex("[A-Za-z0-9_-]{1,128}")
-
-        if (
-            senderUid != null &&
-            eventId != null &&
-            validKey.matches(senderUid) &&
-            validKey.matches(eventId)
-        ) {
-            incomingSenderUid = senderUid
-            incomingEventId = eventId
+        if (savedInstanceState == null) {
+            requestNotificationPermission()
         }
     }
-
+    override fun onResume() {
+        super.onResume()
+        sosTrackingRecovery.start()
+    }
+    override fun onPause() {
+        sosTrackingRecovery.stop()
+        super.onPause()
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIncomingSos(intent)
+    }
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("pendingSenderUid", incomingSos?.first)
+        outState.putString("pendingEventId", incomingSos?.second)
+        outState.putLong("incomingRequestId", incomingRequestId)
+        super.onSaveInstanceState(outState)
+    }
+    private fun isValidKey(value: String): Boolean {
+        return Regex("[A-Za-z0-9_-]{1,128}").matches(value)
+    }
+    private fun handleIncomingSos(intent: Intent?) {
+        if (intent?.action != GlimpseMessagingService.ACTION_OPEN_SOS) {
+            return
+        }
+        val senderUid = intent.getStringExtra("senderUid") ?: return
+        val eventId = intent.getStringExtra("eventId") ?: return
+        if (!isValidKey(senderUid) || !isValidKey(eventId)) {
+            return
+        }
+        incomingSos = senderUid to eventId
+        incomingRequestId++
+    }
     private fun requestNotificationPermission() {
-
-        if (
-            Build.VERSION.SDK_INT >=
-            Build.VERSION_CODES.TIRAMISU
-        ) {
-
-            val permission =
-                Manifest.permission.POST_NOTIFICATIONS
-
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val permission = Manifest.permission.POST_NOTIFICATIONS
             if (
                 ContextCompat.checkSelfPermission(
                     this,
                     permission
                 ) != PackageManager.PERMISSION_GRANTED
             ) {
-                notificationPermissionLauncher.launch(
-                    permission
-                )
+                notificationPermissionLauncher.launch(permission)
             }
         }
     }
