@@ -2,150 +2,63 @@ package com.example.glimpse.firebase
 
 import com.example.glimpse.model.SOSEvent
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.database.DataSnapshot
-import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.FirebaseDatabase
-import com.google.firebase.database.MutableData
-import com.google.firebase.database.Transaction
-
+import com.google.firebase.database.ServerValue
 class SOSRepository(
     private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
-    private val database: FirebaseDatabase = 
-GlimpseDatabase.instance
+    private val database: FirebaseDatabase = GlimpseDatabase.instance
 ) {
-    private val locationRef = database.getReference("locations")
-    private val connectionRef = database.getReference("connections")
     private val sosEventsRef = database.getReference("sosEvents")
-
     companion object {
         private const val STATUS_ACTIVE = "active"
         private const val STATUS_CANCELLED = "cancelled"
         private const val STATUS_RESOLVED = "resolved"
-        private const val MAX_LOCATION_AGE_MS = 2 * 60 * 1000L
+        private val validKey = Regex("[A-Za-z0-9_-]{1,128}")
     }
-
     fun createSosevents(
         onSuccess: (SOSEvent) -> Unit,
         onFailure: (Exception) -> Unit
     ) {
         val uid = auth.currentUser?.uid
-
-        if (uid.isNullOrBlank()) {
+        if (uid == null || !validKey.matches(uid)) {
             onFailure(Exception("You must log in to create an SOS event."))
             return
         }
-
-        val eventRef = sosEventsRef.child(uid).push()
-        val eventId = eventRef.key
-
-        if (eventId.isNullOrBlank()) {
-            onFailure(Exception("Could not generate an SOS event ID."))
+        val requestId = sosEventsRef.child(uid).push().key
+        if (requestId.isNullOrBlank()) {
+            onFailure(Exception("Could not generate an SOS request ID."))
             return
         }
-
-        locationRef.child(uid).get()
-            .addOnSuccessListener { locationSnapshot ->
-
-                database.getReference("emergencyContacts")
-                    .child(uid)
-                    .get()
-                    .addOnSuccessListener contactsLoaded@{ contactsSnapshot ->
-                        try {
-                            val recipients = mutableMapOf<String, Boolean>()
-
-                            contactsSnapshot.children.forEach { contact ->
-                                val contactUid = contact.key
-                                val status = contact
-                                    .child("status")
-                                    .getValue(String::class.java)
-
-                                if (
-                                    !contactUid.isNullOrBlank() &&
-                                    contactUid != uid &&
-                                    status == "accepted"
-                                ) {
-                                    recipients[contactUid] = true
-                                }
-                            }
-
-                            if (recipients.isEmpty()) {
-                                onFailure(
-                                    IllegalStateException(
-                                        "No accepted emergency contacts found."
-                                    )
-                                )
-                                return@contactsLoaded
-                            }
-
-
-                            val now = System.currentTimeMillis()
-
-                            val rawLatitude = locationSnapshot
-                                .child("latitude")
-                                .getValue(Double::class.java)
-
-                            val rawLongitude = locationSnapshot
-                                .child("longitude")
-                                .getValue(Double::class.java)
-
-                            val rawTimestamp = locationSnapshot
-                                .child("timestamp")
-                                .getValue(Long::class.java)
-
-                            val validCoordinates =
-                                rawLatitude != null &&
-                                        rawLongitude != null &&
-                                        rawLatitude in -90.0..90.0 &&
-                                        rawLongitude in -180.0..180.0
-
-                            val freshLocation =
-                                validCoordinates &&
-                                        rawTimestamp != null &&
-                                        rawTimestamp > 0L &&
-                                        rawTimestamp <= now &&
-                                        now - rawTimestamp <= MAX_LOCATION_AGE_MS
-
-                            val event = SOSEvent(
-                                id = eventId,
-                                userUid = uid,
-                                createdAt = now,
-                                updatedAt = now,
-                                status = STATUS_ACTIVE,
-                                latitude = if (freshLocation) rawLatitude else null,
-                                longitude = if (freshLocation) rawLongitude else null,
-                                locationTimestamp = if (freshLocation) {
-                                    rawTimestamp
-                                } else {
-                                    null
-                                },
-                                recipientUids = recipients
-                            )
-                            val record = mapOf(
-                                "id" to event.id,
-                                "userUid" to event.userUid,
-                                "createdAt" to event.createdAt,
-                                "updatedAt" to event.updatedAt,
-                                "status" to event.status,
-                                "latitude" to event.latitude,
-                                "longitude" to event.longitude,
-                                "locationTimestamp" to event.locationTimestamp,
-                                "recipientUids" to event.recipientUids
-                            )
-
-                            eventRef.setValue(record)
-                                .addOnSuccessListener {
-                                    onSuccess(event)
-                                }
-                                .addOnFailureListener { error ->
-                                    onFailure(error)
-                                }
-                        } catch (error: Exception) {
-                            onFailure(error)
+        GlimpseFunctions.instance
+            .getHttpsCallable("createEmergencySos")
+            .call(mapOf("requestId" to requestId))
+            .addOnSuccessListener { result ->
+                if (auth.currentUser?.uid != uid) {
+                    onFailure(Exception("Your login session has changed."))
+                    return@addOnSuccessListener
+                }
+                val data = result.data as? Map<*, *>
+                val eventId = data?.get("eventId") as? String
+                if (
+                    data?.get("success") != true ||
+                    eventId == null ||
+                    !validKey.matches(eventId)
+                ) {
+                    onFailure(Exception("Unable to confirm emergency creation."))
+                    return@addOnSuccessListener
+                }
+                getSosEvent(
+                    senderUid = uid,
+                    eventId = eventId,
+                    onSuccess = { event ->
+                        if (event.status == STATUS_ACTIVE) {
+                            onSuccess(event)
+                        } else {
+                            onFailure(Exception("This emergency is no longer active."))
                         }
-                    }
-                    .addOnFailureListener { error ->
-                        onFailure(error)
-                    }
+                    },
+                    onFailure = onFailure
+                )
             }
             .addOnFailureListener { error ->
                 onFailure(error)
@@ -158,32 +71,32 @@ GlimpseDatabase.instance
         onFailure: (Exception) -> Unit
     ) {
         val recipientUid = auth.currentUser?.uid
-
         if (recipientUid.isNullOrBlank()) {
             onFailure(Exception("You must log in to view this SOS event."))
             return
         }
-
-        if (senderUid.isBlank() || eventId.isBlank()) {
-            onFailure(Exception("Sender UID and SOS event ID are required."))
+        if (!validKey.matches(senderUid) || !validKey.matches(eventId)) {
+            onFailure(Exception("Invalid sender UID or SOS event ID."))
             return
         }
         sosEventsRef.child(senderUid).child(eventId).get()
             .addOnSuccessListener { snapshot ->
-                val event = snapshot.getValue(SOSEvent::class.java)
-
-                when {
-                    event == null ->
-                        onFailure(Exception("The SOS event could not be found."))
-
-                    event.userUid != senderUid ->
-                        onFailure(Exception("SOS sender verification failed."))
-
-                    recipientUid != senderUid &&
-                            event.recipientUids[recipientUid] != true ->
-                        onFailure(Exception("You are not an intended recipient of this SOS."))
-
-                    else -> onSuccess(event)
+                try {
+                    val event = snapshot.getValue(SOSEvent::class.java)
+                    when {
+                        auth.currentUser?.uid != recipientUid ->
+                            onFailure(Exception("Your login session has changed."))
+                        event == null ->
+                            onFailure(Exception("The SOS event could not be found."))
+                        event.userUid != senderUid || event.id != eventId ->
+                            onFailure(Exception("SOS sender verification failed."))
+                        recipientUid != senderUid &&
+                                event.recipientUids[recipientUid] != true ->
+                            onFailure(Exception("You are not an intended recipient of this SOS."))
+                        else -> onSuccess(event)
+                    }
+                } catch (error: Exception) {
+                    onFailure(error)
                 }
             }
             .addOnFailureListener { error ->
@@ -221,48 +134,43 @@ GlimpseDatabase.instance
         onFailure: (Exception) -> Unit
     ) {
         val uid = auth.currentUser?.uid
-
         if (uid.isNullOrBlank()) {
             onFailure(Exception("You must be logged in."))
             return
         }
-        if (eventId.isBlank()) {
-            onFailure(Exception("SOS event ID cannot be empty."))
+        if (!validKey.matches(eventId)) {
+            onFailure(Exception("Invalid SOS event ID."))
             return
         }
-        if (newStatus != STATUS_CANCELLED &&
-            newStatus != STATUS_RESOLVED
-        ) {
+        if (newStatus != STATUS_CANCELLED && newStatus != STATUS_RESOLVED) {
             onFailure(Exception("Invalid SOS status."))
             return
         }
-        val eventRef = sosEventsRef
-            .child(uid)
-            .child(eventId)
+        val eventRef = sosEventsRef.child(uid).child(eventId)
         eventRef.get()
             .addOnSuccessListener { snapshot ->
-
+                if (auth.currentUser?.uid != uid) {
+                    onFailure(Exception("Your login session has changed."))
+                    return@addOnSuccessListener
+                }
                 if (!snapshot.exists()) {
                     onFailure(Exception("SOS event not found."))
                     return@addOnSuccessListener
                 }
-                val currentStatus = snapshot
-                    .child("status")
+                val currentStatus = snapshot.child("status")
                     .getValue(String::class.java)
-
+                if (currentStatus == newStatus) {
+                    onSuccess()
+                    return@addOnSuccessListener
+                }
                 if (currentStatus != STATUS_ACTIVE) {
-                    onFailure(
-                        Exception("SOS event is no longer active.")
-                    )
+                    onFailure(Exception("SOS event is no longer active."))
                     return@addOnSuccessListener
                 }
                 val updates = mapOf<String, Any?>(
                     "status" to newStatus,
-                    "updatedAt" to
-                            com.google.firebase.database
-                                .ServerValue.TIMESTAMP
+                    "updatedAt" to ServerValue.TIMESTAMP
                 )
-
                 eventRef.updateChildren(updates)
                     .addOnSuccessListener {
                         onSuccess()
@@ -275,5 +183,4 @@ GlimpseDatabase.instance
                 onFailure(error)
             }
     }
-
 }
