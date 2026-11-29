@@ -1,95 +1,68 @@
 
 "use strict";
-
-const { onCall, HttpsError } =
-  require("firebase-functions/v2/https");
-
-const { getDatabase } =
-  require("firebase-admin/database");
-
+const { onCall, HttpsError } = require("firebase-functions/v2/https");
+const { getDatabase } = require("firebase-admin/database");
+const {
+  validKey,
+  requireUser,
+  getAuthorizedActiveEvent
+} = require("./sosSecurity");
 exports.acknowledgeSos = onCall(
   { region: "us-central1" },
-  async (request) => {
-    // Keep this implementation local-only for now.
-    if (
-      process.env.FUNCTIONS_EMULATOR !== "true" ||
-      process.env.GCLOUD_PROJECT !== "demo-glimpse" ||
-      !process.env.FIREBASE_DATABASE_EMULATOR_HOST
-    ) {
-      throw new HttpsError(
-        "failed-precondition",
-        "SOS acknowledgment is not enabled in this environment."
-      );
-    }
-
-    const recipientUid = request.auth?.uid;
-
-    if (!recipientUid) {
-      throw new HttpsError(
-        "unauthenticated",
-        "You must log in to acknowledge an SOS."
-      );
-    }
-
+  async request => {
+    const user = await requireUser(request);
+    const recipientUid = user.uid;
     const { senderUid, eventId } = request.data || {};
-
-    const validKey = (value) =>
-      typeof value === "string" &&
-      value.length > 0 &&
-      value.length <= 128 &&
-      !/[.#$\[\]/\u0000-\u001f\u007f]/.test(value);
-
     if (!validKey(senderUid) || !validKey(eventId)) {
       throw new HttpsError(
         "invalid-argument",
         "Valid senderUid and eventId are required."
       );
     }
-
-    const db = getDatabase();
-
-    const [eventSnapshot, contactSnapshot] = await Promise.all([
-      db.ref(`sosEvents/${senderUid}/${eventId}`).get(),
-      db.ref(
-        `emergencyContacts/${senderUid}/${recipientUid}`
-      ).get()
-    ]);
-
-    const sos = eventSnapshot.val();
-    const contact = contactSnapshot.val();
-
-    if (
-      !sos ||
-      sos.userUid !== senderUid ||
-      sos.id !== eventId ||
-      sos.status !== "active"
-    ) {
-      throw new HttpsError(
-        "failed-precondition",
-        "This SOS is no longer active."
-      );
-    }
-
-    if (
-      recipientUid === senderUid ||
-      sos.recipientUids?.[recipientUid] !== true ||
-      contact?.status !== "accepted"
-    ) {
+    if (senderUid === recipientUid) {
       throw new HttpsError(
         "permission-denied",
-        "You are not an approved SOS recipient."
+        "You cannot acknowledge your own SOS."
       );
     }
-
+    const event = await getAuthorizedActiveEvent(
+      senderUid,
+      eventId,
+      recipientUid
+    );
+    if (!event) {
+      throw new HttpsError(
+        "permission-denied",
+        "This emergency is unavailable or you are not an approved recipient."
+      );
+    }
+    const db = getDatabase();
     const ackRef = db.ref(
       `sosAcknowledgements/${senderUid}/${eventId}`
     );
-
-    // Only the first acknowledgment wins.
+    const existing = (await ackRef.get()).val();
+    if (existing) {
+      return {
+        acknowledged: true,
+        acknowledgedBy: existing.acknowledgedBy || null,
+        firstResponder: false
+      };
+    }
+    await requireUser(request);
+    const latestEvent = await getAuthorizedActiveEvent(
+      senderUid,
+      eventId,
+      recipientUid
+    );
+    if (!latestEvent) {
+      throw new HttpsError(
+        "permission-denied",
+        "Emergency acknowledgment is no longer available."
+      );
+    }
     const result = await ackRef.transaction(
-      (current) => {
+      current => {
         if (current !== null) return;
-
         return {
           acknowledgedBy: recipientUid,
           acknowledgedAt: Date.now(),
@@ -99,12 +72,18 @@ exports.acknowledgeSos = onCall(
       undefined,
       false
     );
-
-    const acknowledgment = result.snapshot.val();
-
+    const acknowledgment = result.committed
+      ? result.snapshot.val()
+      : (await ackRef.get()).val();
+    if (!acknowledgment) {
+      throw new HttpsError(
+        "aborted",
+        "Unable to confirm emergency acknowledgment."
+      );
+    }
     return {
-      acknowledged: Boolean(acknowledgment),
-      acknowledgedBy: acknowledgment?.acknowledgedBy || null,
+      acknowledged: true,
+      acknowledgedBy: acknowledgment.acknowledgedBy || null,
       firstResponder: result.committed
     };
   }
