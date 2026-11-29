@@ -4,9 +4,9 @@ package com.example.glimpse.Location
 import android.location.Location
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import com.google.android.gms.location.LocationCallback
-import com.google.android.gms.location.Priority
 
 class AdaptiveLocationTracker(
     private val locationRepository: LocationRepository,
@@ -15,31 +15,89 @@ class AdaptiveLocationTracker(
 
     companion object {
         private const val TAG = "AdaptiveLocationTracker"
+        private const val EMERGENCY_INTERVAL = 5_000L
     }
 
     private val handler = Handler(Looper.getMainLooper())
-    private val locationUpdateFilter = LocationUpdateFilter()
-    private val locationQualityFilter = LocationQualityFilter()
+
+    private val locationUpdateFilter =
+        LocationUpdateFilter()
+
+    private val locationQualityFilter =
+        LocationQualityFilter()
 
     private var currentCallback: LocationCallback? = null
+
     private var currentInterval: Long? = null
+
     private var currentPriority: Int? = null
+
     private var isTracking = false
+
+    private var emergencyMode = false
+
     private var generation = 0
+
+    private var requestGeneration = 0
+
+    private var lastEmergencyUpload = 0L
+
+    private var lastEmergencyLocationTime = 0L
 
     fun start(
         batteryLevelProvider: () -> Int,
         onLocationReceived: (Location) -> Unit
     ) {
+
+        startTracking(
+            emergency = false,
+            batteryLevelProvider = batteryLevelProvider,
+            onLocationReceived = onLocationReceived
+        )
+    }
+
+    fun startEmergencyTracking(
+        onLocationReceived: (Location) -> Unit
+    ) {
+
+        startTracking(
+            emergency = true,
+            batteryLevelProvider = { 100 },
+            onLocationReceived = onLocationReceived
+        )
+    }
+
+    private fun startTracking(
+        emergency: Boolean,
+        batteryLevelProvider: () -> Int,
+        onLocationReceived: (Location) -> Unit
+    ) {
+
         stop()
+
         isTracking = true
+
+        emergencyMode = emergency
+
         val trackingGeneration = generation
 
-        Log.d(TAG, "Tracking started")
+        val initialStrategy = locationEngine.getStrategy(
+            speedMetersPerSecond = 0f,
+            batteryLevel = batteryLevelProvider(),
+            emergencyMode = emergencyMode
+        )
+
+        Log.d(
+            TAG,
+            if (emergencyMode)
+                "Emergency tracking started"
+            else
+                "Normal tracking started"
+        )
 
         applyStrategy(
-            intervalMillis = 30_000L,
-            priority = Priority.PRIORITY_BALANCED_POWER_ACCURACY,
+            intervalMillis = initialStrategy.intervalMillis,
+            priority = initialStrategy.priority,
             batteryLevelProvider = batteryLevelProvider,
             onLocationReceived = onLocationReceived,
             trackingGeneration = trackingGeneration
@@ -53,86 +111,203 @@ class AdaptiveLocationTracker(
         onLocationReceived: (Location) -> Unit,
         trackingGeneration: Int
     ) {
-        if (!isTracking || trackingGeneration != generation) return
 
-        if (intervalMillis == currentInterval && priority == currentPriority) {
+        if (
+            !isTracking ||
+            trackingGeneration != generation
+        ) {
             return
         }
 
+        if (
+            currentCallback != null &&
+            intervalMillis == currentInterval &&
+            priority == currentPriority
+        ) {
+            return
+        }
+
+        requestGeneration++
+
+        val activeRequestGeneration =
+            requestGeneration
+
         currentCallback?.let {
+
             locationRepository.stopLocationUpdates(it)
         }
+
         currentCallback = null
 
         currentInterval = intervalMillis
+
         currentPriority = priority
 
-        Log.d(
-            TAG,
-            "Requesting updates: interval=${intervalMillis / 1000}s, priority=$priority"
-        )
+        currentCallback =
+            locationRepository.startLocationUpdates(
+                intervalMillis = intervalMillis,
+                priority = priority
+            ) { location ->
 
-        currentCallback = locationRepository.startLocationUpdates(
-            intervalMillis = intervalMillis,
-            priority = priority
-        ) { location ->
-            handler.post {
-                if (!isTracking || trackingGeneration != generation) {
-                    return@post
-                }
+                handler.post {
 
-                if (!locationQualityFilter.isValid(location)) {
-                    Log.d(TAG, "Location rejected by quality filter")
-                    return@post
-                }
+                    if (
+                        !isTracking ||
+                        trackingGeneration != generation ||
+                        activeRequestGeneration != requestGeneration
+                    ) {
+                        return@post
+                    }
 
-                val strategy = locationEngine.getStrategy(
-                    speedMetersPerSecond = location.speed,
-                    batteryLevel = batteryLevelProvider()
-                )
+                    if (
+                        !locationQualityFilter.isValid(location)
+                    ) {
+                        return@post
+                    }
 
-                if (
-                    strategy.intervalMillis != currentInterval ||
-                    strategy.priority != currentPriority
-                ) {
-                    handler.post {
-                        applyStrategy(
-                            intervalMillis = strategy.intervalMillis,
-                            priority = strategy.priority,
-                            batteryLevelProvider = batteryLevelProvider,
-                            onLocationReceived = onLocationReceived,
-                            trackingGeneration = trackingGeneration
+                    if (emergencyMode) {
+
+                        processEmergencyLocation(
+                            location = location,
+                            onLocationReceived = onLocationReceived
                         )
+
+                        return@post
+                    }
+
+                    val strategy =
+                        locationEngine.getStrategy(
+                            speedMetersPerSecond = location.speed,
+                            batteryLevel = batteryLevelProvider(),
+                            emergencyMode = false
+                        )
+
+                    if (
+                        strategy.intervalMillis != currentInterval ||
+                        strategy.priority != currentPriority
+                    ) {
+
+                        handler.post {
+
+                            if (
+                                trackingGeneration == generation &&
+                                activeRequestGeneration == requestGeneration
+                            ) {
+
+                                applyStrategy(
+                                    intervalMillis =
+                                        strategy.intervalMillis,
+
+                                    priority =
+                                        strategy.priority,
+
+                                    batteryLevelProvider =
+                                        batteryLevelProvider,
+
+                                    onLocationReceived =
+                                        onLocationReceived,
+
+                                    trackingGeneration =
+                                        trackingGeneration
+                                )
+                            }
+                        }
+                    }
+
+                    if (
+                        locationUpdateFilter.shouldUpload(location)
+                    ) {
+
+                        onLocationReceived(location)
                     }
                 }
-
-                if (locationUpdateFilter.shouldUpload(location)) {
-                    Log.d(
-                        TAG,
-                        "Location accepted: accuracy=${location.accuracy}m, speed=${location.speed}m/s"
-                    )
-                    onLocationReceived(location)
-                } else {
-                    Log.d(TAG, "Location filtered: movement <= 5m")
-                }
             }
+    }
+
+    private fun processEmergencyLocation(
+        location: Location,
+        onLocationReceived: (Location) -> Unit
+    ) {
+
+        if (
+            !location.latitude.isFinite() ||
+            !location.longitude.isFinite() ||
+            location.latitude !in -90.0..90.0 ||
+            location.longitude !in -180.0..180.0
+        ) {
+            return
         }
+
+        val now = SystemClock.elapsedRealtime()
+
+        val locationAge =
+            SystemClock.elapsedRealtimeNanos() -
+                    location.elapsedRealtimeNanos
+
+        if (
+            location.elapsedRealtimeNanos <= 0L ||
+            locationAge < 0L ||
+            locationAge > 30_000_000_000L
+        ) {
+            return
+        }
+
+        if (
+            location.elapsedRealtimeNanos <=
+            lastEmergencyLocationTime
+        ) {
+            return
+        }
+
+        if (
+            lastEmergencyUpload != 0L &&
+            now - lastEmergencyUpload < EMERGENCY_INTERVAL
+        ) {
+            return
+        }
+
+        lastEmergencyUpload = now
+
+        lastEmergencyLocationTime =
+            location.elapsedRealtimeNanos
+
+        onLocationReceived(location)
+    }
+
+    fun isEmergencyTracking(): Boolean {
+
+        return isTracking && emergencyMode
     }
 
     fun stop() {
+
         generation++
+
+        requestGeneration++
+
         isTracking = false
 
+        emergencyMode = false
+
         currentCallback?.let {
+
             locationRepository.stopLocationUpdates(it)
         }
 
         currentCallback = null
+
         currentInterval = null
+
         currentPriority = null
+
+        lastEmergencyUpload = 0L
+
+        lastEmergencyLocationTime = 0L
+
         locationUpdateFilter.reset()
 
         handler.removeCallbacksAndMessages(null)
+
         Log.d(TAG, "Tracking stopped")
     }
 }
