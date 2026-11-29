@@ -1,42 +1,21 @@
-
 "use strict";
-
-const { getDatabase } =
-  require("firebase-admin/database");
-
-const { onValueWritten } =
-  require("firebase-functions/v2/database");
-
+const { getDatabase } = require("firebase-admin/database");
+const { onValueWritten } = require("firebase-functions/v2/database");
+const {
+  validKey,
+  isLocalEnvironment,
+  isStagingEnvironment
+} = require("./sosSecurity");
 const MAX_LOCATION_AGE_MS = 120000;
-
 function environmentAllowed() {
-
-  const project = process.env.GCLOUD_PROJECT;
-
-  if (
-    project === "demo-glimpse" &&
-    process.env.FUNCTIONS_EMULATOR === "true" &&
-    process.env.FIREBASE_DATABASE_EMULATOR_HOST
-  ) {
-    return true;
-  }
-
-  return Boolean(
-    process.env.SOS_STAGING_PROJECT_ID &&
-    project === process.env.SOS_STAGING_PROJECT_ID &&
-    project !== "demo-glimpse" &&
-    project !== "glimpse-e0aab" &&
-    process.env.FUNCTIONS_EMULATOR !== "true"
-  );
+  return isLocalEnvironment() || isStagingEnvironment();
 }
-
 function validLocation(location) {
-
   return Boolean(
     location &&
     Number.isFinite(location.latitude) &&
     Number.isFinite(location.longitude) &&
-    Number.isFinite(location.timestamp) &&
+    Number.isSafeInteger(location.timestamp) &&
     location.latitude >= -90 &&
     location.latitude <= 90 &&
     location.longitude >= -180 &&
@@ -45,211 +24,167 @@ function validLocation(location) {
     location.timestamp <= Date.now() + 30000
   );
 }
-
-async function publishEmergencyDetails(
-  senderUid,
-  eventId
-) {
-
-  if (!environmentAllowed()) return;
-
+function isActiveEvent(sos, senderUid, eventId) {
+  return Boolean(
+    sos &&
+    sos.id === eventId &&
+    sos.userUid === senderUid &&
+    sos.status === "active"
+  );
+}
+function sanitizeLocation(location) {
+  if (!validLocation(location)) return null;
+  return {
+    latitude: location.latitude,
+    longitude: location.longitude,
+    timestamp: location.timestamp
+  };
+}
+function newestLocation(...locations) {
+  return locations
+    .filter(validLocation)
+    .reduce((latest, location) => {
+      if (!latest || location.timestamp > latest.timestamp) {
+        return sanitizeLocation(location);
+      }
+      return latest;
+    }, null);
+}
+function sanitizePhotoUrl(value) {
+  if (
+    typeof value !== "string" ||
+    value.length > 2048
+  ) {
+    return "";
+  }
+  try {
+    const url = new URL(value);
+    if (
+      url.protocol !== "https:" ||
+      url.username ||
+      url.password
+    ) {
+      return "";
+    }
+    return value;
+  } catch {
+    return "";
+  }
+}
+async function clearEmergencyDetails(db, senderUid, eventId) {
+  await db.ref().update({
+    [`sosEmergencyDetails/${senderUid}/${eventId}`]: null,
+    [`sosLocations/${senderUid}/${eventId}`]: null
+  });
+}
+async function publishEmergencyDetails(senderUid, eventId) {
+  if (
+    !environmentAllowed() ||
+    !validKey(senderUid) ||
+    !validKey(eventId)
+  ) {
+    return;
+  }
   const db = getDatabase();
-
-  const eventRef = db.ref(
-    `sosEvents/${senderUid}/${eventId}`
-  );
-
-  const detailsRef = db.ref(
-    `sosEmergencyDetails/${senderUid}/${eventId}`
-  );
-
+  const eventRef = db.ref(`sosEvents/${senderUid}/${eventId}`);
+  const detailsRef = db.ref(`sosEmergencyDetails/${senderUid}/${eventId}`);
+  const locationRef = db.ref(`sosLocations/${senderUid}/${eventId}`);
+  const profileRef = db.ref(`profiles/${senderUid}`);
   const [
     eventSnapshot,
     profileSnapshot,
     locationSnapshot
   ] = await Promise.all([
-
     eventRef.get(),
-
-    db.ref(`profiles/${senderUid}`).get(),
-
-    db.ref(`locations/${senderUid}`).get()
+    profileRef.get(),
+    locationRef.get()
   ]);
-
   const sos = eventSnapshot.val();
-
-  if (
-    !sos ||
-    sos.id !== eventId ||
-    sos.userUid !== senderUid ||
-    sos.status !== "active"
-  ) {
-    await detailsRef.remove();
+  if (!isActiveEvent(sos, senderUid, eventId)) {
+    await clearEmergencyDetails(db, senderUid, eventId);
     return;
   }
-
   const profile = profileSnapshot.val() || {};
-  const location = locationSnapshot.val();
-
-  const name =
-    typeof profile.name === "string"
-      ? profile.name.slice(0, 80)
-      : "";
-
-  const glimpseId =
-    typeof profile.glimpseId === "string"
-      ? profile.glimpseId.slice(0, 8)
-      : "";
-
-  const profilePhotoUrl =
-    typeof profile.profilePhotoUrl === "string" &&
-    profile.profilePhotoUrl.startsWith("https://")
-      ? profile.profilePhotoUrl.slice(0, 2048)
-      : "";
-
-  const latestEvent = await eventRef.get();
-
-  if (latestEvent.val()?.status !== "active") {
-    await detailsRef.remove();
+  const emergencyLocation = sanitizeLocation(locationSnapshot.val());
+  const initialLocation = sanitizeLocation({
+    latitude: sos.latitude,
+    longitude: sos.longitude,
+    timestamp: sos.locationTimestamp
+  });
+  const name = typeof profile.name === "string"
+    ? profile.name.slice(0, 80)
+    : "";
+  const glimpseId = typeof profile.glimpseId === "string"
+    ? profile.glimpseId.slice(0, 8)
+    : "";
+  const profilePhotoUrl = sanitizePhotoUrl(profile.profilePhotoUrl);
+  const latestEvent = (await eventRef.get()).val();
+  if (!isActiveEvent(latestEvent, senderUid, eventId)) {
+    await clearEmergencyDetails(db, senderUid, eventId);
     return;
   }
-
   await detailsRef.transaction(current => {
-
+    const location = newestLocation(
+      current?.latestLocation,
+      emergencyLocation,
+      initialLocation
+    );
+    const now = Date.now();
     const details = {
       senderUid,
       eventId,
       name,
       glimpseId,
       profilePhotoUrl,
-      updatedAt: Date.now()
+      updatedAt: now,
+      locationFreshAtPublish: false
     };
-
-    if (validLocation(location)) {
-
-      const previous =
-        current?.latestLocation;
-
-      if (
-        previous &&
-        previous.timestamp > location.timestamp
-      ) {
-
-        details.latestLocation = previous;
-
-      } else {
-
-        details.latestLocation = {
-          latitude: location.latitude,
-          longitude: location.longitude,
-          timestamp: location.timestamp
-        };
-      }
-
-    } else if (current?.latestLocation) {
-
-      details.latestLocation =
-        current.latestLocation;
+    if (location) {
+      const age = now - location.timestamp;
+      details.latestLocation = location;
+      details.locationFreshAtPublish =
+        age >= 0 && age <= MAX_LOCATION_AGE_MS;
     }
-
-    details.locationFreshAtPublish = Boolean(
-      details.latestLocation &&
-      Date.now() -
-        details.latestLocation.timestamp <=
-        MAX_LOCATION_AGE_MS
-    );
-
     return details;
-  });
-
-  const finalEvent = await eventRef.get();
-
-  if (finalEvent.val()?.status !== "active") {
-    await detailsRef.remove();
+  }, undefined, false);
+  const finalEvent = (await eventRef.get()).val();
+  if (!isActiveEvent(finalEvent, senderUid, eventId)) {
+    await clearEmergencyDetails(db, senderUid, eventId);
   }
 }
-
-function createEmergencyDetailsTriggers({
-  instance,
-  region
-}) {
-
+function createEmergencyDetailsTriggers({ instance, region }) {
   const onSosDetailsChanged = onValueWritten(
     {
       ref: "/sosEvents/{senderUid}/{eventId}",
       instance,
-      region
+      region,
+      retry: true
     },
-
     async event => {
-
       if (!environmentAllowed()) return;
-
-      const { senderUid, eventId } =
-        event.params;
-
-      await publishEmergencyDetails(
-        senderUid,
-        eventId
-      );
+      const { senderUid, eventId } = event.params;
+      await publishEmergencyDetails(senderUid, eventId);
     }
   );
-
   const onSosLocationChanged = onValueWritten(
     {
-      ref: "/locations/{senderUid}",
+      ref: "/sosLocations/{senderUid}/{eventId}",
       instance,
-      region
+      region,
+      retry: true
     },
-
     async event => {
-
       if (!environmentAllowed()) return;
-
-      const { senderUid } = event.params;
-
-      const snapshot = await getDatabase()
-        .ref(`sosEvents/${senderUid}`)
-        .orderByChild("status")
-        .equalTo("active")
-        .get();
-
-      for (const child of snapshot.children || []) {
-        if (!child) continue;
-      }
-
-      const activeEvents = [];
-
-      snapshot.forEach(child => {
-
-        const sos = child.val();
-
-        if (
-          typeof child.key === "string" &&
-          /^[A-Za-z0-9_-]{1,128}$/.test(child.key) &&
-          sos?.id === child.key &&
-          sos?.userUid === senderUid
-        ) {
-          activeEvents.push(child.key);
-        }
-      });
-
-      for (const eventId of activeEvents) {
-
-        await publishEmergencyDetails(
-          senderUid,
-          eventId
-        );
-      }
+      if (!event.data.after.exists()) return;
+      const { senderUid, eventId } = event.params;
+      await publishEmergencyDetails(senderUid, eventId);
     }
   );
-
   return {
     onSosDetailsChanged,
     onSosLocationChanged
   };
 }
-
 module.exports = {
   createEmergencyDetailsTriggers
 };
