@@ -51,27 +51,131 @@ import androidx.compose.runtime.LaunchedEffect
 import com.example.glimpse.ui.screens.EmergencyContactsScreen
 import com.example.glimpse.ui.screens.AddEmergencyContactScreen
 import com.example.glimpse.ui.screens.SosRecipientScreen
+import androidx.compose.runtime.DisposableEffect
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.example.glimpse.firebase.GlimpseMessagingService
+
 
 @Composable
 fun AppNavigation(
     incomingSenderUid: String? = null,
-    incomingEventId: String? = null
+    incomingEventId: String? = null,
+    incomingRequestId: Long = 0L,
+    onIncomingSosConsumed: (Long) -> Unit = {}
 ) {
 
-    val navController = rememberNavController()
-    LaunchedEffect(incomingSenderUid, incomingEventId) {
-        if (
-            !incomingSenderUid.isNullOrBlank() &&
-            !incomingEventId.isNullOrBlank()
-        ) {
-            navController.navigate(
-                "safety/$incomingSenderUid/$incomingEventId"
-            ) {
-                launchSingleTop = true
+    val navController =
+        rememberNavController()
+
+    val context =
+        LocalContext.current
+
+    val auth = remember {
+        FirebaseAuth.getInstance()
+    }
+
+    var authenticatedUid by remember {
+
+        mutableStateOf(
+            auth.currentUser?.uid
+        )
+    }
+
+    val currentBackStackEntry by
+    navController.currentBackStackEntryAsState()
+
+    val currentRoute =
+        currentBackStackEntry
+            ?.destination?.route
+
+    DisposableEffect(auth) {
+
+        val listener =
+            FirebaseAuth.AuthStateListener {
+
+                authenticatedUid =
+                    it.currentUser?.uid
             }
+
+        auth.addAuthStateListener(listener)
+
+        onDispose {
+
+            auth.removeAuthStateListener(listener)
         }
     }
-    val context = LocalContext.current
+
+    LaunchedEffect(
+        incomingSenderUid,
+        incomingEventId,
+        incomingRequestId,
+        authenticatedUid,
+        currentRoute
+    ) {
+
+        val senderUid =
+            incomingSenderUid
+                ?: return@LaunchedEffect
+
+        val eventId =
+            incomingEventId
+                ?: return@LaunchedEffect
+
+        val uid =
+            authenticatedUid
+                ?: return@LaunchedEffect
+
+        val validKey =
+            Regex("[A-Za-z0-9_-]{1,128}")
+
+        if (
+            !validKey.matches(senderUid) ||
+            !validKey.matches(eventId)
+        ) {
+
+            onIncomingSosConsumed(
+                incomingRequestId
+            )
+
+            return@LaunchedEffect
+        }
+
+        if (
+            currentRoute == null ||
+            currentRoute == "login" ||
+            currentRoute == "signup"
+        ) {
+            return@LaunchedEffect
+        }
+
+        if (auth.currentUser?.uid != uid) {
+            return@LaunchedEffect
+        }
+
+        val destination =
+            if (senderUid == uid) {
+                "safety"
+            } else {
+                "safety/$senderUid/$eventId"
+            }
+
+        navController.navigate(destination) {
+
+            launchSingleTop = true
+        }
+
+        GlimpseMessagingService
+            .clearSosNotifications(
+                context,
+                senderUid,
+                eventId
+            )
+
+        onIncomingSosConsumed(
+            incomingRequestId
+        )
+    }
+
 
     var currentLatitude by remember {
         mutableStateOf<Double?>(null)
@@ -113,13 +217,17 @@ fun AppNavigation(
         mutableStateOf<SavedPlace?>(null)
     }
 
-    val user = FirebaseAuth.getInstance().currentUser
-
+    val initialDestination = remember {
+        if (auth.currentUser != null) {
+            "home"
+        } else {
+            "login"
+        }
+    }
     NavHost(
         navController = navController,
-        startDestination = if (user != null) "home" else "login"
+        startDestination = initialDestination
     ) {
-
 
         composable("signup") {
             SignupScreen(navController)
