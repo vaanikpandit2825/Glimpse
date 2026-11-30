@@ -7,7 +7,6 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.RingtoneManager
@@ -22,6 +21,7 @@ import com.example.glimpse.R
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
+import com.example.glimpse.BuildConfig
 class GlimpseMessagingService : FirebaseMessagingService() {
     companion object {
         const val ACTION_OPEN_SOS = "com.example.glimpse.OPEN_SOS"
@@ -69,15 +69,12 @@ class GlimpseMessagingService : FirebaseMessagingService() {
             manager.cancel("sos:$senderUid:$eventId", 2)
         }
     }
-    private fun isDebugBuild(): Boolean {
-        return (
-                applicationInfo.flags and
-                        ApplicationInfo.FLAG_DEBUGGABLE
-                ) != 0
+    private fun isEmulatorBuild(): Boolean {
+        return BuildConfig.USE_FIREBASE_EMULATOR
     }
     override fun onNewToken(token: String) {
         super.onNewToken(token)
-        if (isDebugBuild()) {
+        if (isEmulatorBuild()) {
             Log.d(
                 "GLIMPSE_FCM",
                 "Debug: token registration skipped"
@@ -100,8 +97,14 @@ class GlimpseMessagingService : FirebaseMessagingService() {
     }
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
-        if (isDebugBuild()) return
+        if (isEmulatorBuild()) return
         when (message.data["type"].orEmpty()) {
+            "SOS_CALL" -> {
+                SosIncomingCallNotification.show(
+                    this,
+                    message.data
+                )
+            }
             "SOS" -> {
                 handleSosMessage(message)
             }
