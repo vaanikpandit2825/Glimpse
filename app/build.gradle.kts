@@ -4,20 +4,16 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.google.services)
 }
-
 android {
     val localProperties = Properties().apply {
-        load(rootProject.file("local.properties").inputStream())
+        rootProject.file("local.properties").inputStream().use {
+            load(it)
+        }
     }
-
     val maptilerApiKey = localProperties.getProperty("MAPTILER_API_KEY") ?: "NOT_FOUND"
-    val googlePlacesApiKey =
-        localProperties.getProperty("GOOGLE_PLACES_API_KEY") ?: "NOT_FOUND"
-
-
+    val googlePlacesApiKey = localProperties.getProperty("GOOGLE_PLACES_API_KEY") ?: "NOT_FOUND"
     namespace = "com.example.glimpse"
     compileSdk = 36
-
     defaultConfig {
         applicationId = "com.example.glimpse"
         minSdk = 24
@@ -25,18 +21,11 @@ android {
         versionCode = 1
         versionName = "1.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        buildConfigField(
-            "String",
-            "MAPTILER_API_KEY",
-            "\"$maptilerApiKey\""
-        )
-        buildConfigField(
-            "String",
-            "GOOGLE_PLACES_API_KEY",
-            "\"$googlePlacesApiKey\""
-        )
+        buildConfigField("String", "MAPTILER_API_KEY", "\"$maptilerApiKey\"")
+        buildConfigField("String", "GOOGLE_PLACES_API_KEY", "\"$googlePlacesApiKey\"")
+        buildConfigField("boolean", "USE_FIREBASE_EMULATOR", "false")
+        buildConfigField("boolean", "IS_STAGING", "false")
     }
-
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -45,24 +34,30 @@ android {
                 "proguard-rules.pro"
             )
         }
-
         getByName("debug") {
             applicationIdSuffix = ".debug"
+            buildConfigField("boolean", "USE_FIREBASE_EMULATOR", "true")
         }
-
+        create("staging") {
+            initWith(getByName("debug"))
+            applicationIdSuffix = ".staging"
+            versionNameSuffix = "-staging"
+            isDebuggable = true
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("debug")
+            buildConfigField("boolean", "USE_FIREBASE_EMULATOR", "false")
+            buildConfigField("boolean", "IS_STAGING", "true")
+        }
     }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-
     buildFeatures {
         compose = true
-        buildConfig=true
+        buildConfig = true
     }
 }
-
 dependencies {
     implementation(platform(libs.androidx.compose.bom))
     implementation(libs.androidx.activity.compose)
@@ -81,7 +76,6 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     implementation("androidx.navigation:navigation-compose:2.9.0")
     implementation("com.google.android.gms:play-services-location:21.3.0")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
     implementation("com.google.firebase:firebase-firestore")
     implementation("com.google.firebase:firebase-database")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
@@ -97,4 +91,5 @@ dependencies {
     implementation(libs.zxing.core)
     implementation("com.google.firebase:firebase-messaging")
     implementation("com.google.firebase:firebase-functions")
+    implementation("io.github.webrtc-sdk:android:150.7871.04")
 }
