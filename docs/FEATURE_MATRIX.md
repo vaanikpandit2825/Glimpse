@@ -1,7 +1,7 @@
 # GLIMPSE feature matrix (honest status)
 
 Labels: Missing (no code found) / Partial (code exists, gaps) / Unverified (code exists, never run by me) / Rules-only (backend rule exists, no client).
-Nothing here is Device-tested or Production-verified. Source was read and grepped; it was NOT compiled or run (Android toolchain unreachable in the audit sandbox).
+Verified in CI (GitHub Actions): debug+release compile, unit tests (template only), lint run, and 9 RTDB rules test files in the emulator. Nothing is Device-tested or Production-verified.
 
 | # | Feature | Status | Evidence / gap |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Nothing here is Device-tested or Production-verified. Source was read and greppe
 | 3 | Profile + photo | Unverified | EditProfileScreen, Cloudinary unsigned upload |
 | 4 | Unique GLIMPSE ID | Unverified | `glimpseIds` rule enforces uniqueness |
 | 5 | Add/find people | Unverified | AddPersonScreen, ID search |
-| 6 | Connection requests | Unverified | Rules + 8 rules tests; cancel/remove had no rule (fixed in database.rules.json, untested) |
+| 6 | Connection requests | Unverified | Rules + 8 rules tests; cancel/remove had no rule (fixed in database.rules.json, emulator-tested) |
 | 7 | Per-person sharing permissions | Partial | Set at request time only; no edit path in client or (previously) rules |
 | 8 | Groups | Unverified | Rules tests exist; roles limited to creator/member |
 | 9 | Live location map | Partial | `getSharedLocation()` is an empty stub |
@@ -25,8 +25,8 @@ Nothing here is Device-tested or Production-verified. Source was read and greppe
 | 22-23 | Today's Trip / trip stats | Missing | |
 | 24 | SOS | Unverified (most mature) | Worker + scheduler + WebRTC + rules + tests |
 | 25 | Battery-aware sharing | Partial | AdaptiveLocationEngine |
-| 26 | Temporary sharing | Rules-only | `privacy/$uid/shareUntil` enforced in `locations` read rule (new, untested) |
-| 27 | Invisible Mode | Rules-only | `privacy/$uid/invisible` blocks reads server-side (new, untested); no client toggle |
+| 26 | Temporary sharing | Rules-only | `privacy/$uid/shareUntil` enforced in `locations` read rule (emulator-tested in CI) |
+| 27 | Invisible Mode | Rules-only | `privacy/$uid/invisible` blocks reads server-side (emulator-tested in CI); no client toggle |
 | 28 | Notification/alarm system | Partial | FCM service; channels/quiet hours unverified |
 | 29-32 | Activity, place, speed, safe-arrival history | Missing/Partial | |
 | 33 | Meet-up points | Missing | |
