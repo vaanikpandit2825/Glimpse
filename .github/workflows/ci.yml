@@ -36,9 +36,14 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: npm i --no-save firebase-tools @firebase/rules-unit-testing firebase
-      - name: Run every rules test against the emulator
+      - name: Rules tests (baseline = original draft, then hardened)
         run: |
-          for f in firebase-rules-tests/*.test.cjs; do
-            echo "== $f"; npx firebase emulators:exec --only database --project demo-glimpse "node $f" || echo "FAILED $f" >> failures.txt
+          for cfg in firebase.draft.json firebase.json; do
+            for f in firebase-rules-tests/*.test.cjs; do
+              echo "== $cfg :: $f"
+              npx firebase emulators:exec --config $cfg --only database --project demo-glimpse "node $f" >/tmp/out.txt 2>&1 \
+                && echo "PASS $cfg $f" >> summary.txt || { echo "FAIL $cfg $f" >> summary.txt; grep -E "TEST FAILED|Error" /tmp/out.txt | head -3; }
+            done
           done
-          test ! -f failures.txt || (cat failures.txt; exit 1)
+          cat summary.txt
+          ! grep -q '^FAIL firebase.json' summary.txt
