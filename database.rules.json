@@ -132,7 +132,7 @@
     },
     "locations": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || (root.child('connections').child($uid).child(auth.uid).child('status').val() === 'connected' && root.child('connections').child($uid).child(auth.uid).child('sharing').child('location').val() === true && root.child('privacy').child($uid).child('invisible').val() !== true && (!root.child('privacy').child($uid).child('shareUntil').exists() || root.child('privacy').child($uid).child('shareUntil').val() > now) && !root.child('blocks').child($uid).child(auth.uid).exists()))",
+        ".read": "auth != null && (auth.uid === $uid || (root.child('connections').child($uid).child(auth.uid).child('status').val() === 'connected' && root.child('connections').child($uid).child(auth.uid).child('sharing').child('location').val() === true && root.child('privacy').child($uid).child('invisible').val() !== true && (root.child('privacy').child($uid).child('shareUntil').val() === null || (root.child('privacy').child($uid).child('shareUntil').isNumber() && root.child('privacy').child($uid).child('shareUntil').val() > now)) && !root.child('blocks').child($uid).child(auth.uid).exists()))",
         ".write": "auth != null && auth.uid === $uid && newData.exists()",
         ".validate": "newData.hasChildren(['latitude','longitude','timestamp'])",
         "latitude": {
