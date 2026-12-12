@@ -13,3 +13,16 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Backend / tooling (never commit)
+node_modules/
+.wrangler/
+.dev.vars
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+serviceAccount*.json
+*-firebase-adminsdk-*.json
+*.jks
+*.keystore
+.idea/

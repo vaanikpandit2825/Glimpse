@@ -4,7 +4,7 @@
     "source": "functions"
   },
   "database": {
-    "rules": "database.rules.draft.json"
+    "rules": "database.rules.json"
   },
   "emulators": {
     "auth": {

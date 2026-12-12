@@ -1,0 +1,37 @@
+# GLIMPSE feature matrix (honest status)
+
+Labels: Missing (no code found) / Partial (code exists, gaps) / Unverified (code exists, never run by me) / Rules-only (backend rule exists, no client).
+Nothing here is Device-tested or Production-verified. Source was read and grepped; it was NOT compiled or run (Android toolchain unreachable in the audit sandbox).
+
+| # | Feature | Status | Evidence / gap |
+|---|---|---|---|
+| 1 | Signup + OTP/email verification | Partial | Email+password signup exists; no verification email call |
+| 2 | Login / forgot password | Partial | Login exists; no password-reset call |
+| 3 | Profile + photo | Unverified | EditProfileScreen, Cloudinary unsigned upload |
+| 4 | Unique GLIMPSE ID | Unverified | `glimpseIds` rule enforces uniqueness |
+| 5 | Add/find people | Unverified | AddPersonScreen, ID search |
+| 6 | Connection requests | Unverified | Rules + 8 rules tests; cancel/remove had no rule (fixed in database.rules.json, untested) |
+| 7 | Per-person sharing permissions | Partial | Set at request time only; no edit path in client or (previously) rules |
+| 8 | Groups | Unverified | Rules tests exist; roles limited to creator/member |
+| 9 | Live location map | Partial | `getSharedLocation()` is an empty stub |
+| 10 | Profile-photo markers | Unverified | GlimpseUserMarker |
+| 11 | Distance | Unverified | |
+| 12 | ETA | Missing | No routing code found |
+| 13 | Location history | Partial | Permission flag exists; no timeline implementation found |
+| 14 | Saved places | Unverified | SavedPlace*, rules for `SavedPlaces` |
+| 15-18 | Radius / reached / arrived-left / custom alerts | Missing | No geofence code |
+| 19-20 | Safe Journey / Safe Arrival | Missing | |
+| 21 | Speed alerts | Missing | |
+| 22-23 | Today's Trip / trip stats | Missing | |
+| 24 | SOS | Unverified (most mature) | Worker + scheduler + WebRTC + rules + tests |
+| 25 | Battery-aware sharing | Partial | AdaptiveLocationEngine |
+| 26 | Temporary sharing | Rules-only | `privacy/$uid/shareUntil` enforced in `locations` read rule (new, untested) |
+| 27 | Invisible Mode | Rules-only | `privacy/$uid/invisible` blocks reads server-side (new, untested); no client toggle |
+| 28 | Notification/alarm system | Partial | FCM service; channels/quiet hours unverified |
+| 29-32 | Activity, place, speed, safe-arrival history | Missing/Partial | |
+| 33 | Meet-up points | Missing | |
+| 34 | Privacy + Firebase security | Partial | See SECURITY_REPORT.md |
+| 35 | Cloudinary images | Partial | Unsigned preset; limits depend on dashboard config |
+| 36 | Offline/error/recovery | Partial | SosTrackingRecovery exists; rest unverified |
+| 37 | UI/UX | Unverified | 35 screens; not visually reviewed |
+| 38 | Play readiness | Missing | No signing, minify off, example applicationId, no policy |

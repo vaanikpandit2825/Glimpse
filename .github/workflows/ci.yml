@@ -1,0 +1,44 @@
+name: CI
+on:
+  push:
+    branches: [hardening/**, main, master]
+  pull_request:
+  workflow_dispatch:
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: CI-only placeholders (no real secrets; app is never signed or shipped from CI)
+        run: |
+          printf 'MAPTILER_API_KEY=ci\nGOOGLE_PLACES_API_KEY=ci\n' > local.properties
+          cat > app/google-services.json <<'JSON'
+          {"project_info":{"project_number":"1","project_id":"ci-placeholder","firebase_url":"https://ci-placeholder-default-rtdb.firebaseio.com","storage_bucket":"ci-placeholder.appspot.com"},
+           "client":[
+            {"client_info":{"mobilesdk_app_id":"1:1:android:1","android_client_info":{"package_name":"com.example.glimpse.debug"}},"api_key":[{"current_key":"ci"}]},
+            {"client_info":{"mobilesdk_app_id":"1:1:android:2","android_client_info":{"package_name":"com.example.glimpse.staging"}},"api_key":[{"current_key":"ci"}]},
+            {"client_info":{"mobilesdk_app_id":"1:1:android:3","android_client_info":{"package_name":"com.example.glimpse"}},"api_key":[{"current_key":"ci"}]}],
+           "configuration_version":"1"}
+          JSON
+      - run: chmod +x gradlew && ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease lintDebug --continue
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-reports, path: "app/build/reports" }
+  rules:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm i --no-save firebase-tools @firebase/rules-unit-testing firebase
+      - name: Run every rules test against the emulator
+        run: |
+          for f in firebase-rules-tests/*.test.cjs; do
+            echo "== $f"; npx firebase emulators:exec --only database --project demo-glimpse "node $f" || echo "FAILED $f" >> failures.txt
+          done
+          test ! -f failures.txt || (cat failures.txt; exit 1)

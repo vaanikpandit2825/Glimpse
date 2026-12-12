@@ -1,0 +1,408 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "profiles": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "name": {
+          ".read": "auth != null",
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "profilePhotoUrl": {
+          ".read": "auth != null",
+          ".validate": "newData.isString() && newData.val().length <= 2048"
+        },
+        "glimpseId": {
+          ".read": "auth != null",
+          ".validate": "newData.isString() && newData.val().length === 8 && (!data.exists() || data.val() === newData.val()) && root.child('glimpseIds').child(newData.val()).val() === $uid"
+        }
+      }
+    },
+    "glimpseIds": {
+      "$glimpseId": {
+        ".read": "auth != null",
+        ".write": "auth != null && $glimpseId.length === 8 && !data.exists() && newData.isString() && newData.val() === auth.uid"
+      }
+    },
+    "fcmTokens": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        "$tokenId": {
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "SavedPlaces": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    },
+    "connectionRequests": {
+      "$receiverUid": {
+        ".read": "auth != null && auth.uid === $receiverUid",
+        "$senderUid": {
+          ".read": "auth != null && auth.uid === $senderUid",
+          ".write": "auth != null && $receiverUid !== $senderUid && ((auth.uid === $senderUid && !data.exists() && newData.child('status').val() === 'pending' && newData.child('createdAt').isNumber() && newData.child('createdAt').val() >= now - 300000 && newData.child('createdAt').val() <= now + 30000 && newData.child('senderSharing').hasChildren(['location','profile','locationHistory'])) || ((auth.uid === $receiverUid || auth.uid === $senderUid) && data.exists() && !newData.exists()))",
+          ".validate": "newData.hasChildren(['status','createdAt','senderSharing'])",
+          "status": {
+            ".validate": "newData.val() === 'pending'"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "senderSharing": {
+            "location": {
+              ".validate": "newData.isBoolean()"
+            },
+            "profile": {
+              ".validate": "newData.isBoolean()"
+            },
+            "locationHistory": {
+              ".validate": "newData.isBoolean()"
+            },
+            ".validate": "newData.hasChildren(['location','profile','locationHistory'])",
+            "$other": {
+              ".validate": false
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "connections": {
+      "$ownerUid": {
+        ".read": "auth != null && auth.uid === $ownerUid",
+        "$partnerUid": {
+          ".write": "auth != null && (($ownerUid !== $partnerUid && !data.exists() && newData.child('status').val() === 'connected' && newData.child('connectedAt').isNumber() && newData.child('connectedAt').val() >= now - 300000 && newData.child('connectedAt').val() <= now + 30000 && ((auth.uid === $ownerUid && root.child('connectionRequests').child($ownerUid).child($partnerUid).child('status').val() === 'pending' && newData.child('partnerSharing').child('location').val() === root.child('connectionRequests').child($ownerUid).child($partnerUid).child('senderSharing').child('location').val() && newData.child('partnerSharing').child('profile').val() === root.child('connectionRequests').child($ownerUid).child($partnerUid).child('senderSharing').child('profile').val() && newData.child('partnerSharing').child('locationHistory').val() === root.child('connectionRequests').child($ownerUid).child($partnerUid).child('senderSharing').child('locationHistory').val()) || (auth.uid === $partnerUid && root.child('connectionRequests').child($partnerUid).child($ownerUid).child('status').val() === 'pending' && newData.child('sharing').child('location').val() === root.child('connectionRequests').child($partnerUid).child($ownerUid).child('senderSharing').child('location').val() && newData.child('sharing').child('profile').val() === root.child('connectionRequests').child($partnerUid).child($ownerUid).child('senderSharing').child('profile').val() && newData.child('sharing').child('locationHistory').val() === root.child('connectionRequests').child($partnerUid).child($ownerUid).child('senderSharing').child('locationHistory').val()))) || ($ownerUid !== $partnerUid && data.exists() && !newData.exists() && (auth.uid === $ownerUid || auth.uid === $partnerUid)))",
+          ".validate": "newData.hasChildren(['status','connectedAt','sharing','partnerSharing'])",
+          "status": {
+            ".validate": "newData.val() === 'connected'"
+          },
+          "connectedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "sharing": {
+            "location": {
+              ".validate": "newData.isBoolean()"
+            },
+            "profile": {
+              ".validate": "newData.isBoolean()"
+            },
+            "locationHistory": {
+              ".validate": "newData.isBoolean()"
+            },
+            ".validate": "newData.hasChildren(['location','profile','locationHistory'])",
+            "$other": {
+              ".validate": false
+            },
+            ".write": "auth != null && auth.uid === $ownerUid && data.parent().child('status').val() === 'connected' && newData.parent().child('status').val() === 'connected'"
+          },
+          "partnerSharing": {
+            "location": {
+              ".validate": "newData.isBoolean()"
+            },
+            "profile": {
+              ".validate": "newData.isBoolean()"
+            },
+            "locationHistory": {
+              ".validate": "newData.isBoolean()"
+            },
+            ".validate": "newData.hasChildren(['location','profile','locationHistory'])",
+            "$other": {
+              ".validate": false
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "locations": {
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('connections').child($uid).child(auth.uid).child('status').val() === 'connected' && root.child('connections').child($uid).child(auth.uid).child('sharing').child('location').val() === true && root.child('privacy').child($uid).child('invisible').val() !== true && (!root.child('privacy').child($uid).child('shareUntil').exists() || root.child('privacy').child($uid).child('shareUntil').val() > now) && !root.child('blocks').child($uid).child(auth.uid).exists()))",
+        ".write": "auth != null && auth.uid === $uid && newData.exists()",
+        ".validate": "newData.hasChildren(['latitude','longitude','timestamp'])",
+        "latitude": {
+          ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+        },
+        "longitude": {
+          ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+        },
+        "timestamp": {
+          ".validate": "newData.isNumber() && newData.val() >= now - 86400000 && newData.val() <= now + 30000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "groups": {
+      "$groupId": {
+        ".read": "auth != null && data.child('members').child(auth.uid).val() === true",
+        ".write": "auth != null && ((!data.exists() && newData.exists() && newData.child('createdBy').val() === auth.uid && newData.child('id').val() === $groupId && newData.child('members').child(auth.uid).val() === true && !newData.child('sharing').exists()) || (data.exists() && data.child('createdBy').val() === auth.uid && !newData.exists()))",
+        ".validate": "newData.hasChildren(['id','createdBy','createdAt','name','type','members'])",
+        "id": {
+          ".validate": "newData.isString() && newData.val() === $groupId"
+        },
+        "createdBy": {
+          ".validate": "newData.isString() && newData.val().length > 0"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() > 0"
+        },
+        "name": {
+          ".write": "auth != null && auth.uid === data.parent().child('createdBy').val() && newData.exists()",
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+        },
+        "type": {
+          ".write": "auth != null && auth.uid === data.parent().child('createdBy').val() && newData.exists()",
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+        },
+        "members": {
+          "$memberUid": {
+            ".write": "auth != null && auth.uid === data.parent().parent().child('createdBy').val() && ($memberUid !== auth.uid || newData.val() === true)",
+            ".validate": "newData.val() === true && (data.val() === true || $memberUid === auth.uid || (root.child('connections').child(auth.uid).child($memberUid).child('status').val() === 'connected' && root.child('connections').child($memberUid).child(auth.uid).child('status').val() === 'connected'))"
+          }
+        },
+        "sharing": {
+          "$memberUid": {
+            ".write": "auth != null && auth.uid === $memberUid && data.parent().parent().child('members').child($memberUid).val() === true",
+            ".validate": "newData.hasChildren(['location','profile','locationHistory'])",
+            "location": {
+              ".validate": "newData.isBoolean()"
+            },
+            "profile": {
+              ".validate": "newData.isBoolean()"
+            },
+            "locationHistory": {
+              ".validate": "newData.isBoolean()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "userGroups": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$groupId": {
+          ".write": "auth != null && root.child('groups').child($groupId).child('createdBy').val() === auth.uid && ((newData.val() === true && root.child('groups').child($groupId).child('members').child($uid).val() === true) || (data.val() === true && !newData.exists()))",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "sosEvents": {
+      "$senderUid": {
+        ".read": "auth != null && auth.uid === $senderUid",
+        ".indexOn": [
+          "status"
+        ],
+        "$eventId": {
+          ".read": "auth != null && (auth.uid === $senderUid || (data.child('recipientUids').child(auth.uid).val() === true && root.child('emergencyContacts').child($senderUid).child(auth.uid).child('status').val() === 'accepted'))",
+          ".write": false,
+          ".validate": "newData.hasChildren(['id','userUid','createdAt','updatedAt','status','recipientUids'])",
+          "id": {
+            ".validate": "newData.isString() && newData.val() === $eventId"
+          },
+          "userUid": {
+            ".validate": "newData.isString() && newData.val() === $senderUid"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "status": {
+            ".write": "auth != null && auth.uid === $senderUid && data.parent().child('userUid').val() === $senderUid && data.val() === 'active' && (newData.val() === 'cancelled' || newData.val() === 'resolved') && newData.parent().child('updatedAt').isNumber() && newData.parent().child('updatedAt').val() > data.parent().child('updatedAt').val() && newData.parent().child('updatedAt').val() >= now - 300000 && newData.parent().child('updatedAt').val() <= now + 30000",
+            ".validate": "newData.val() === 'active' || newData.val() === 'cancelled' || newData.val() === 'resolved'"
+          },
+          "updatedAt": {
+            ".write": "auth != null && auth.uid === $senderUid && data.parent().child('userUid').val() === $senderUid && data.parent().child('status').val() === 'active' && (newData.parent().child('status').val() === 'cancelled' || newData.parent().child('status').val() === 'resolved') && newData.isNumber() && newData.val() > data.val() && newData.val() >= now - 300000 && newData.val() <= now + 30000",
+            ".validate": "newData.isNumber()"
+          },
+          "latitude": {
+            ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+          },
+          "longitude": {
+            ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+          },
+          "locationTimestamp": {
+            ".validate": "newData.isNumber()"
+          },
+          "recipientUids": {
+            ".validate": "newData.hasChildren()",
+            "$contactUid": {
+              ".validate": "newData.val() === true && (data.val() === true || root.child('emergencyContacts').child($senderUid).child($contactUid).child('status').val() === 'accepted')"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "emergencyContacts": {
+      "$requesterUid": {
+        ".read": "auth != null && auth.uid === $requesterUid",
+        "$contactUid": {
+          ".read": "auth != null && auth.uid === $contactUid",
+          ".write": "auth != null && $requesterUid !== $contactUid && newData.exists() && ((auth.uid === $requesterUid && !data.exists() && root.child('connections').child($requesterUid).child($contactUid).child('status').val() === 'connected' && root.child('connections').child($contactUid).child($requesterUid).child('status').val() === 'connected' && newData.child('requesterUid').val() === $requesterUid && newData.child('contactUid').val() === $contactUid && newData.child('status').val() === 'pending' && newData.child('createdAt').val() === now && newData.child('updatedAt').val() === now) || (auth.uid === $contactUid && data.child('status').val() === 'pending' && (newData.child('status').val() === 'accepted' || newData.child('status').val() === 'declined') && newData.child('requesterUid').val() === data.child('requesterUid').val() && newData.child('contactUid').val() === data.child('contactUid').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('updatedAt').val() === now) || ((auth.uid === $requesterUid || auth.uid === $contactUid) && (data.child('status').val() === 'pending' || data.child('status').val() === 'accepted') && newData.child('status').val() === 'cancelled' && newData.child('requesterUid').val() === data.child('requesterUid').val() && newData.child('contactUid').val() === data.child('contactUid').val() && newData.child('createdAt').val() === data.child('createdAt').val() && newData.child('updatedAt').val() === now))",
+          ".validate": "newData.hasChildren(['requesterUid','contactUid','status','createdAt','updatedAt'])",
+          "requesterUid": {
+            ".validate": "newData.isString() && newData.val() === $requesterUid"
+          },
+          "contactUid": {
+            ".validate": "newData.isString() && newData.val() === $contactUid"
+          },
+          "status": {
+            ".validate": "newData.val() === 'pending' || newData.val() === 'accepted' || newData.val() === 'declined' || newData.val() === 'cancelled'"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "updatedAt": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "emergencyContactInbox": {
+      "$contactUid": {
+        ".read": "auth != null && auth.uid === $contactUid",
+        "$requesterUid": {
+          ".write": "auth != null && $requesterUid !== $contactUid && ((auth.uid === $requesterUid && !data.exists() && newData.val() === true && root.child('connections').child($requesterUid).child($contactUid).child('status').val() === 'connected' && root.child('connections').child($contactUid).child($requesterUid).child('status').val() === 'connected' && root.child('emergencyContacts').child($requesterUid).child($contactUid).child('status').val() === 'pending') || (auth.uid === $contactUid && data.exists() && !newData.exists()))",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "sosPublicStatus": {
+      "$senderUid": {
+        "$eventId": {
+          ".read": "auth != null && auth.uid === $senderUid && root.child('sosEvents').child($senderUid).child($eventId).child('userUid').val() === auth.uid",
+          ".write": false
+        }
+      }
+    },
+    "sosEscalationState": {
+      ".read": false,
+      ".write": false
+    },
+    "sosPhoneSettings": {
+      ".read": false,
+      ".write": false
+    },
+    "sosCallRounds": {
+      ".read": false,
+      ".write": false
+    },
+    "sosCallAttempts": {
+      ".read": false,
+      ".write": false
+    },
+    "sosCallRateLimits": {
+      ".read": false,
+      ".write": false
+    },
+    "sosAcknowledgements": {
+      "$senderUid": {
+        "$eventId": {
+          ".read": "auth != null && (auth.uid === $senderUid || (root.child('sosEvents').child($senderUid).child($eventId).child('recipientUids').child(auth.uid).val() === true && root.child('emergencyContacts').child($senderUid).child(auth.uid).child('status').val() === 'accepted'))",
+          ".write": false
+        }
+      }
+    },
+    "sosLocations": {
+      "$senderUid": {
+        "$eventId": {
+          ".read": "auth != null && root.child('sosEvents').child($senderUid).child($eventId).child('status').val() === 'active' && (auth.uid === $senderUid || (root.child('sosEvents').child($senderUid).child($eventId).child('recipientUids').child(auth.uid).val() === true && root.child('emergencyContacts').child($senderUid).child(auth.uid).child('status').val() === 'accepted'))",
+          ".write": "auth != null && auth.uid === $senderUid && newData.exists() && root.child('sosEvents').child($senderUid).child($eventId).child('id').val() === $eventId && root.child('sosEvents').child($senderUid).child($eventId).child('userUid').val() === $senderUid && root.child('sosEvents').child($senderUid).child($eventId).child('status').val() === 'active'",
+          ".validate": "newData.hasChildren(['latitude','longitude','timestamp']) && newData.child('timestamp').isNumber() && newData.child('timestamp').val() >= now - 60000 && newData.child('timestamp').val() <= now + 30000 && (!data.exists() || newData.child('timestamp').val() > data.child('timestamp').val())",
+          "latitude": {
+            ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+          },
+          "longitude": {
+            ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+          },
+          "timestamp": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "sosEmergencyDetails": {
+      "$senderUid": {
+        "$eventId": {
+          ".read": "auth != null && (auth.uid === $senderUid || (root.child('sosEvents').child($senderUid).child($eventId).child('status').val() === 'active' && root.child('sosEvents').child($senderUid).child($eventId).child('recipientUids').child(auth.uid).val() === true && root.child('emergencyContacts').child($senderUid).child(auth.uid).child('status').val() === 'accepted'))",
+          ".write": false
+        }
+      }
+    },
+    "privacy": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren() ",
+        "invisible": {
+          ".validate": "newData.isBoolean()"
+        },
+        "shareUntil": {
+          ".validate": "newData.isNumber() && newData.val() > now && newData.val() <= now + 604800000"
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    },
+    "blocks": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$blockedUid": {
+          ".write": "auth != null && auth.uid === $uid && $blockedUid !== $uid",
+          ".validate": "newData.val() === true"
+        }
+      }
+    },
+    "reports": {
+      "$reporterUid": {
+        "$reportId": {
+          ".write": "auth != null && auth.uid === $reporterUid && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['reportedUid','reason','createdAt']) && newData.child('reportedUid').val() !== $reporterUid",
+          "reportedUid": {
+            ".validate": "newData.isString() && newData.val().length <= 128"
+          },
+          "reason": {
+            ".validate": "newData.isString() && newData.val().length <= 500"
+          },
+          "createdAt": {
+            ".validate": "newData.isNumber() && newData.val() >= now - 60000 && newData.val() <= now + 30000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    }
+  }
+}
