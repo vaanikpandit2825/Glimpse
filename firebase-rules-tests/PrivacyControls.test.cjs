@@ -5,8 +5,8 @@ async function run() {
   const env = await initializeTestEnvironment({ projectId: "demo-glimpse", database: { host: "127.0.0.1", port: 9000 } });
   const sharing = { location: true, profile: true, locationHistory: false };
   const seed = async () => {
-    await env.clearDatabase();
     await env.withSecurityRulesDisabled(async c => {
+      await c.database(url).ref().set(null);
       await c.database(url).ref().update({
         "connections/alice/bob": { status: "connected", connectedAt: Date.now(), sharing, partnerSharing: sharing },
         "connections/bob/alice": { status: "connected", connectedAt: Date.now(), sharing, partnerSharing: sharing },
