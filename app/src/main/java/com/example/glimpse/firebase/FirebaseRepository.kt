@@ -35,6 +35,13 @@ GlimpseDatabase.instance
         onSuccess: () -> Unit = {},
         onFailure: (Exception) -> Unit = {}
     ) {
+        SharingGate.ensureStarted()
+        if (!SharingGate.canShare()) {
+            SharingGate.clearPositionOnce(uid)
+            onSuccess()
+            return
+        }
+
         val location = hashMapOf(
             "latitude" to latitude,
             "longitude" to longitude,

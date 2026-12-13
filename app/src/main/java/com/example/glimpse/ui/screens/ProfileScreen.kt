@@ -180,15 +180,6 @@ fun ProfileScreen(
                 Spacer(
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(
-                    onClick = { }
-                ) {
-
-                    Icon(
-                        imageVector = Icons.Rounded.MoreVert,
-                        contentDescription = "More"
-                    )
-                }
             }
 
             Spacer(modifier = Modifier.height(24.dp))
@@ -328,7 +319,7 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.height(20.dp))
 
                             TextButton(
-                                onClick = { }
+                                onClick = { navController.navigate("privacyControls") }
                             ) {
 
                                 Text(
@@ -433,7 +424,7 @@ fun ProfileScreen(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { },
+                            .clickable { navController.navigate("privacyControls") },
                         shape = RoundedCornerShape(18.dp),
                         color = Color.White
                     ) {
