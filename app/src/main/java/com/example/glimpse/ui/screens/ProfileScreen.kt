@@ -489,6 +489,10 @@ fun ProfileScreen(
                         }
                     }
 
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    AccountSection(navController)
+
                     Spacer(modifier = Modifier.height(32.dp))
                 }
             }

@@ -54,6 +54,13 @@ async function run() {
     await check("cannot block on someone else's behalf", assertFails(db("bob").ref("blocks/alice/mallory").set(true)));
 
     await seed();
+    await check("owner can delete own location (account deletion)", assertSucceeds(db("alice").ref("locations/alice").remove()));
+    await check("others cannot delete my location", assertFails(db("bob").ref("locations/alice").remove()));
+    await check("account-deletion multi-path wipe succeeds", assertSucceeds(db("alice").ref().update({
+      "connections/alice/bob": null, "connections/bob/alice": null, "locations/alice": null,
+      "privacy/alice": null, "profiles/alice": null, "fcmTokens/alice": null })));
+
+    await seed();
     await check("accepted SOS recipient can read live SOS location", assertSucceeds(db("bob").ref("sosLocations/alice/e1").get()));
     await check("non-recipient cannot read live SOS location", assertFails(db("mallory").ref("sosLocations/alice/e1").get()));
     await check("recipient cannot write SOS location", assertFails(db("bob").ref("sosLocations/alice/e1").set({ latitude: 1, longitude: 1, timestamp: Date.now() })));
