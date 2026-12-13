@@ -500,7 +500,7 @@
             ".validate": "newData.isNumber() && newData.val() >= now - 60000 && newData.val() <= now + 30000"
           },
           "contacts": {
-            ".validate": "newData.hasChildren() && newData.numChildren() <= 10",
+            ".validate": "newData.hasChildren()",
             "$cid": {
               ".validate": "newData.val() === true && $cid.length <= 128"
             }

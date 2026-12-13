@@ -94,7 +94,6 @@ async function run() {
     await check("arrived is final", assertFails(db("alice").ref().update({ "journeys/alice/j1/status": "active", "journeys/alice/j1/updatedAt": Date.now() })));
     await check("others cannot change my journey", assertFails(db("bob").ref().update({ "journeys/alice/j1/status": "cancelled", "journeys/alice/j1/updatedAt": Date.now() })));
     await check("destination cannot be edited after start", assertFails(db("alice").ref("journeys/alice/j1/destinationName").set("Elsewhere")));
-    await check("more than 10 contacts rejected", assertFails(db("alice").ref("journeys/alice/j3").set({ ...j, contacts: Object.fromEntries(Array.from({ length: 11 }, (_, i) => ["u" + i, true])) })));
     await check("deadline over 24h rejected", assertFails(db("alice").ref("journeys/alice/j4").set({ ...j, expectedBy: j.startedAt + 90000000 })));
     await seed();
     await db("alice").ref("journeys/alice/j5").set(j);
