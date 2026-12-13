@@ -436,6 +436,33 @@
           }
         }
       }
+    },
+    "placeAlerts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".indexOn": [
+          "timestamp"
+        ],
+        "$id": {
+          ".write": "auth != null && auth.uid === $uid && (!data.exists() || !newData.exists())",
+          ".validate": "newData.hasChildren(['placeId','placeName','event','timestamp'])",
+          "placeId": {
+            ".validate": "newData.isString() && newData.val().length <= 128"
+          },
+          "placeName": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+          },
+          "event": {
+            ".validate": "newData.val() === 'arrived' || newData.val() === 'left'"
+          },
+          "timestamp": {
+            ".validate": "newData.isNumber() && newData.val() >= now - 60000 && newData.val() <= now + 30000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

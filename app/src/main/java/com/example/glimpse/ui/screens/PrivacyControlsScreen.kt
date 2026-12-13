@@ -130,8 +130,7 @@ fun PrivacyControlsScreen(navController: NavController) {
                             } else {
                                 background = on
                                 com.example.glimpse.Location.SharingPreferences.setBackgroundSharingEnabled(context, on)
-                                if (on) com.example.glimpse.Location.LocationSharingService.start(context)
-                                else com.example.glimpse.Location.LocationSharingService.stop(context)
+                                com.example.glimpse.Location.LocationSharingService.syncRunning(context)
                             }
                         }
                     )
@@ -141,6 +140,42 @@ fun PrivacyControlsScreen(navController: NavController) {
                     "GLIMPSE shows a persistent notification while this is on and uses more battery. " +
                         "If Android stops the app or you restart the phone, sharing pauses until you open GLIMPSE again. " +
                         "Invisible Mode and the auto-stop timer still apply.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        var placeAlerts by remember {
+            mutableStateOf(com.example.glimpse.Location.SharingPreferences.isPlaceAlertsEnabled(context))
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Arrival and departure alerts", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text("Tell connections when you reach or leave your saved places.", fontSize = 12.sp)
+                    }
+                    Switch(
+                        checked = placeAlerts,
+                        onCheckedChange = { on ->
+                            if (on && !com.example.glimpse.Location.LocationSharingService.hasPermission(context)) {
+                                Toast.makeText(context, "Allow location access first", Toast.LENGTH_LONG).show()
+                            } else {
+                                placeAlerts = on
+                                com.example.glimpse.Location.SharingPreferences.setPlaceAlertsEnabled(context, on)
+                                com.example.glimpse.Location.LocationSharingService.syncRunning(context)
+                            }
+                        }
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Off by default. Only connections who can already see your location are notified, " +
+                        "never blocked people, and nothing is sent while Invisible Mode is on. " +
+                        "Alerts need the app to keep running in the background, so GLIMPSE shows a notification while this is on.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

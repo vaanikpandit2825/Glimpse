@@ -77,6 +77,15 @@ async function run() {
     await check("owner can delete a trip", assertSucceeds(db("alice").ref("trips/alice/t1").remove()));
 
     await seed();
+    const pa = { placeId: "p1", placeName: "Home", event: "arrived", timestamp: Date.now() };
+    await check("owner can log a place alert", assertSucceeds(db("alice").ref("placeAlerts/alice/a1").set(pa)));
+    await check("others cannot read my place alerts", assertFails(db("bob").ref("placeAlerts/alice/a1").get()));
+    await check("others cannot forge my place alerts", assertFails(db("bob").ref("placeAlerts/alice/a2").set(pa)));
+    await check("place alert cannot be edited", assertFails(db("alice").ref("placeAlerts/alice/a1/event").set("left")));
+    await check("invalid event rejected", assertFails(db("alice").ref("placeAlerts/alice/a3").set({ ...pa, event: "teleported" })));
+    await check("back-dated alert rejected", assertFails(db("alice").ref("placeAlerts/alice/a4").set({ ...pa, timestamp: Date.now() - 86400000 })));
+
+    await seed();
     await check("user can file a report", assertSucceeds(db("bob").ref("reports/bob/r1").set({ reportedUid: "mallory", reason: "spam", createdAt: Date.now() })));
     await check("report cannot be read back by others", assertFails(db("mallory").ref("reports/bob/r1").get()));
     await check("report cannot be overwritten", assertFails(db("bob").ref("reports/bob/r1").set({ reportedUid: "x", reason: "y", createdAt: Date.now() })));

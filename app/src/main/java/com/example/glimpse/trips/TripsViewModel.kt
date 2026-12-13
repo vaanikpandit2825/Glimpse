@@ -3,7 +3,6 @@ package com.example.glimpse.trips
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import com.example.glimpse.Location.LocationSharingService
-import com.example.glimpse.Location.SharingPreferences
 import com.example.glimpse.domain.TripStats
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -42,7 +41,7 @@ class TripsViewModel : ViewModel() {
 
     fun stop(context: Context) {
         val trip = TripSession.finish(context) ?: return
-        if (!SharingPreferences.isBackgroundSharingEnabled(context)) LocationSharingService.stop(context)
+        LocationSharingService.syncRunning(context)
         if (trip.stats.distanceMeters < 50.0) {
             _state.update { it.copy(message = "Trip too short to save") }
             return

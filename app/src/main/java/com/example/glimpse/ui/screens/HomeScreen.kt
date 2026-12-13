@@ -279,15 +279,12 @@ fun HomeScreen(
         if (locationPermissionGranted) {
             com.example.glimpse.Location.AppVisibility.homeActive = true
             com.example.glimpse.trips.TripSession.restore(context)
-            if (com.example.glimpse.Location.SharingPreferences.isBackgroundSharingEnabled(context) ||
-                com.example.glimpse.trips.TripSession.isActive()
-            ) {
-                com.example.glimpse.Location.LocationSharingService.start(context)
-            }
+            com.example.glimpse.Location.LocationSharingService.syncRunning(context)
             adaptiveLocationTracker.start(
                 batteryLevelProvider = { currentBatteryLevel.value },
                 onLocationReceived = { location ->
                     com.example.glimpse.trips.TripSession.onLocation(context, location)
+                    com.example.glimpse.alerts.PlaceAlertEngine.onLocation(context, location)
                     scope.launch {
                         cameraState.animateTo(
                             CameraPosition(

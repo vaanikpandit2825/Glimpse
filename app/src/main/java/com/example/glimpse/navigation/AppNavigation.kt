@@ -40,6 +40,7 @@ import com.example.glimpse.ui.screens.PlaceDetailsScreen
 import com.example.glimpse.ui.screens.ProfileScreen
 import com.example.glimpse.ui.screens.PrivacyControlsScreen
 import com.example.glimpse.ui.screens.TripsScreen
+import com.example.glimpse.ui.screens.PlaceAlertsScreen
 import com.example.glimpse.ui.screens.ReviewSharingScreen
 import com.example.glimpse.ui.screens.SavedPlacesScreen
 import com.example.glimpse.ui.screens.SendConnectionPermissionsScreen
@@ -246,6 +247,10 @@ fun AppNavigation(
 
         composable("profile") {
             ProfileScreen(navController)
+        }
+
+        composable("placeAlerts") {
+            PlaceAlertsScreen(navController)
         }
 
         composable("trips") {
