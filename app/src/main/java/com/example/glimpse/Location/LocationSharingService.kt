@@ -85,7 +85,7 @@ class LocationSharingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             SharingPreferences.setBackgroundSharingEnabled(this, false)
-            stopSelf()
+            if (!com.example.glimpse.trips.TripSession.isActive()) stopSelf()
             return START_NOT_STICKY
         }
 
@@ -119,8 +119,11 @@ class LocationSharingService : Service() {
                 it.start(
                     batteryLevelProvider = { batteryLevel() },
                     onLocationReceived = { location ->
+                        com.example.glimpse.trips.TripSession.onLocation(this, location)
                         val current = FirebaseAuth.getInstance().currentUser?.uid
-                        if (current != null && !AppVisibility.homeActive) {
+                        if (current != null && !AppVisibility.homeActive &&
+                            SharingPreferences.isBackgroundSharingEnabled(this)
+                        ) {
                             repository.updateLocation(current, location.latitude, location.longitude)
                         }
                     }
@@ -168,8 +171,11 @@ class LocationSharingService : Service() {
         )
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("Sharing your location")
-            .setContentText("Your approved connections can see where you are.")
+            .setContentTitle(if (SharingPreferences.isBackgroundSharingEnabled(this)) "Sharing your location" else "Recording your trip")
+            .setContentText(
+                if (SharingPreferences.isBackgroundSharingEnabled(this)) "Your approved connections can see where you are."
+                else "Trip stats stay private. Your location is not being shared."
+            )
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setContentIntent(open)

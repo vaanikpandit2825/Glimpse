@@ -85,6 +85,10 @@ fun AccountSection(navController: NavController) {
             Spacer(Modifier.height(12.dp))
         }
 
+        OutlinedButton(onClick = { navController.navigate("trips") }, modifier = Modifier.fillMaxWidth()) {
+            Text("My trips")
+        }
+        Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = { showLogoutDialog = true }, modifier = Modifier.fillMaxWidth()) {
             Text("Log out")
         }

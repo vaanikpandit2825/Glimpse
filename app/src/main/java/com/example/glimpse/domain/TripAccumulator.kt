@@ -57,6 +57,34 @@ class TripAccumulator(
         return true
     }
 
+    /** Compact snapshot so a trip can survive process death. */
+    fun exportState(): String? {
+        val f = first ?: return null
+        val l = last ?: return null
+        fun enc(p: GpsPoint) = "${p.latitude},${p.longitude},${p.timeMs},${p.accuracyMeters}"
+        return "${enc(f)}|${enc(l)}|$distance|$top"
+    }
+
+    fun restoreState(state: String): Boolean {
+        return try {
+            val parts = state.split("|")
+            if (parts.size != 4) return false
+            fun dec(s: String): GpsPoint {
+                val v = s.split(",")
+                return GpsPoint(v[0].toDouble(), v[1].toDouble(), v[2].toLong(), v[3].toFloatOrNull())
+            }
+            val f = dec(parts[0])
+            val l = dec(parts[1])
+            val d = parts[2].toDouble()
+            val t = parts[3].toDouble()
+            if (!f.isValid || !l.isValid || d < 0 || t < 0 || !d.isFinite() || !t.isFinite()) return false
+            first = f; last = l; distance = d; top = t
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
     fun stats(): TripStats {
         val f = first
         val l = last

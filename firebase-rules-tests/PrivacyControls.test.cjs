@@ -66,6 +66,17 @@ async function run() {
     await check("recipient cannot write SOS location", assertFails(db("bob").ref("sosLocations/alice/e1").set({ latitude: 1, longitude: 1, timestamp: Date.now() })));
 
     await seed();
+    const trip = { startedAt: Date.now() - 600000, endedAt: Date.now(), distanceMeters: 5200, durationMs: 600000, averageSpeedMps: 8.6, topSpeedMps: 14 };
+    await check("owner can save a trip", assertSucceeds(db("alice").ref("trips/alice/t1").set(trip)));
+    await check("others cannot read my trips", assertFails(db("bob").ref("trips/alice/t1").get()));
+    await check("others cannot write into my trips", assertFails(db("bob").ref("trips/alice/t2").set(trip)));
+    await check("a saved trip cannot be edited", assertFails(db("alice").ref("trips/alice/t1/distanceMeters").set(1)));
+    await check("impossible distance rejected", assertFails(db("alice").ref("trips/alice/t3").set({ ...trip, distanceMeters: 9e9 })));
+    await check("end before start rejected", assertFails(db("alice").ref("trips/alice/t4").set({ ...trip, endedAt: trip.startedAt - 1 })));
+    await check("extra fields rejected", assertFails(db("alice").ref("trips/alice/t5").set({ ...trip, evil: 1 })));
+    await check("owner can delete a trip", assertSucceeds(db("alice").ref("trips/alice/t1").remove()));
+
+    await seed();
     await check("user can file a report", assertSucceeds(db("bob").ref("reports/bob/r1").set({ reportedUid: "mallory", reason: "spam", createdAt: Date.now() })));
     await check("report cannot be read back by others", assertFails(db("mallory").ref("reports/bob/r1").get()));
     await check("report cannot be overwritten", assertFails(db("bob").ref("reports/bob/r1").set({ reportedUid: "x", reason: "y", createdAt: Date.now() })));

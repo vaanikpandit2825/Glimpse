@@ -91,4 +91,15 @@ class DomainLogicTest {
         assertNull(g.onFix(nearby(5.0, 2, acc = 500f)))
         assertNull(g.onFix(nearby(5.0, 3, acc = 500f)))
     }
+
+    @Test fun tripStateSurvivesExportAndRestore() {
+        val a = TripAccumulator()
+        for (i in 0..3) a.add(p(12.0 + i * 0.001, 77.0, i * 10_000L))
+        val state = a.exportState()!!
+        val b = TripAccumulator()
+        assertTrue(b.restoreState(state))
+        assertEquals(a.stats().distanceMeters, b.stats().distanceMeters, 0.001)
+        assertTrue(b.add(p(12.004, 77.0, 40_000L)))
+        assertFalse("garbage state rejected", TripAccumulator().restoreState("nonsense"))
+    }
 }
