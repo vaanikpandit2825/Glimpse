@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateJourneyRequest, journeyMatchesKind, planJourneyRecipients, journeyText, validateAlertRequest, planRecipients, buildAlertText, isDuplicate, sanitizeText } from "../src/alerts.mjs";
+import { validateSpeedRequest, speedText, isSpeedDuplicate, validateJourneyRequest, journeyMatchesKind, planJourneyRecipients, journeyText, validateAlertRequest, planRecipients, buildAlertText, isDuplicate, sanitizeText } from "../src/alerts.mjs";
 
 const now = 1_000_000;
 const connections = {
@@ -78,4 +78,18 @@ test("journey recipients: chosen, connected, not blocked, capped", () => {
 test("journey wording", () => {
   assert.equal(journeyText({ senderName: "Asha", destinationName: "Home", kind: "arrived" }).body, "Asha arrived safely at Home");
   assert.equal(journeyText({ senderName: "Asha", destinationName: "Home", kind: "overdue" }).title, "GLIMPSE safety check");
+});
+
+test("speed request validation", () => {
+  assert.deepEqual(validateSpeedRequest({ speedKmh: 91.4, limitKmh: 80 }), { ok: true, value: { speedKmh: 91, limitKmh: 80 } });
+  assert.equal(validateSpeedRequest({ speedKmh: 70, limitKmh: 80 }).ok, false);
+  assert.equal(validateSpeedRequest({ speedKmh: 900, limitKmh: 80 }).ok, false);
+  assert.equal(validateSpeedRequest({ speedKmh: 100, limitKmh: 5 }).ok, false);
+  assert.equal(validateSpeedRequest({ speedKmh: "abc", limitKmh: 80 }).ok, false);
+});
+
+test("speed text and cooldown", () => {
+  assert.equal(speedText({ senderName: "Asha", speedKmh: 95, limitKmh: 80 }).body, "Asha is travelling at 95 km/h (limit set: 80 km/h)");
+  assert.equal(isSpeedDuplicate(1000, 1000 + 200_000), true);
+  assert.equal(isSpeedDuplicate(1000, 1000 + 400_000), false);
 });

@@ -100,3 +100,24 @@ export function journeyText({ senderName, destinationName, kind }) {
   }[kind];
   return { title: kind === "overdue" ? "GLIMPSE safety check" : "GLIMPSE", body };
 }
+
+export const SPEED_CLAIM_WINDOW_MS = 5 * 60 * 1000;
+
+export function validateSpeedRequest(body) {
+  if (!body || typeof body !== "object") return { ok: false, error: "Invalid body" };
+  const speed = Number(body.speedKmh);
+  const limit = Number(body.limitKmh);
+  if (!Number.isFinite(speed) || speed < 0 || speed > 300) return { ok: false, error: "Invalid speed" };
+  if (!Number.isFinite(limit) || limit < 20 || limit > 250) return { ok: false, error: "Invalid limit" };
+  if (speed <= limit) return { ok: false, error: "Speed is not over the limit" };
+  return { ok: true, value: { speedKmh: Math.round(speed), limitKmh: Math.round(limit) } };
+}
+
+export function speedText({ senderName, speedKmh, limitKmh }) {
+  const name = sanitizeText(senderName, 40) || "A connection";
+  return { title: "GLIMPSE speed alert", body: `${name} is travelling at ${speedKmh} km/h (limit set: ${limitKmh} km/h)` };
+}
+
+export function isSpeedDuplicate(lastClaimMs, now) {
+  return typeof lastClaimMs === "number" && now - lastClaimMs < SPEED_CLAIM_WINDOW_MS;
+}

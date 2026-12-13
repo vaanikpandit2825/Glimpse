@@ -510,6 +510,30 @@
           }
         }
       }
+    },
+    "speedAlerts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".indexOn": [
+          "timestamp"
+        ],
+        "$id": {
+          ".write": "auth != null && auth.uid === $uid && (!data.exists() || !newData.exists())",
+          ".validate": "newData.hasChildren(['speedKmh','limitKmh','timestamp'])",
+          "speedKmh": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 300"
+          },
+          "limitKmh": {
+            ".validate": "newData.isNumber() && newData.val() >= 20 && newData.val() <= 250"
+          },
+          "timestamp": {
+            ".validate": "newData.isNumber() && newData.val() >= now - 60000 && newData.val() <= now + 30000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }

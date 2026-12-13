@@ -60,4 +60,26 @@ object AlertBackend {
             false
         }
     }
+
+    suspend fun notifySpeed(speedKmh: Double, limitKmh: Int): Boolean {
+        return try {
+            val user = FirebaseAuth.getInstance().currentUser ?: return false
+            val token = user.getIdToken(false).await().token ?: return false
+            val body = JSONObject()
+                .put("speedKmh", speedKmh)
+                .put("limitKmh", limitKmh)
+                .toString()
+                .toRequestBody("application/json; charset=utf-8".toMediaType())
+            val request = Request.Builder()
+                .url("$BASE_URL/alerts/speed")
+                .header("Authorization", "Bearer $token")
+                .post(body)
+                .build()
+            withContext(Dispatchers.IO) {
+                client.newCall(request).execute().use { it.isSuccessful }
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
 }

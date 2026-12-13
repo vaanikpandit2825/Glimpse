@@ -47,6 +47,45 @@ object SharingPreferences {
         }
     }
 
+    fun isSpeedAlertsEnabled(context: Context): Boolean = try {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("speed_alerts", false)
+    } catch (e: Exception) {
+        false
+    }
+
+    fun setSpeedAlertsEnabled(context: Context, enabled: Boolean) {
+        try {
+            context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("speed_alerts", enabled).apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun speedLimitKmh(context: Context): Int = try {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("speed_limit_kmh", 80).coerceIn(20, 250)
+    } catch (e: Exception) {
+        80
+    }
+
+    fun setSpeedLimitKmh(context: Context, kmh: Int) {
+        try {
+            context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putInt("speed_limit_kmh", kmh.coerceIn(20, 250)).apply()
+        } catch (_: Exception) {
+        }
+    }
+
+    fun isSpeedNotifyContacts(context: Context): Boolean = try {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("speed_notify_contacts", false)
+    } catch (e: Exception) {
+        false
+    }
+
+    fun setSpeedNotifyContacts(context: Context, enabled: Boolean) {
+        try {
+            context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("speed_notify_contacts", enabled).apply()
+        } catch (_: Exception) {
+        }
+    }
+
     fun setBackgroundSharingEnabled(context: Context, enabled: Boolean) {
         try {
             context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY, enabled).apply()
@@ -88,6 +127,7 @@ class LocationSharingService : Service() {
         fun syncRunning(context: Context) {
             val needed = SharingPreferences.isBackgroundSharingEnabled(context) ||
                 SharingPreferences.isPlaceAlertsEnabled(context) ||
+                SharingPreferences.isSpeedAlertsEnabled(context) ||
                 com.example.glimpse.journey.JourneyEngine.isActive() ||
                 com.example.glimpse.trips.TripSession.isActive()
             if (needed) start(context) else stop(context)
@@ -109,7 +149,8 @@ class LocationSharingService : Service() {
             SharingPreferences.setBackgroundSharingEnabled(this, false)
             if (!com.example.glimpse.trips.TripSession.isActive() &&
                 !com.example.glimpse.journey.JourneyEngine.isActive() &&
-                !SharingPreferences.isPlaceAlertsEnabled(this)
+                !SharingPreferences.isPlaceAlertsEnabled(this) &&
+                !SharingPreferences.isSpeedAlertsEnabled(this)
             ) stopSelf()
             return START_NOT_STICKY
         }
@@ -147,6 +188,7 @@ class LocationSharingService : Service() {
                         com.example.glimpse.trips.TripSession.onLocation(this, location)
                         com.example.glimpse.alerts.PlaceAlertEngine.onLocation(this, location)
                         com.example.glimpse.journey.JourneyEngine.onLocation(this, location)
+                        com.example.glimpse.alerts.SpeedAlertEngine.onLocation(this, location)
                         val current = FirebaseAuth.getInstance().currentUser?.uid
                         if (current != null && !AppVisibility.homeActive &&
                             SharingPreferences.isBackgroundSharingEnabled(this)
@@ -203,7 +245,8 @@ class LocationSharingService : Service() {
                     SharingPreferences.isBackgroundSharingEnabled(this) -> "Sharing your location"
                     com.example.glimpse.journey.JourneyEngine.isActive() -> "Safe Journey in progress"
                     com.example.glimpse.trips.TripSession.isActive() -> "Recording your trip"
-                    else -> "Watching your saved places"
+                    SharingPreferences.isPlaceAlertsEnabled(this) -> "Watching your saved places"
+                    else -> "Speed alerts are on"
                 }
             )
             .setContentText(
@@ -211,7 +254,7 @@ class LocationSharingService : Service() {
                     SharingPreferences.isBackgroundSharingEnabled(this) -> "Your approved connections can see where you are."
                     com.example.glimpse.journey.JourneyEngine.isActive() -> "Your chosen contacts are told when you arrive."
                     com.example.glimpse.trips.TripSession.isActive() -> "Trip stats stay private. Your location is not being shared."
-                    else -> "Used only to send arrival and departure alerts you turned on."
+                    else -> "Used only for the alerts you turned on."
                 }
             )
             .setOngoing(true)

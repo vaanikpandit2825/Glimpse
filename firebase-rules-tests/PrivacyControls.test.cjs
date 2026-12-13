@@ -101,6 +101,14 @@ async function run() {
     await check("overdue -> arrived allowed", assertSucceeds(db("alice").ref().update({ "journeys/alice/j5/status": "arrived", "journeys/alice/j5/updatedAt": Date.now() })));
 
     await seed();
+    const sa = { speedKmh: 95, limitKmh: 80, timestamp: Date.now() };
+    await check("owner can log a speed alert", assertSucceeds(db("alice").ref("speedAlerts/alice/s1").set(sa)));
+    await check("others cannot read my speed alerts", assertFails(db("bob").ref("speedAlerts/alice/s1").get()));
+    await check("others cannot forge my speed alerts", assertFails(db("bob").ref("speedAlerts/alice/s2").set(sa)));
+    await check("absurd speed rejected", assertFails(db("alice").ref("speedAlerts/alice/s3").set({ ...sa, speedKmh: 9999 })));
+    await check("speed alert cannot be edited", assertFails(db("alice").ref("speedAlerts/alice/s1/speedKmh").set(1)));
+
+    await seed();
     await check("user can file a report", assertSucceeds(db("bob").ref("reports/bob/r1").set({ reportedUid: "mallory", reason: "spam", createdAt: Date.now() })));
     await check("report cannot be read back by others", assertFails(db("mallory").ref("reports/bob/r1").get()));
     await check("report cannot be overwritten", assertFails(db("bob").ref("reports/bob/r1").set({ reportedUid: "x", reason: "y", createdAt: Date.now() })));
