@@ -1,6 +1,7 @@
 package com.example.glimpse.firebase
 
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.database.ServerValue
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.ValueEventListener
@@ -68,6 +69,18 @@ class PrivacyRepository {
         val ref = database.getReference("privacy").child(uid).child("shareUntil")
         val task = if (untilMillis == null) ref.removeValue() else ref.setValue(untilMillis)
         task.addOnSuccessListener { onDone(null) }.addOnFailureListener { onDone(it) }
+    }
+
+    /** Files a private report. Nobody but the server side can read it back. */
+    fun report(otherUid: String, reason: String, onDone: (Exception?) -> Unit) {
+        val uid = uid() ?: return onDone(Exception("Not logged in"))
+        database.getReference("reports").child(uid).push().setValue(
+            mapOf(
+                "reportedUid" to otherUid,
+                "reason" to reason.take(500),
+                "createdAt" to ServerValue.TIMESTAMP
+            )
+        ).addOnSuccessListener { onDone(null) }.addOnFailureListener { onDone(it) }
     }
 
     fun setBlocked(otherUid: String, blocked: Boolean, onDone: (Exception?) -> Unit) {

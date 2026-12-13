@@ -217,7 +217,7 @@
         ],
         "$eventId": {
           ".read": "auth != null && (auth.uid === $senderUid || (data.child('recipientUids').child(auth.uid).val() === true && root.child('emergencyContacts').child($senderUid).child(auth.uid).child('status').val() === 'accepted'))",
-          ".write": false,
+          ".write": "auth != null && auth.uid === $senderUid && data.exists() && !newData.exists() && data.child('status').val() !== 'active'",
           ".validate": "newData.hasChildren(['id','userUid','createdAt','updatedAt','status','recipientUids'])",
           "id": {
             ".validate": "newData.isString() && newData.val() === $eventId"
@@ -334,7 +334,7 @@
       "$senderUid": {
         "$eventId": {
           ".read": "auth != null && root.child('sosEvents').child($senderUid).child($eventId).child('status').val() === 'active' && (auth.uid === $senderUid || (root.child('sosEvents').child($senderUid).child($eventId).child('recipientUids').child(auth.uid).val() === true && root.child('emergencyContacts').child($senderUid).child(auth.uid).child('status').val() === 'accepted'))",
-          ".write": "auth != null && auth.uid === $senderUid && newData.exists() && root.child('sosEvents').child($senderUid).child($eventId).child('id').val() === $eventId && root.child('sosEvents').child($senderUid).child($eventId).child('userUid').val() === $senderUid && root.child('sosEvents').child($senderUid).child($eventId).child('status').val() === 'active'",
+          ".write": "auth != null && auth.uid === $senderUid && ((newData.exists() && root.child('sosEvents').child($senderUid).child($eventId).child('id').val() === $eventId && root.child('sosEvents').child($senderUid).child($eventId).child('userUid').val() === $senderUid && root.child('sosEvents').child($senderUid).child($eventId).child('status').val() === 'active') || (!newData.exists() && data.exists() && root.child('sosEvents').child($senderUid).child($eventId).child('status').val() !== 'active'))",
           ".validate": "newData.hasChildren(['latitude','longitude','timestamp']) && newData.child('timestamp').isNumber() && newData.child('timestamp').val() >= now - 60000 && newData.child('timestamp').val() <= now + 30000 && (!data.exists() || newData.child('timestamp').val() > data.child('timestamp').val())",
           "latitude": {
             ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
@@ -508,6 +508,78 @@
           "$other": {
             ".validate": false
           }
+        }
+      }
+    },
+    "speedAlerts": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".indexOn": [
+          "timestamp"
+        ],
+        "$id": {
+          ".write": "auth != null && auth.uid === $uid && (!data.exists() || !newData.exists())",
+          ".validate": "newData.hasChildren(['speedKmh','limitKmh','timestamp'])",
+          "speedKmh": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 300"
+          },
+          "limitKmh": {
+            ".validate": "newData.isNumber() && newData.val() >= 20 && newData.val() <= 250"
+          },
+          "timestamp": {
+            ".validate": "newData.isNumber() && newData.val() >= now - 60000 && newData.val() <= now + 30000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "meetups": {
+      "$id": {
+        ".read": "auth != null && data.child('participants').child(auth.uid).exists()",
+        ".write": "auth != null && ((!data.exists() && newData.child('createdBy').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('createdBy').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['createdBy','title','lat','lng','startsAt','status','participants','createdAt'])",
+        "createdBy": {
+          ".validate": "newData.val() === auth.uid"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+        },
+        "lat": {
+          ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+        },
+        "lng": {
+          ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+        },
+        "startsAt": {
+          ".validate": "newData.isNumber() && newData.val() > now - 300000 && newData.val() <= now + 2592000000"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() >= now - 300000 && newData.val() <= now + 30000"
+        },
+        "status": {
+          ".write": "auth != null && data.exists() && data.parent().child('createdBy').val() === auth.uid",
+          ".validate": "(!data.exists() && newData.val() === 'active') || (data.val() === 'active' && newData.val() === 'cancelled')"
+        },
+        "participants": {
+          ".validate": "newData.hasChildren() && newData.child(newData.parent().child('createdBy').val()).exists()",
+          "$pid": {
+            ".write": "auth != null && auth.uid === $pid && data.exists()",
+            ".validate": "(newData.val() === 'invited' || newData.val() === 'going' || newData.val() === 'declined') && ($pid === newData.parent().parent().child('createdBy').val() || root.child('connections').child(newData.parent().parent().child('createdBy').val()).child($pid).child('status').val() === 'connected')"
+          }
+        },
+        "$other": {
+          ".validate": "false"
+        }
+      }
+    },
+    "userMeetups": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$mid": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('meetups').child($mid).child('createdBy').val() === auth.uid && root.child('meetups').child($mid).child('participants').child($uid).exists()))",
+          ".validate": "newData.val() === true"
         }
       }
     }

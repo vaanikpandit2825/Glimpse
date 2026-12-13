@@ -44,6 +44,12 @@ import kotlinx.coroutines.delay
 fun PrivacyControlsScreen(navController: NavController) {
     val viewModel: PrivacyViewModel = viewModel()
     val state by viewModel.state.collectAsState()
+    val appContext = LocalContext.current
+    var quietOn by remember { mutableStateOf(com.example.glimpse.Location.SharingPreferences.isQuietHoursEnabled(appContext)) }
+    var quietStart by remember { mutableStateOf(com.example.glimpse.Location.SharingPreferences.quietStartMinute(appContext)) }
+    var quietEnd by remember { mutableStateOf(com.example.glimpse.Location.SharingPreferences.quietEndMinute(appContext)) }
+    var reportTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var reportReason by remember { mutableStateOf("Spam") }
     val context = LocalContext.current
 
     // Ticks once a minute so the "stops in …" label stays current.
@@ -216,6 +222,31 @@ fun PrivacyControlsScreen(navController: NavController) {
 
         Spacer(Modifier.height(16.dp))
 
+        Text("Quiet hours", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "Alerts from your connections arrive silently. SOS and safety check-ins still make a sound.",
+                modifier = Modifier.weight(1f), fontSize = 12.sp
+            )
+            androidx.compose.material3.Switch(checked = quietOn, onCheckedChange = {
+                quietOn = it
+                com.example.glimpse.Location.SharingPreferences.setQuietHours(appContext, it, quietStart, quietEnd)
+            })
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(22 * 60 to 7 * 60, 23 * 60 to 6 * 60, 0 to 8 * 60).forEach { (from, to) ->
+                androidx.compose.material3.FilterChip(
+                    selected = quietStart == from && quietEnd == to,
+                    onClick = {
+                        quietStart = from; quietEnd = to
+                        com.example.glimpse.Location.SharingPreferences.setQuietHours(appContext, quietOn, from, to)
+                    },
+                    label = { Text("%02d:00-%02d:00".format(from / 60, to / 60)) }
+                )
+            }
+        }
+        Spacer(Modifier.height(16.dp))
+
         Text("Blocked people", fontSize = 16.sp, fontWeight = FontWeight.Medium)
         Text(
             "A blocked person cannot see your location even if you stay connected.",
@@ -233,11 +264,44 @@ fun PrivacyControlsScreen(navController: NavController) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(c.name.ifBlank { "GLIMPSE user" }, modifier = Modifier.weight(1f), fontSize = 15.sp)
+                androidx.compose.material3.TextButton(
+                    onClick = { reportTarget = c.senderUid to c.name.ifBlank { "this person" } }
+                ) { Text("Report") }
                 OutlinedButton(
                     enabled = !state.busy,
                     onClick = { viewModel.setBlocked(c.senderUid, !blocked) }
                 ) { Text(if (blocked) "Unblock" else "Block") }
             }
+        }
+        reportTarget?.let { (reportUid, reportName) ->
+            val reasons = listOf("Spam", "Harassment", "Fake account", "Unsafe behaviour", "Other")
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { reportTarget = null },
+                title = { Text("Report $reportName") },
+                text = {
+                    Column {
+                        Text("Reports are private. The person is not told.", fontSize = 12.sp)
+                        reasons.forEach { reason ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.RadioButton(
+                                    selected = reportReason == reason,
+                                    onClick = { reportReason = reason }
+                                )
+                                Text(reason, fontSize = 15.sp)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        viewModel.report(reportUid, reportReason)
+                        reportTarget = null
+                    }) { Text("Send report") }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { reportTarget = null }) { Text("Cancel") }
+                }
+            )
         }
         Spacer(Modifier.height(24.dp))
     }

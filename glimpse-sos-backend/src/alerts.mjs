@@ -100,3 +100,61 @@ export function journeyText({ senderName, destinationName, kind }) {
   }[kind];
   return { title: kind === "overdue" ? "GLIMPSE safety check" : "GLIMPSE", body };
 }
+
+export const SPEED_CLAIM_WINDOW_MS = 5 * 60 * 1000;
+
+export function validateSpeedRequest(body) {
+  if (!body || typeof body !== "object") return { ok: false, error: "Invalid body" };
+  const speed = Number(body.speedKmh);
+  const limit = Number(body.limitKmh);
+  if (!Number.isFinite(speed) || speed < 0 || speed > 300) return { ok: false, error: "Invalid speed" };
+  if (!Number.isFinite(limit) || limit < 20 || limit > 250) return { ok: false, error: "Invalid limit" };
+  if (speed <= limit) return { ok: false, error: "Speed is not over the limit" };
+  return { ok: true, value: { speedKmh: Math.round(speed), limitKmh: Math.round(limit) } };
+}
+
+export function speedText({ senderName, speedKmh, limitKmh }) {
+  const name = sanitizeText(senderName, 40) || "A connection";
+  return { title: "GLIMPSE speed alert", body: `${name} is travelling at ${speedKmh} km/h (limit set: ${limitKmh} km/h)` };
+}
+
+export function isSpeedDuplicate(lastClaimMs, now) {
+  return typeof lastClaimMs === "number" && now - lastClaimMs < SPEED_CLAIM_WINDOW_MS;
+}
+
+export const MEETUP_KINDS = ["created", "cancelled"];
+const MEETUP_STATUS_FOR_KIND = { created: "active", cancelled: "cancelled" };
+
+export function validateMeetupRequest(body) {
+  if (!body || typeof body !== "object") return { ok: false, error: "Invalid body" };
+  const { meetupId, kind } = body;
+  if (typeof meetupId !== "string" || !KEY.test(meetupId)) return { ok: false, error: "Invalid meet-up ID" };
+  if (!MEETUP_KINDS.includes(kind)) return { ok: false, error: "Invalid kind" };
+  return { ok: true, value: { meetupId, kind } };
+}
+
+/** Only the creator can announce, and only for the state the stored record is really in. */
+export function meetupMatchesKind(meetup, senderUid, kind) {
+  return !!meetup && meetup.createdBy === senderUid && meetup.status === MEETUP_STATUS_FOR_KIND[kind] &&
+    typeof meetup.title === "string";
+}
+
+/** Invitees must still be connected to the creator and not blocked. Capped at 10. */
+export function planMeetupRecipients({ senderUid, participants, connections, blocks }) {
+  return Object.keys(participants || {})
+    .filter((uid) =>
+      uid !== senderUid &&
+      KEY.test(uid) &&
+      connections?.[uid]?.status === "connected" &&
+      !(blocks && blocks[uid]))
+    .slice(0, 10);
+}
+
+export function meetupText({ senderName, title, kind }) {
+  const name = sanitizeText(senderName, 40) || "Your contact";
+  const what = sanitizeText(title, 50) || "a meet-up";
+  const body = kind === "cancelled"
+    ? `${name} cancelled the meet-up: ${what}`
+    : `${name} invited you to a meet-up: ${what}`;
+  return { title: "GLIMPSE", body };
+}

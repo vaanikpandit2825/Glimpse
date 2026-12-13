@@ -196,6 +196,64 @@ GlimpseDatabase.instance
 
         user.reauthenticate(credential)
             .addOnSuccessListener {
+                // Best effort: if any part of this cleanup is refused, the account is still deleted below.
+                cleanupOwnedData(uid) { wipeAccount(user, uid, onSuccess, onFailure) }
+            }
+            .addOnFailureListener { onFailure(it) }
+    }
+
+    /**
+     * Removes groups and meet-ups the user created and their finished SOS history. An ACTIVE SOS
+     * event is left alone because the rules do not allow deleting one. Groups the user only joined,
+     * emergency-contact records and the reserved GLIMPSE ID are not removed here.
+     */
+    private fun cleanupOwnedData(uid: String, done: () -> Unit) {
+        val groupsTask = database.getReference("userGroups").child(uid).get()
+        val meetupsTask = database.getReference("userMeetups").child(uid).get()
+        val sosTask = database.getReference("sosEvents").child(uid).get()
+        com.google.android.gms.tasks.Tasks.whenAllComplete(groupsTask, meetupsTask, sosTask).addOnCompleteListener {
+            val updates = HashMap<String, Any?>()
+            if (sosTask.isSuccessful) {
+                sosTask.result.children.forEach { e ->
+                    val id = e.key ?: return@forEach
+                    if (e.child("status").getValue(String::class.java) != "active") {
+                        updates["sosEvents/$uid/$id"] = null
+                        updates["sosLocations/$uid/$id"] = null
+                    }
+                }
+            }
+            val groupIds = if (groupsTask.isSuccessful) groupsTask.result.children.mapNotNull { it.key } else emptyList()
+            val meetupIds = if (meetupsTask.isSuccessful) meetupsTask.result.children.mapNotNull { it.key } else emptyList()
+            val lookups = groupIds.map { database.getReference("groups").child(it).get() } +
+                meetupIds.map { database.getReference("meetups").child(it).get() }
+            com.google.android.gms.tasks.Tasks.whenAllComplete(lookups).addOnCompleteListener {
+                lookups.forEachIndexed { i, task ->
+                    if (!task.isSuccessful) return@forEachIndexed
+                    val snap = task.result
+                    if (snap.child("createdBy").getValue(String::class.java) != uid) return@forEachIndexed
+                    val id = snap.key ?: return@forEachIndexed
+                    if (i < groupIds.size) {
+                        updates["groups/$id"] = null
+                        snap.child("members").children.forEach { m -> m.key?.let { updates["userGroups/$it/$id"] = null } }
+                    } else {
+                        updates["meetups/$id"] = null
+                        snap.child("participants").children.forEach { m -> m.key?.let { updates["userMeetups/$it/$id"] = null } }
+                    }
+                }
+                if (updates.isEmpty()) done()
+                else database.reference.updateChildren(updates).addOnCompleteListener { done() }
+            }
+        }
+    }
+
+    private fun wipeAccount(
+        user: com.google.firebase.auth.FirebaseUser,
+        uid: String,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        run {
+            run {
                 database.getReference("connections").child(uid).get()
                     .addOnSuccessListener { snapshot ->
                         val updates = HashMap<String, Any?>()
@@ -204,7 +262,7 @@ GlimpseDatabase.instance
                             updates["connections/$uid/$other"] = null
                             updates["connections/$other/$uid"] = null
                         }
-                        listOf("users", "profiles", "fcmTokens", "SavedPlaces", "locations", "privacy", "trips", "placeAlerts", "journeys")
+                        listOf("users", "profiles", "fcmTokens", "SavedPlaces", "locations", "privacy", "trips", "placeAlerts", "journeys", "speedAlerts", "userMeetups")
                             .forEach { updates["$it/$uid"] = null }
 
                         database.reference.updateChildren(updates)
@@ -217,7 +275,7 @@ GlimpseDatabase.instance
                     }
                     .addOnFailureListener { onFailure(it) }
             }
-            .addOnFailureListener { onFailure(it) }
+        }
     }
 
 }

@@ -54,6 +54,14 @@ class PrivacyViewModel : ViewModel() {
     fun setBlocked(uid: String, blocked: Boolean) =
         run(repo = { done -> repository.setBlocked(uid, blocked, done) })
 
+    fun report(uid: String, reason: String) {
+        repository.report(uid, reason) { error ->
+            _state.update {
+                it.copy(message = if (error == null) "Report sent. Thank you" else "Could not send the report. Try again")
+            }
+        }
+    }
+
     fun consumeMessage() = _state.update { it.copy(message = null) }
 
     private fun run(repo: (done: (Exception?) -> Unit) -> Unit) {

@@ -8,7 +8,9 @@ import {
   journeyMatchesKind,
   planJourneyRecipients,
   journeyText,
-} from "./alerts.mjs";
+  validateSpeedRequest,
+  speedText,
+  isSpeedDuplicate, validateMeetupRequest, meetupMatchesKind, planMeetupRecipients, meetupText } from "./alerts.mjs";
 
 const DATABASE_URL =
   "https://glimpse-e0aab-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -424,17 +426,17 @@ async function sendAlertFcm(token, senderUid, alert, text, accessToken) {
       body: JSON.stringify({
         message: {
           token,
-          notification: { title: text.title, body: text.body },
+          // Data-only: the app shows it, so the user's quiet hours apply even in the background.
           data: {
             type: "PLACE_ALERT",
             senderUid,
             placeId: alert.placeId,
             event: alert.event,
+            title: text.title,
+            body: text.body,
+            urgent: text.title === "GLIMPSE safety check" ? "1" : "0",
           },
-          android: {
-            priority: "high",
-            notification: { channel_id: "glimpse_general_notifications" },
-          },
+          android: { priority: "high" },
         },
       }),
     }
@@ -536,6 +538,85 @@ async function notifyJourney(senderUid, req, accessToken) {
       try {
         (await sendAlertFcm(token, senderUid,
           { placeId: req.journeyId, event: req.kind }, text, accessToken)) ? sent++ : failed++;
+      } catch { failed++; }
+    }
+  }
+  return { status: 200, body: { status: failed === 0 ? "sent" : "partially_sent", sent, failed } };
+}
+
+async function notifyMeetup(senderUid, req, accessToken) {
+  const meetup = await readDatabase(
+    `meetups/${encodeURIComponent(req.meetupId)}`,
+    accessToken
+  );
+  if (!meetupMatchesKind(meetup, senderUid, req.kind)) {
+    return { status: 409, body: { error: "Meet-up state does not match" } };
+  }
+  const claimPath = `meetupClaims/${encodeURIComponent(req.meetupId)}_${req.kind}`;
+  const existing = await readDatabase(claimPath, accessToken);
+  if (existing) return { status: 200, body: { status: "duplicate", sent: 0 } };
+
+  const [connections, blocks, profile] = await Promise.all([
+    readDatabase(`connections/${encodeURIComponent(senderUid)}`, accessToken),
+    readDatabase(`blocks/${encodeURIComponent(senderUid)}`, accessToken),
+    readDatabase(`profiles/${encodeURIComponent(senderUid)}`, accessToken),
+  ]);
+  const recipients = planMeetupRecipients({
+    senderUid, participants: meetup.participants, connections, blocks,
+  });
+  if (recipients.length === 0) {
+    return { status: 200, body: { status: "no_eligible_recipients", sent: 0 } };
+  }
+  await databaseRequest(claimPath, accessToken, { method: "PUT", body: JSON.stringify(Date.now()) });
+
+  const text = meetupText({ senderName: profile?.name, title: meetup.title, kind: req.kind });
+  let sent = 0;
+  let failed = 0;
+  for (const uid of recipients) {
+    const tokens = await readDatabase(`fcmTokens/${encodeURIComponent(uid)}`, accessToken);
+    const list = tokens && typeof tokens === "object"
+      ? Object.keys(tokens).filter((k) => k.length > 20 && tokens[k] === true)
+      : [];
+    for (const token of new Set(list)) {
+      try {
+        (await sendAlertFcm(token, senderUid,
+          { placeId: req.meetupId, event: req.kind }, text, accessToken)) ? sent++ : failed++;
+      } catch { failed++; }
+    }
+  }
+  return { status: 200, body: { status: failed === 0 ? "sent" : "partially_sent", sent, failed } };
+}
+
+async function notifySpeed(senderUid, req, accessToken) {
+  const now = Date.now();
+  const [connections, blocks, privacy, profile] = await Promise.all([
+    readDatabase(`connections/${encodeURIComponent(senderUid)}`, accessToken),
+    readDatabase(`blocks/${encodeURIComponent(senderUid)}`, accessToken),
+    readDatabase(`privacy/${encodeURIComponent(senderUid)}`, accessToken),
+    readDatabase(`profiles/${encodeURIComponent(senderUid)}`, accessToken),
+  ]);
+  const recipients = planRecipients({ senderUid, connections, blocks, privacy, now });
+  if (recipients.length === 0) {
+    return { status: 200, body: { status: "no_eligible_recipients", sent: 0 } };
+  }
+  const claimPath = `speedClaims/${encodeURIComponent(senderUid)}`;
+  const last = await readDatabase(claimPath, accessToken);
+  if (isSpeedDuplicate(last, now)) {
+    return { status: 200, body: { status: "duplicate", sent: 0 } };
+  }
+  await databaseRequest(claimPath, accessToken, { method: "PUT", body: JSON.stringify(now) });
+
+  const text = speedText({ senderName: profile?.name, ...req });
+  let sent = 0;
+  let failed = 0;
+  for (const uid of recipients) {
+    const tokens = await readDatabase(`fcmTokens/${encodeURIComponent(uid)}`, accessToken);
+    const list = tokens && typeof tokens === "object"
+      ? Object.keys(tokens).filter((k) => k.length > 20 && tokens[k] === true)
+      : [];
+    for (const token of new Set(list)) {
+      try {
+        (await sendAlertFcm(token, senderUid, { placeId: "speed", event: "speeding" }, text, accessToken)) ? sent++ : failed++;
       } catch { failed++; }
     }
   }
@@ -679,6 +760,74 @@ export default {
           error instanceof Error ? error.message : "Unknown error"
         );
         return Response.json({ error: "Journey processing failed" }, { status: 502 });
+      }
+    }
+
+    if (url.pathname === "/alerts/speed") {
+      if (request.method !== "POST") {
+        return Response.json({ error: "Method not allowed" }, { status: 405 });
+      }
+      const authorization = request.headers.get("Authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/);
+      if (!match || !env.FIREBASE_WEB_API_KEY) {
+        return Response.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+      }
+      const parsed = validateSpeedRequest(body);
+      if (!parsed.ok) {
+        return Response.json({ error: parsed.error }, { status: 400 });
+      }
+      try {
+        const senderUid = await verifyFirebaseIdToken(match[1], env.FIREBASE_WEB_API_KEY);
+        const serviceAccount = await getServiceAccount(env);
+        const accessToken = await getGoogleAccessToken(serviceAccount);
+        const result = await notifySpeed(senderUid, parsed.value, accessToken);
+        return Response.json(result.body, { status: result.status });
+      } catch (error) {
+        console.error(
+          "Speed alert request failed:",
+          error instanceof Error ? error.message : "Unknown error"
+        );
+        return Response.json({ error: "Speed alert processing failed" }, { status: 502 });
+      }
+    }
+
+    if (url.pathname === "/meetup/notify") {
+      if (request.method !== "POST") {
+        return Response.json({ error: "Method not allowed" }, { status: 405 });
+      }
+      const authorization = request.headers.get("Authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/);
+      if (!match || !env.FIREBASE_WEB_API_KEY) {
+        return Response.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+      }
+      const parsed = validateMeetupRequest(body);
+      if (!parsed.ok) {
+        return Response.json({ error: parsed.error }, { status: 400 });
+      }
+      try {
+        const senderUid = await verifyFirebaseIdToken(match[1], env.FIREBASE_WEB_API_KEY);
+        const serviceAccount = await getServiceAccount(env);
+        const accessToken = await getGoogleAccessToken(serviceAccount);
+        const result = await notifyMeetup(senderUid, parsed.value, accessToken);
+        return Response.json(result.body, { status: result.status });
+      } catch (error) {
+        console.error(
+          "Meet-up request failed:",
+          error instanceof Error ? error.message : "Unknown error"
+        );
+        return Response.json({ error: "Meet-up processing failed" }, { status: 502 });
       }
     }
 

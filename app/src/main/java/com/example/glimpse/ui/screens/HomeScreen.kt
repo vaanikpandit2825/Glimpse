@@ -287,6 +287,8 @@ fun HomeScreen(
                     com.example.glimpse.trips.TripSession.onLocation(context, location)
                     com.example.glimpse.alerts.PlaceAlertEngine.onLocation(context, location)
                     com.example.glimpse.journey.JourneyEngine.onLocation(context, location)
+                    com.example.glimpse.alerts.SpeedAlertEngine.onLocation(context, location)
+                    com.example.glimpse.timeline.TimelineStore.onLocation(context, location)
                     scope.launch {
                         cameraState.animateTo(
                             CameraPosition(
