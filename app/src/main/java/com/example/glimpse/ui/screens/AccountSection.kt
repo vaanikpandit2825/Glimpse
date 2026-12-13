@@ -93,6 +93,10 @@ fun AccountSection(navController: NavController) {
             Text("My trips")
         }
         Spacer(Modifier.height(10.dp))
+        OutlinedButton(onClick = { navController.navigate("meetups") }, modifier = Modifier.fillMaxWidth()) {
+            Text("Meet-ups")
+        }
+        Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = { navController.navigate("speedAlerts") }, modifier = Modifier.fillMaxWidth()) {
             Text("Speed alerts")
         }

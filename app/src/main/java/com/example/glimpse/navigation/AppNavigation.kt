@@ -43,6 +43,7 @@ import com.example.glimpse.ui.screens.TripsScreen
 import com.example.glimpse.ui.screens.PlaceAlertsScreen
 import com.example.glimpse.ui.screens.JourneyScreen
 import com.example.glimpse.ui.screens.SpeedAlertsScreen
+import com.example.glimpse.ui.screens.MeetupsScreen
 import com.example.glimpse.ui.screens.ReviewSharingScreen
 import com.example.glimpse.ui.screens.SavedPlacesScreen
 import com.example.glimpse.ui.screens.SendConnectionPermissionsScreen
@@ -249,6 +250,10 @@ fun AppNavigation(
 
         composable("profile") {
             ProfileScreen(navController)
+        }
+
+        composable("meetups") {
+            MeetupsScreen(navController)
         }
 
         composable("speedAlerts") {

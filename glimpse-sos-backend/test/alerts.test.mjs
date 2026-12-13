@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateSpeedRequest, speedText, isSpeedDuplicate, validateJourneyRequest, journeyMatchesKind, planJourneyRecipients, journeyText, validateAlertRequest, planRecipients, buildAlertText, isDuplicate, sanitizeText } from "../src/alerts.mjs";
+import { validateMeetupRequest, meetupMatchesKind, planMeetupRecipients, meetupText, validateSpeedRequest, speedText, isSpeedDuplicate, validateJourneyRequest, journeyMatchesKind, planJourneyRecipients, journeyText, validateAlertRequest, planRecipients, buildAlertText, isDuplicate, sanitizeText } from "../src/alerts.mjs";
 
 const now = 1_000_000;
 const connections = {
@@ -92,4 +92,28 @@ test("speed text and cooldown", () => {
   assert.equal(speedText({ senderName: "Asha", speedKmh: 95, limitKmh: 80 }).body, "Asha is travelling at 95 km/h (limit set: 80 km/h)");
   assert.equal(isSpeedDuplicate(1000, 1000 + 200_000), true);
   assert.equal(isSpeedDuplicate(1000, 1000 + 400_000), false);
+});
+
+test("meet-up request validation and state match", () => {
+  assert.equal(validateMeetupRequest({ meetupId: "-Nm1_a", kind: "created" }).ok, true);
+  assert.equal(validateMeetupRequest({ meetupId: "a/b", kind: "created" }).ok, false);
+  assert.equal(validateMeetupRequest({ meetupId: "m1", kind: "arrived" }).ok, false);
+  const m = { createdBy: "me", status: "active", title: "Dinner" };
+  assert.equal(meetupMatchesKind(m, "me", "created"), true);
+  assert.equal(meetupMatchesKind(m, "other", "created"), false);
+  assert.equal(meetupMatchesKind(m, "me", "cancelled"), false);
+  assert.equal(meetupMatchesKind({ ...m, status: "cancelled" }, "me", "cancelled"), true);
+  assert.equal(meetupMatchesKind(null, "me", "created"), false);
+});
+
+test("meet-up recipients: connected, unblocked, capped, never the sender", () => {
+  const participants = { me: "going", a: "invited", b: "invited", c: "invited", d: "invited" };
+  const connections = { a: { status: "connected" }, b: { status: "connected" }, c: { status: "pending" } };
+  const blocks = { b: true };
+  assert.deepEqual(planMeetupRecipients({ senderUid: "me", participants, connections, blocks }), ["a"]);
+  const many = {};
+  const conns = {};
+  for (let i = 0; i < 15; i++) { many["u" + i] = "invited"; conns["u" + i] = { status: "connected" }; }
+  assert.equal(planMeetupRecipients({ senderUid: "me", participants: many, connections: conns, blocks: {} }).length, 10);
+  assert.equal(meetupText({ senderName: "Asha", title: "Dinner", kind: "cancelled" }).body.includes("cancelled"), true);
 });

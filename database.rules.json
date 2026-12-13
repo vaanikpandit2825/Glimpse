@@ -534,6 +534,54 @@
           }
         }
       }
+    },
+    "meetups": {
+      "$id": {
+        ".read": "auth != null && data.child('participants').child(auth.uid).exists()",
+        ".write": "auth != null && ((!data.exists() && newData.child('createdBy').val() === auth.uid) || (data.exists() && !newData.exists() && data.child('createdBy').val() === auth.uid))",
+        ".validate": "newData.hasChildren(['createdBy','title','lat','lng','startsAt','status','participants','createdAt'])",
+        "createdBy": {
+          ".validate": "newData.val() === auth.uid"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 60"
+        },
+        "lat": {
+          ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
+        },
+        "lng": {
+          ".validate": "newData.isNumber() && newData.val() >= -180 && newData.val() <= 180"
+        },
+        "startsAt": {
+          ".validate": "newData.isNumber() && newData.val() > now - 300000 && newData.val() <= now + 2592000000"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber() && newData.val() >= now - 300000 && newData.val() <= now + 30000"
+        },
+        "status": {
+          ".write": "auth != null && data.exists() && data.parent().child('createdBy').val() === auth.uid",
+          ".validate": "(!data.exists() && newData.val() === 'active') || (data.val() === 'active' && newData.val() === 'cancelled')"
+        },
+        "participants": {
+          ".validate": "newData.hasChildren() && newData.child(newData.parent().child('createdBy').val()).exists()",
+          "$pid": {
+            ".write": "auth != null && auth.uid === $pid && data.exists()",
+            ".validate": "(newData.val() === 'invited' || newData.val() === 'going' || newData.val() === 'declined') && ($pid === newData.parent().parent().child('createdBy').val() || root.child('connections').child(newData.parent().parent().child('createdBy').val()).child($pid).child('status').val() === 'connected')"
+          }
+        },
+        "$other": {
+          ".validate": "false"
+        }
+      }
+    },
+    "userMeetups": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        "$mid": {
+          ".write": "auth != null && (auth.uid === $uid || (root.child('meetups').child($mid).child('createdBy').val() === auth.uid && root.child('meetups').child($mid).child('participants').child($uid).exists()))",
+          ".validate": "newData.val() === true"
+        }
+      }
     }
   }
 }

@@ -109,6 +109,28 @@ async function run() {
     await check("speed alert cannot be edited", assertFails(db("alice").ref("speedAlerts/alice/s1/speedKmh").set(1)));
 
     await seed();
+    const mu = { createdBy: "alice", title: "Dinner", lat: 12.9, lng: 77.6, startsAt: Date.now() + 3600000, createdAt: Date.now(), status: "active", participants: { alice: "going", bob: "invited" } };
+    await check("creator can create a meet-up with a connection", assertSucceeds(db("alice").ref("meetups/m1").set(mu)));
+    await check("cannot invite someone who is not connected", assertFails(db("alice").ref("meetups/m2").set({ ...mu, participants: { alice: "going", mallory: "invited" } })));
+    await check("cannot create a meet-up in someone else's name", assertFails(db("bob").ref("meetups/m3").set(mu)));
+    await check("participant can read the meet-up", assertSucceeds(db("bob").ref("meetups/m1").get()));
+    await check("outsider cannot read the meet-up", assertFails(db("mallory").ref("meetups/m1").get()));
+    await check("participant can answer for themselves", assertSucceeds(db("bob").ref("meetups/m1/participants/bob").set("going")));
+    await check("participant cannot answer for someone else", assertFails(db("bob").ref("meetups/m1/participants/alice").set("declined")));
+    await check("invalid response rejected", assertFails(db("bob").ref("meetups/m1/participants/bob").set("maybe")));
+    await check("participant cannot add a new invitee", assertFails(db("bob").ref("meetups/m1/participants/mallory").set("invited")));
+    await check("participant cannot cancel", assertFails(db("bob").ref("meetups/m1/status").set("cancelled")));
+    await check("creator can cancel", assertSucceeds(db("alice").ref("meetups/m1/status").set("cancelled")));
+    await check("cancelled cannot be reopened", assertFails(db("alice").ref("meetups/m1/status").set("active")));
+    await check("creator can index the meet-up for an invitee", assertSucceeds(db("alice").ref("userMeetups/bob/m1").set(true)));
+    await check("stranger cannot index into my list", assertFails(db("mallory").ref("userMeetups/bob/m1").set(true)));
+    await check("invitee can read their own list", assertSucceeds(db("bob").ref("userMeetups/bob").get()));
+    await check("others cannot read my meet-up list", assertFails(db("alice").ref("userMeetups/bob").get()));
+    await check("invitee can leave their list", assertSucceeds(db("bob").ref("userMeetups/bob/m1").remove()));
+    await check("non-creator cannot delete a meet-up", assertFails(db("bob").ref("meetups/m1").remove()));
+    await check("creator can delete a meet-up", assertSucceeds(db("alice").ref("meetups/m1").remove()));
+
+    await seed();
     await check("user can file a report", assertSucceeds(db("bob").ref("reports/bob/r1").set({ reportedUid: "mallory", reason: "spam", createdAt: Date.now() })));
     await check("report cannot be read back by others", assertFails(db("mallory").ref("reports/bob/r1").get()));
     await check("report cannot be overwritten", assertFails(db("bob").ref("reports/bob/r1").set({ reportedUid: "x", reason: "y", createdAt: Date.now() })));

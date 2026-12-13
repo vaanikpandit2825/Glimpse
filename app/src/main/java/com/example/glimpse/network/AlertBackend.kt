@@ -82,4 +82,27 @@ object AlertBackend {
             false
         }
     }
+
+    /** kind: created | cancelled. The Worker re-checks the stored meet-up. */
+    suspend fun notifyMeetup(meetupId: String, kind: String): Boolean {
+        return try {
+            val user = FirebaseAuth.getInstance().currentUser ?: return false
+            val token = user.getIdToken(false).await().token ?: return false
+            val body = JSONObject()
+                .put("meetupId", meetupId)
+                .put("kind", kind)
+                .toString()
+                .toRequestBody("application/json; charset=utf-8".toMediaType())
+            val request = Request.Builder()
+                .url("$BASE_URL/meetup/notify")
+                .header("Authorization", "Bearer $token")
+                .post(body)
+                .build()
+            withContext(Dispatchers.IO) {
+                client.newCall(request).execute().use { it.isSuccessful }
+            }
+        } catch (e: Exception) {
+            false
+        }
+    }
 }
