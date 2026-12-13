@@ -277,6 +277,10 @@ fun HomeScreen(
 
     DisposableEffect(locationPermissionGranted) {
         if (locationPermissionGranted) {
+            com.example.glimpse.Location.AppVisibility.homeActive = true
+            if (com.example.glimpse.Location.SharingPreferences.isBackgroundSharingEnabled(context)) {
+                com.example.glimpse.Location.LocationSharingService.start(context)
+            }
             adaptiveLocationTracker.start(
                 batteryLevelProvider = { currentBatteryLevel.value },
                 onLocationReceived = { location ->
@@ -314,6 +318,7 @@ fun HomeScreen(
         }
 
         onDispose {
+            com.example.glimpse.Location.AppVisibility.homeActive = false
             adaptiveLocationTracker.stop()
         }
     }

@@ -26,6 +26,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,6 +104,43 @@ fun PrivacyControlsScreen(navController: NavController) {
                         "Your connections will not see where you are, and they will not know whether you are hiding, offline or out of battery. " +
                         "Safe-arrival and place alerts that depend on your location will not fire. " +
                         "If you trigger SOS, your emergency contacts still receive your location.",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        var background by remember {
+            mutableStateOf(com.example.glimpse.Location.SharingPreferences.isBackgroundSharingEnabled(context))
+        }
+        Card(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Keep sharing when app is closed", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                        Text("Off by default. Applies to this device only.", fontSize = 12.sp)
+                    }
+                    Switch(
+                        checked = background,
+                        onCheckedChange = { on ->
+                            if (on && !com.example.glimpse.Location.LocationSharingService.hasPermission(context)) {
+                                Toast.makeText(context, "Allow location access first", Toast.LENGTH_LONG).show()
+                            } else {
+                                background = on
+                                com.example.glimpse.Location.SharingPreferences.setBackgroundSharingEnabled(context, on)
+                                if (on) com.example.glimpse.Location.LocationSharingService.start(context)
+                                else com.example.glimpse.Location.LocationSharingService.stop(context)
+                            }
+                        }
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "GLIMPSE shows a persistent notification while this is on and uses more battery. " +
+                        "If Android stops the app or you restart the phone, sharing pauses until you open GLIMPSE again. " +
+                        "Invisible Mode and the auto-stop timer still apply.",
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
