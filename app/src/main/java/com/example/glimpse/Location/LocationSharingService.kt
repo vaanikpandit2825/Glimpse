@@ -47,6 +47,35 @@ object SharingPreferences {
         }
     }
 
+    fun isQuietHoursEnabled(context: Context): Boolean = try {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("quiet_enabled", false)
+    } catch (e: Exception) {
+        false
+    }
+
+    fun quietStartMinute(context: Context): Int = try {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("quiet_start", 22 * 60).coerceIn(0, 1439)
+    } catch (e: Exception) {
+        22 * 60
+    }
+
+    fun quietEndMinute(context: Context): Int = try {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getInt("quiet_end", 7 * 60).coerceIn(0, 1439)
+    } catch (e: Exception) {
+        7 * 60
+    }
+
+    fun setQuietHours(context: Context, enabled: Boolean, startMinute: Int, endMinute: Int) {
+        try {
+            context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit()
+                .putBoolean("quiet_enabled", enabled)
+                .putInt("quiet_start", startMinute.coerceIn(0, 1439))
+                .putInt("quiet_end", endMinute.coerceIn(0, 1439))
+                .apply()
+        } catch (_: Exception) {
+        }
+    }
+
     fun isSpeedAlertsEnabled(context: Context): Boolean = try {
         context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("speed_alerts", false)
     } catch (e: Exception) {
@@ -128,6 +157,7 @@ class LocationSharingService : Service() {
             val needed = SharingPreferences.isBackgroundSharingEnabled(context) ||
                 SharingPreferences.isPlaceAlertsEnabled(context) ||
                 SharingPreferences.isSpeedAlertsEnabled(context) ||
+                com.example.glimpse.timeline.TimelineStore.isEnabled(context) ||
                 com.example.glimpse.journey.JourneyEngine.isActive() ||
                 com.example.glimpse.trips.TripSession.isActive()
             if (needed) start(context) else stop(context)
@@ -150,7 +180,8 @@ class LocationSharingService : Service() {
             if (!com.example.glimpse.trips.TripSession.isActive() &&
                 !com.example.glimpse.journey.JourneyEngine.isActive() &&
                 !SharingPreferences.isPlaceAlertsEnabled(this) &&
-                !SharingPreferences.isSpeedAlertsEnabled(this)
+                !SharingPreferences.isSpeedAlertsEnabled(this) &&
+                !com.example.glimpse.timeline.TimelineStore.isEnabled(this)
             ) stopSelf()
             return START_NOT_STICKY
         }
@@ -189,6 +220,7 @@ class LocationSharingService : Service() {
                         com.example.glimpse.alerts.PlaceAlertEngine.onLocation(this, location)
                         com.example.glimpse.journey.JourneyEngine.onLocation(this, location)
                         com.example.glimpse.alerts.SpeedAlertEngine.onLocation(this, location)
+                        com.example.glimpse.timeline.TimelineStore.onLocation(this, location)
                         val current = FirebaseAuth.getInstance().currentUser?.uid
                         if (current != null && !AppVisibility.homeActive &&
                             SharingPreferences.isBackgroundSharingEnabled(this)
@@ -246,7 +278,8 @@ class LocationSharingService : Service() {
                     com.example.glimpse.journey.JourneyEngine.isActive() -> "Safe Journey in progress"
                     com.example.glimpse.trips.TripSession.isActive() -> "Recording your trip"
                     SharingPreferences.isPlaceAlertsEnabled(this) -> "Watching your saved places"
-                    else -> "Speed alerts are on"
+                    SharingPreferences.isSpeedAlertsEnabled(this) -> "Speed alerts are on"
+                    else -> "Recording your timeline"
                 }
             )
             .setContentText(
@@ -254,6 +287,7 @@ class LocationSharingService : Service() {
                     SharingPreferences.isBackgroundSharingEnabled(this) -> "Your approved connections can see where you are."
                     com.example.glimpse.journey.JourneyEngine.isActive() -> "Your chosen contacts are told when you arrive."
                     com.example.glimpse.trips.TripSession.isActive() -> "Trip stats stay private. Your location is not being shared."
+                    com.example.glimpse.timeline.TimelineStore.isEnabled(this) -> "Stays on this phone. Not uploaded or shared."
                     else -> "Used only for the alerts you turned on."
                 }
             )

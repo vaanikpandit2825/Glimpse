@@ -93,6 +93,10 @@ fun AccountSection(navController: NavController) {
             Text("My trips")
         }
         Spacer(Modifier.height(10.dp))
+        OutlinedButton(onClick = { navController.navigate("timeline") }, modifier = Modifier.fillMaxWidth()) {
+            Text("My timeline")
+        }
+        Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = { navController.navigate("meetups") }, modifier = Modifier.fillMaxWidth()) {
             Text("Meet-ups")
         }
@@ -124,6 +128,7 @@ fun AccountSection(navController: NavController) {
             confirmButton = {
                 TextButton(onClick = {
                     showLogoutDialog = false
+                    com.example.glimpse.timeline.TimelineStore.clear(context)
                     viewModel.signOut { goToLogin() }
                 }) { Text("Log out") }
             },
@@ -161,6 +166,7 @@ fun AccountSection(navController: NavController) {
                             onSuccess = {
                                 deleting = false
                                 showDeleteDialog = false
+                                com.example.glimpse.timeline.TimelineStore.clear(context)
                                 Toast.makeText(context, "Account deleted", Toast.LENGTH_LONG).show()
                                 goToLogin()
                             },

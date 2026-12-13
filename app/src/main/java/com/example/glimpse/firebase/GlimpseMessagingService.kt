@@ -267,6 +267,14 @@ class GlimpseMessagingService : FirebaseMessagingService() {
             ?: return
         if (!canShowNotifications()) return
         createNotificationChannels()
+        val c = java.util.Calendar.getInstance()
+        val quiet = message.data["urgent"] != "1" &&
+            com.example.glimpse.Location.SharingPreferences.isQuietHoursEnabled(this) &&
+            com.example.glimpse.domain.QuietHours.isQuiet(
+                c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE),
+                com.example.glimpse.Location.SharingPreferences.quietStartMinute(this),
+                com.example.glimpse.Location.SharingPreferences.quietEndMinute(this)
+            )
         val notificationId = (
                 message.messageId
                     ?: System.currentTimeMillis().toString()
@@ -298,6 +306,7 @@ class GlimpseMessagingService : FirebaseMessagingService() {
             )
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setAutoCancel(true)
+            .setSilent(quiet)
             .setContentIntent(pendingIntent)
             .build()
         try {

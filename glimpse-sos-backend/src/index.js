@@ -426,17 +426,17 @@ async function sendAlertFcm(token, senderUid, alert, text, accessToken) {
       body: JSON.stringify({
         message: {
           token,
-          notification: { title: text.title, body: text.body },
+          // Data-only: the app shows it, so the user's quiet hours apply even in the background.
           data: {
             type: "PLACE_ALERT",
             senderUid,
             placeId: alert.placeId,
             event: alert.event,
+            title: text.title,
+            body: text.body,
+            urgent: text.title === "GLIMPSE safety check" ? "1" : "0",
           },
-          android: {
-            priority: "high",
-            notification: { channel_id: "glimpse_general_notifications" },
-          },
+          android: { priority: "high" },
         },
       }),
     }

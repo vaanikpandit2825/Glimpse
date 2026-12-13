@@ -118,4 +118,40 @@ class DomainLogicTest {
         assertFalse(d.onFix(nearby(50.0, 2)))
         assertTrue(d.onFix(nearby(50.0, 3)))
     }
+
+    @Test fun quietHoursWrapPastMidnight() {
+        val start = 22 * 60
+        val end = 7 * 60
+        assertTrue(QuietHours.isQuiet(23 * 60, start, end))
+        assertTrue(QuietHours.isQuiet(0, start, end))
+        assertTrue(QuietHours.isQuiet(6 * 60 + 59, start, end))
+        assertFalse(QuietHours.isQuiet(7 * 60, start, end))
+        assertFalse(QuietHours.isQuiet(12 * 60, start, end))
+        assertTrue(QuietHours.isQuiet(22 * 60, start, end))
+        assertTrue(QuietHours.isQuiet(3 * 60, 0, 8 * 60))
+        assertFalse(QuietHours.isQuiet(9 * 60, 0, 8 * 60))
+        assertFalse("equal bounds means off", QuietHours.isQuiet(5 * 60, 5 * 60, 5 * 60))
+    }
+
+    @Test fun timelineBuildsStaysAndNamesSavedPlaces() {
+        val home = NamedPlace("Home", 12.0, 77.0, 150.0)
+        val pts = mutableListOf<GpsPoint>()
+        for (i in 0..4) pts += p(12.0 + i * 0.00001, 77.0, i * 5 * 60_000L) // ~20 min at home
+        for (i in 0..2) pts += p(12.02 + i * 0.01, 77.0, 30 * 60_000L + i * 60_000L) // moving
+        for (i in 0..3) pts += p(12.2, 77.2, 60 * 60_000L + i * 5 * 60_000L) // 15 min elsewhere
+        val v = TimelineBuilder.build(pts, listOf(home))
+        assertEquals(2, v.size)
+        assertEquals("Home", v[0].placeName)
+        assertNull(v[1].placeName)
+        assertEquals(20 * 60_000L, v[0].endMs - v[0].startMs)
+    }
+
+    @Test fun timelineIgnoresShortStopsAndBadFixes() {
+        val pts = listOf(
+            p(12.0, 77.0, 0L), p(12.0, 77.0, 5 * 60_000L), // only 5 min: not a stay
+            p(12.5, 77.5, 6 * 60_000L, acc = 500f), // inaccurate: ignored
+            p(0.0, 0.0, 7 * 60_000L) // invalid: ignored
+        )
+        assertTrue(TimelineBuilder.build(pts, emptyList()).isEmpty())
+    }
 }
