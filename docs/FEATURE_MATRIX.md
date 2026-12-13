@@ -5,8 +5,8 @@ Verified in CI (GitHub Actions): debug+release compile, unit tests (template onl
 
 | # | Feature | Status | Evidence / gap |
 |---|---|---|---|
-| 1 | Signup + OTP/email verification | Partial | Email+password signup exists; no verification email call |
-| 2 | Login / forgot password | Partial | Login exists; no password-reset call |
+| 1 | Signup + email verification | Compiles (CI) | Verification email sent at signup; status/resend in Profile. Not enforced as a login gate; not device-tested. SMS OTP intentionally not used (paid) |
+| 2 | Login / forgot password / logout / delete account | Compiles (CI) | Forgot password was a dead button; now sends reset email. Logout (removes FCM token) and password-confirmed account deletion added. Deletion leaves group/SOS-history/emergency-contact records held by other users until a server-side cleanup exists. glimpseId is kept reserved. Not device-tested |
 | 3 | Profile + photo | Unverified | EditProfileScreen, Cloudinary unsigned upload |
 | 4 | Unique GLIMPSE ID | Unverified | `glimpseIds` rule enforces uniqueness |
 | 5 | Add/find people | Unverified | AddPersonScreen, ID search |
