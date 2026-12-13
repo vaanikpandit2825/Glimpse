@@ -204,7 +204,7 @@ GlimpseDatabase.instance
                             updates["connections/$uid/$other"] = null
                             updates["connections/$other/$uid"] = null
                         }
-                        listOf("users", "profiles", "fcmTokens", "SavedPlaces", "locations", "privacy", "trips")
+                        listOf("users", "profiles", "fcmTokens", "SavedPlaces", "locations", "privacy", "trips", "placeAlerts", "journeys")
                             .forEach { updates["$it/$uid"] = null }
 
                         database.reference.updateChildren(updates)

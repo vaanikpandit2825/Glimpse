@@ -34,6 +34,19 @@ object SharingPreferences {
         false
     }
 
+    fun isPlaceAlertsEnabled(context: Context): Boolean = try {
+        context.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean("place_alerts", false)
+    } catch (e: Exception) {
+        false
+    }
+
+    fun setPlaceAlertsEnabled(context: Context, enabled: Boolean) {
+        try {
+            context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean("place_alerts", enabled).apply()
+        } catch (_: Exception) {
+        }
+    }
+
     fun setBackgroundSharingEnabled(context: Context, enabled: Boolean) {
         try {
             context.getSharedPreferences(FILE, Context.MODE_PRIVATE).edit().putBoolean(KEY, enabled).apply()
@@ -71,6 +84,15 @@ class LocationSharingService : Service() {
             }
         }
 
+        /** Runs the service only while something needs it: background sharing, a trip, or place alerts. */
+        fun syncRunning(context: Context) {
+            val needed = SharingPreferences.isBackgroundSharingEnabled(context) ||
+                SharingPreferences.isPlaceAlertsEnabled(context) ||
+                com.example.glimpse.journey.JourneyEngine.isActive() ||
+                com.example.glimpse.trips.TripSession.isActive()
+            if (needed) start(context) else stop(context)
+        }
+
         fun stop(context: Context) {
             context.stopService(Intent(context, LocationSharingService::class.java))
         }
@@ -85,7 +107,10 @@ class LocationSharingService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
             SharingPreferences.setBackgroundSharingEnabled(this, false)
-            if (!com.example.glimpse.trips.TripSession.isActive()) stopSelf()
+            if (!com.example.glimpse.trips.TripSession.isActive() &&
+                !com.example.glimpse.journey.JourneyEngine.isActive() &&
+                !SharingPreferences.isPlaceAlertsEnabled(this)
+            ) stopSelf()
             return START_NOT_STICKY
         }
 
@@ -120,6 +145,8 @@ class LocationSharingService : Service() {
                     batteryLevelProvider = { batteryLevel() },
                     onLocationReceived = { location ->
                         com.example.glimpse.trips.TripSession.onLocation(this, location)
+                        com.example.glimpse.alerts.PlaceAlertEngine.onLocation(this, location)
+                        com.example.glimpse.journey.JourneyEngine.onLocation(this, location)
                         val current = FirebaseAuth.getInstance().currentUser?.uid
                         if (current != null && !AppVisibility.homeActive &&
                             SharingPreferences.isBackgroundSharingEnabled(this)
@@ -171,10 +198,21 @@ class LocationSharingService : Service() {
         )
         NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle(if (SharingPreferences.isBackgroundSharingEnabled(this)) "Sharing your location" else "Recording your trip")
+            .setContentTitle(
+                when {
+                    SharingPreferences.isBackgroundSharingEnabled(this) -> "Sharing your location"
+                    com.example.glimpse.journey.JourneyEngine.isActive() -> "Safe Journey in progress"
+                    com.example.glimpse.trips.TripSession.isActive() -> "Recording your trip"
+                    else -> "Watching your saved places"
+                }
+            )
             .setContentText(
-                if (SharingPreferences.isBackgroundSharingEnabled(this)) "Your approved connections can see where you are."
-                else "Trip stats stay private. Your location is not being shared."
+                when {
+                    SharingPreferences.isBackgroundSharingEnabled(this) -> "Your approved connections can see where you are."
+                    com.example.glimpse.journey.JourneyEngine.isActive() -> "Your chosen contacts are told when you arrive."
+                    com.example.glimpse.trips.TripSession.isActive() -> "Trip stats stay private. Your location is not being shared."
+                    else -> "Used only to send arrival and departure alerts you turned on."
+                }
             )
             .setOngoing(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)

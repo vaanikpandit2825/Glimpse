@@ -1,0 +1,102 @@
+// Pure helpers for place alerts. No network access here so they can be unit tested.
+
+const KEY = /^[A-Za-z0-9_-]{1,128}$/;
+export const EVENTS = ["arrived", "left"];
+export const MAX_RECIPIENTS = 50;
+export const CLAIM_WINDOW_MS = 2 * 60 * 1000;
+
+/** Removes control characters and cuts to a safe length for notification text. */
+export function sanitizeText(value, max) {
+  if (typeof value !== "string") return "";
+  return value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max);
+}
+
+export function validateAlertRequest(body) {
+  if (!body || typeof body !== "object") return { ok: false, error: "Invalid body" };
+  const { placeId, placeName, event } = body;
+  if (typeof placeId !== "string" || !KEY.test(placeId)) return { ok: false, error: "Invalid place ID" };
+  if (!EVENTS.includes(event)) return { ok: false, error: "Invalid event" };
+  const name = sanitizeText(placeName, 40);
+  if (!name) return { ok: false, error: "Invalid place name" };
+  return { ok: true, value: { placeId, placeName: name, event } };
+}
+
+/**
+ * Decides who may receive the alert. A recipient needs an active connection in which the sender
+ * shares location with them, must not be blocked by the sender, and the sender must not be
+ * invisible or past a temporary-sharing deadline.
+ */
+export function planRecipients({ senderUid, connections, blocks, privacy, now }) {
+  if (privacy?.invisible === true) return [];
+  if (typeof privacy?.shareUntil === "number" && privacy.shareUntil <= now) return [];
+
+  return Object.keys(connections || {})
+    .filter((uid) => {
+      const c = connections[uid];
+      return (
+        uid !== senderUid &&
+        KEY.test(uid) &&
+        c?.status === "connected" &&
+        c?.sharing?.location === true &&
+        !(blocks && blocks[uid])
+      );
+    })
+    .slice(0, MAX_RECIPIENTS);
+}
+
+export function buildAlertText({ senderName, placeName, event }) {
+  const name = sanitizeText(senderName, 40) || "A connection";
+  return {
+    title: "GLIMPSE",
+    body: event === "arrived" ? `${name} arrived at ${placeName}` : `${name} left ${placeName}`,
+  };
+}
+
+/** True when an identical alert was already sent inside the claim window. */
+export function isDuplicate(lastClaimMs, now) {
+  return typeof lastClaimMs === "number" && now - lastClaimMs < CLAIM_WINDOW_MS;
+}
+
+export const JOURNEY_KINDS = ["started", "arrived", "overdue", "cancelled"];
+const JOURNEY_STATUS_FOR_KIND = { started: "active", arrived: "arrived", overdue: "overdue", cancelled: "cancelled" };
+
+export function validateJourneyRequest(body) {
+  if (!body || typeof body !== "object") return { ok: false, error: "Invalid body" };
+  const { journeyId, kind } = body;
+  if (typeof journeyId !== "string" || !KEY.test(journeyId)) return { ok: false, error: "Invalid journey ID" };
+  if (!JOURNEY_KINDS.includes(kind)) return { ok: false, error: "Invalid kind" };
+  return { ok: true, value: { journeyId, kind } };
+}
+
+/** The stored status must match what the client says happened, so nobody can fake a report. */
+export function journeyMatchesKind(journey, senderUid, kind) {
+  return !!journey && journey.status === JOURNEY_STATUS_FOR_KIND[kind] &&
+    typeof journey.destinationName === "string";
+}
+
+/**
+ * Recipients are the contacts the traveller explicitly chose for this journey. They must still be
+ * connected and not blocked. Invisible Mode does not cancel them: choosing them is the consent.
+ */
+export function planJourneyRecipients({ senderUid, contacts, connections, blocks }) {
+  return Object.keys(contacts || {})
+    .filter((uid) =>
+      contacts[uid] === true &&
+      uid !== senderUid &&
+      KEY.test(uid) &&
+      connections?.[uid]?.status === "connected" &&
+      !(blocks && blocks[uid]))
+    .slice(0, 10);
+}
+
+export function journeyText({ senderName, destinationName, kind }) {
+  const name = sanitizeText(senderName, 40) || "Your contact";
+  const dest = sanitizeText(destinationName, 40) || "their destination";
+  const body = {
+    started: `${name} started a journey to ${dest}`,
+    arrived: `${name} arrived safely at ${dest}`,
+    overdue: `${name} has not arrived at ${dest} yet. You may want to check in`,
+    cancelled: `${name} cancelled their journey to ${dest}`,
+  }[kind];
+  return { title: kind === "overdue" ? "GLIMPSE safety check" : "GLIMPSE", body };
+}

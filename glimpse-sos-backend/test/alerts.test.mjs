@@ -1,0 +1,81 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateJourneyRequest, journeyMatchesKind, planJourneyRecipients, journeyText, validateAlertRequest, planRecipients, buildAlertText, isDuplicate, sanitizeText } from "../src/alerts.mjs";
+
+const now = 1_000_000;
+const connections = {
+  bob: { status: "connected", sharing: { location: true } },
+  carol: { status: "connected", sharing: { location: false } },
+  dave: { status: "pending", sharing: { location: true } },
+  erin: { status: "connected", sharing: { location: true } },
+  alice: { status: "connected", sharing: { location: true } },
+  "bad/uid": { status: "connected", sharing: { location: true } },
+};
+
+test("recipients: connected, sharing location, not blocked, not self", () => {
+  const r = planRecipients({ senderUid: "alice", connections, blocks: { erin: true }, privacy: null, now });
+  assert.deepEqual(r, ["bob"]);
+});
+
+test("invisible sender notifies nobody", () => {
+  assert.deepEqual(planRecipients({ senderUid: "alice", connections, blocks: null, privacy: { invisible: true }, now }), []);
+});
+
+test("expired temporary sharing notifies nobody, active one does", () => {
+  assert.deepEqual(planRecipients({ senderUid: "alice", connections, blocks: null, privacy: { shareUntil: now - 1 }, now }), []);
+  assert.deepEqual(planRecipients({ senderUid: "alice", connections, blocks: null, privacy: { shareUntil: now + 1 }, now }), ["bob", "erin"]);
+});
+
+test("recipient list is capped", () => {
+  const many = {};
+  for (let i = 0; i < 80; i++) many[`u${i}`] = { status: "connected", sharing: { location: true } };
+  assert.equal(planRecipients({ senderUid: "alice", connections: many, blocks: null, privacy: null, now }).length, 50);
+});
+
+test("request validation", () => {
+  assert.equal(validateAlertRequest({ placeId: "p1", placeName: "Home", event: "arrived" }).ok, true);
+  assert.equal(validateAlertRequest({ placeId: "p/1", placeName: "Home", event: "arrived" }).ok, false);
+  assert.equal(validateAlertRequest({ placeId: "p1", placeName: "Home", event: "exploded" }).ok, false);
+  assert.equal(validateAlertRequest({ placeId: "p1", placeName: "   ", event: "left" }).ok, false);
+  assert.equal(validateAlertRequest(null).ok, false);
+});
+
+test("text is sanitized and truncated", () => {
+  assert.equal(sanitizeText("Ho\nme\u0007", 40), "Ho me");
+  assert.equal(sanitizeText("x".repeat(100), 40).length, 40);
+  assert.equal(buildAlertText({ senderName: "Asha", placeName: "Home", event: "arrived" }).body, "Asha arrived at Home");
+  assert.equal(buildAlertText({ senderName: "", placeName: "Work", event: "left" }).body, "A connection left Work");
+});
+
+test("duplicate window", () => {
+  assert.equal(isDuplicate(now - 1000, now), true);
+  assert.equal(isDuplicate(now - 200_000, now), false);
+  assert.equal(isDuplicate(undefined, now), false);
+});
+
+test("journey request validation", () => {
+  assert.equal(validateJourneyRequest({ journeyId: "-Nabc_1", kind: "arrived" }).ok, true);
+  assert.equal(validateJourneyRequest({ journeyId: "a/b", kind: "arrived" }).ok, false);
+  assert.equal(validateJourneyRequest({ journeyId: "j1", kind: "hacked" }).ok, false);
+});
+
+test("stored journey status must match the claimed kind", () => {
+  const j = { status: "arrived", destinationName: "Home" };
+  assert.equal(journeyMatchesKind(j, "alice", "arrived"), true);
+  assert.equal(journeyMatchesKind(j, "alice", "overdue"), false);
+  assert.equal(journeyMatchesKind(null, "alice", "arrived"), false);
+});
+
+test("journey recipients: chosen, connected, not blocked, capped", () => {
+  const conns = { bob: { status: "connected" }, carol: { status: "pending" }, erin: { status: "connected" } };
+  const contacts = { bob: true, carol: true, erin: true, mallory: true, alice: true };
+  assert.deepEqual(planJourneyRecipients({ senderUid: "alice", contacts, connections: conns, blocks: { erin: true } }), ["bob"]);
+  const many = {}; const mc = {};
+  for (let i = 0; i < 30; i++) { many[`u${i}`] = true; mc[`u${i}`] = { status: "connected" }; }
+  assert.equal(planJourneyRecipients({ senderUid: "alice", contacts: many, connections: mc, blocks: null }).length, 10);
+});
+
+test("journey wording", () => {
+  assert.equal(journeyText({ senderName: "Asha", destinationName: "Home", kind: "arrived" }).body, "Asha arrived safely at Home");
+  assert.equal(journeyText({ senderName: "Asha", destinationName: "Home", kind: "overdue" }).title, "GLIMPSE safety check");
+});

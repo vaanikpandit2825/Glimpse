@@ -19,8 +19,8 @@ Verified in CI (GitHub Actions): debug+release compile, unit tests (template onl
 | 12 | ETA | Missing | No routing code found |
 | 13 | Location history | Partial | Permission flag exists; no timeline implementation found |
 | 14 | Saved places | Unverified | SavedPlace*, rules for `SavedPlaces` |
-| 15-18 | Radius / reached / arrived-left / custom alerts | Partial | GeofenceTracker (enter/leave, hysteresis, debounce) is unit tested; NOT yet wired to saved places, notifications or history |
-| 19-20 | Safe Journey / Safe Arrival | Missing | |
+| 15-18 | Radius / reached / arrived-left alerts | Compiles (CI) + unit tested + Worker unit tested + rules tested | Opt-in toggle in Privacy controls. Saved-place geofences -> history (Profile > Place alert history) and push to connections via free Worker route /alerts/notify (recipients: connected + sharing location + not blocked + sender not invisible; 2-min duplicate window). Worker NOT redeployed and push NOT tested end to end. Custom-alert type (non-place) not built. Needs the foreground service running (app must have been opened) |
+| 19-20 | Safe Journey / Safe Arrival | Compiles (CI) + unit tested (ArrivalDetector) + Worker unit tested + rules emulator-tested | Pick saved place, 15-90 min deadline, up to 10 contacts; arrival auto-detected (2 accurate fixes in radius) or manual; overdue reported once; cancel; history; survives process death. Contacts notified via free Worker /journey/notify (server re-checks stored status; once per kind). Limits: overdue/arrival only evaluate when location fixes arrive (dead phone or no signal = no overdue alert); destination must be a saved place (no free-text search); no route line; Worker not redeployed, push not tested end to end |
 | 21 | Speed alerts | Partial | SpeedAlertEvaluator (sustained, accuracy-gated, cooldown) unit tested; no settings UI, notification or history yet |
 | 22-23 | Today's Trip / trip stats | Compiles (CI) + unit tested + rules emulator-tested | Start/stop, live distance/duration/avg/top speed, saved history (My trips in Profile), delete, survives process death. GPS-jump/accuracy/jitter filtering unit tested (9 tests). Not device-tested; trip route/map not drawn |
 | 24 | SOS | Unverified (most mature) | Worker + scheduler + WebRTC + rules + tests |
@@ -40,3 +40,10 @@ Block users: Compiles (CI) + rules emulator-tested; block/unblock list in Privac
 Dead buttons removed/wired: Forgot password, Profile Privacy row, Manage sharing, Profile menu (removed).
 
 Crashlytics (collection off in debug) and App Check (Play Integrity, enforcement NOT enabled) added; release signing reads keystore.properties (never committed). Minify stays OFF until a device-tested release build exists.
+
+## Backend cost finding (important)
+SOS in the app calls Firebase Cloud Functions (us-central1) via GlimpseFunctions (SOSRepository, SosAcknowledgmentRepository, SosCallbackRepository, EmergencyCallConsent). Cloud Functions need the Blaze plan (billing account). The free Cloudflare Worker currently exposes only /sos/notify, /alerts/notify and /health. If SOS acknowledge/callback/call escalation depend on the Cloud Functions, they cannot run on the free plan. Either confirm which functions are actually deployed, or port those operations to the Worker (+ Durable Object alarms for the 30 s escalation windows).
+
+## Deploy steps that are yours
+1. Worker: cd glimpse-sos-backend && npx wrangler deploy (adds /alerts/notify).
+2. Rules: deploy database.rules.json (firebase deploy --only database) to staging first.

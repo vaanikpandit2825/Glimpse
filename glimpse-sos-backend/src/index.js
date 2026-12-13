@@ -1,4 +1,15 @@
 
+import {
+  validateAlertRequest,
+  planRecipients,
+  buildAlertText,
+  isDuplicate,
+  validateJourneyRequest,
+  journeyMatchesKind,
+  planJourneyRecipients,
+  journeyText,
+} from "./alerts.mjs";
+
 const DATABASE_URL =
   "https://glimpse-e0aab-default-rtdb.asia-southeast1.firebasedatabase.app";
 
@@ -401,6 +412,136 @@ async function notifySos(senderUid, eventId, accessToken) {
   }
 }
 
+async function sendAlertFcm(token, senderUid, alert, text, accessToken) {
+  const response = await fetch(
+    `https://fcm.googleapis.com/v1/projects/${PROJECT_ID}/messages:send`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        message: {
+          token,
+          notification: { title: text.title, body: text.body },
+          data: {
+            type: "PLACE_ALERT",
+            senderUid,
+            placeId: alert.placeId,
+            event: alert.event,
+          },
+          android: {
+            priority: "high",
+            notification: { channel_id: "glimpse_general_notifications" },
+          },
+        },
+      }),
+    }
+  );
+  await response.body?.cancel();
+  return response.ok;
+}
+
+async function notifyPlaceAlert(senderUid, alert, accessToken) {
+  const now = Date.now();
+  const [connections, blocks, privacy, profile] = await Promise.all([
+    readDatabase(`connections/${encodeURIComponent(senderUid)}`, accessToken),
+    readDatabase(`blocks/${encodeURIComponent(senderUid)}`, accessToken),
+    readDatabase(`privacy/${encodeURIComponent(senderUid)}`, accessToken),
+    readDatabase(`profiles/${encodeURIComponent(senderUid)}`, accessToken),
+  ]);
+
+  const recipients = planRecipients({ senderUid, connections, blocks, privacy, now });
+  if (recipients.length === 0) {
+    return { status: 200, body: { status: "no_eligible_recipients", sent: 0 } };
+  }
+
+  // Same place+event within two minutes is treated as a duplicate (GPS wobble, retries).
+  const claimPath = `alertClaims/${encodeURIComponent(senderUid)}/${alert.placeId}_${alert.event}`;
+  const last = await readDatabase(claimPath, accessToken);
+  if (isDuplicate(last, now)) {
+    return { status: 200, body: { status: "duplicate", sent: 0 } };
+  }
+  await databaseRequest(claimPath, accessToken, {
+    method: "PUT",
+    body: JSON.stringify(now),
+  });
+
+  const text = buildAlertText({
+    senderName: profile?.name,
+    placeName: alert.placeName,
+    event: alert.event,
+  });
+
+  let sent = 0;
+  let failed = 0;
+  for (const uid of recipients) {
+    const tokens = await readDatabase(`fcmTokens/${encodeURIComponent(uid)}`, accessToken);
+    const list = tokens && typeof tokens === "object"
+      ? Object.keys(tokens).filter((k) => k.length > 20 && tokens[k] === true)
+      : [];
+    for (const token of new Set(list)) {
+      try {
+        (await sendAlertFcm(token, senderUid, alert, text, accessToken)) ? sent++ : failed++;
+      } catch {
+        failed++;
+      }
+    }
+  }
+  return { status: 200, body: { status: failed === 0 ? "sent" : "partially_sent", sent, failed } };
+}
+
+async function notifyJourney(senderUid, req, accessToken) {
+  const journey = await readDatabase(
+    `journeys/${encodeURIComponent(senderUid)}/${req.journeyId}`,
+    accessToken
+  );
+  if (!journeyMatchesKind(journey, senderUid, req.kind)) {
+    return { status: 409, body: { error: "Journey state does not match" } };
+  }
+
+  // Each kind is sent once per journey.
+  const claimPath = `journeyClaims/${encodeURIComponent(senderUid)}/${req.journeyId}_${req.kind}`;
+  const existing = await readDatabase(claimPath, accessToken);
+  if (existing) return { status: 200, body: { status: "duplicate", sent: 0 } };
+
+  const [connections, blocks, profile] = await Promise.all([
+    readDatabase(`connections/${encodeURIComponent(senderUid)}`, accessToken),
+    readDatabase(`blocks/${encodeURIComponent(senderUid)}`, accessToken),
+    readDatabase(`profiles/${encodeURIComponent(senderUid)}`, accessToken),
+  ]);
+  const recipients = planJourneyRecipients({
+    senderUid, contacts: journey.contacts, connections, blocks,
+  });
+  if (recipients.length === 0) {
+    return { status: 200, body: { status: "no_eligible_recipients", sent: 0 } };
+  }
+
+  await databaseRequest(claimPath, accessToken, { method: "PUT", body: JSON.stringify(Date.now()) });
+
+  const text = journeyText({
+    senderName: profile?.name,
+    destinationName: journey.destinationName,
+    kind: req.kind,
+  });
+  let sent = 0;
+  let failed = 0;
+  for (const uid of recipients) {
+    const tokens = await readDatabase(`fcmTokens/${encodeURIComponent(uid)}`, accessToken);
+    const list = tokens && typeof tokens === "object"
+      ? Object.keys(tokens).filter((k) => k.length > 20 && tokens[k] === true)
+      : [];
+    for (const token of new Set(list)) {
+      try {
+        (await sendAlertFcm(token, senderUid,
+          { placeId: req.journeyId, event: req.kind }, text, accessToken)) ? sent++ : failed++;
+      } catch { failed++; }
+    }
+  }
+  return { status: 200, body: { status: failed === 0 ? "sent" : "partially_sent", sent, failed } };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -470,6 +611,74 @@ export default {
           { error: "SOS notification processing failed" },
           { status: 502 }
         );
+      }
+    }
+
+    if (url.pathname === "/alerts/notify") {
+      if (request.method !== "POST") {
+        return Response.json({ error: "Method not allowed" }, { status: 405 });
+      }
+      const authorization = request.headers.get("Authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/);
+      if (!match || !env.FIREBASE_WEB_API_KEY) {
+        return Response.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+      }
+      const parsed = validateAlertRequest(body);
+      if (!parsed.ok) {
+        return Response.json({ error: parsed.error }, { status: 400 });
+      }
+      try {
+        const senderUid = await verifyFirebaseIdToken(match[1], env.FIREBASE_WEB_API_KEY);
+        const serviceAccount = await getServiceAccount(env);
+        const accessToken = await getGoogleAccessToken(serviceAccount);
+        const result = await notifyPlaceAlert(senderUid, parsed.value, accessToken);
+        return Response.json(result.body, { status: result.status });
+      } catch (error) {
+        console.error(
+          "Place alert request failed:",
+          error instanceof Error ? error.message : "Unknown error"
+        );
+        return Response.json({ error: "Alert processing failed" }, { status: 502 });
+      }
+    }
+
+    if (url.pathname === "/journey/notify") {
+      if (request.method !== "POST") {
+        return Response.json({ error: "Method not allowed" }, { status: 405 });
+      }
+      const authorization = request.headers.get("Authorization") || "";
+      const match = authorization.match(/^Bearer (.+)$/);
+      if (!match || !env.FIREBASE_WEB_API_KEY) {
+        return Response.json({ error: "Unauthorized" }, { status: 401 });
+      }
+      let body;
+      try {
+        body = await request.json();
+      } catch {
+        return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+      }
+      const parsed = validateJourneyRequest(body);
+      if (!parsed.ok) {
+        return Response.json({ error: parsed.error }, { status: 400 });
+      }
+      try {
+        const senderUid = await verifyFirebaseIdToken(match[1], env.FIREBASE_WEB_API_KEY);
+        const serviceAccount = await getServiceAccount(env);
+        const accessToken = await getGoogleAccessToken(serviceAccount);
+        const result = await notifyJourney(senderUid, parsed.value, accessToken);
+        return Response.json(result.body, { status: result.status });
+      } catch (error) {
+        console.error(
+          "Journey request failed:",
+          error instanceof Error ? error.message : "Unknown error"
+        );
+        return Response.json({ error: "Journey processing failed" }, { status: 502 });
       }
     }
 
