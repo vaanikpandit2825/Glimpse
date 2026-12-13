@@ -26,3 +26,7 @@ serviceAccount*.json
 *.jks
 *.keystore
 .idea/
+
+keystore.properties
+*.jks
+*.keystore
