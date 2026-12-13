@@ -32,6 +32,13 @@ async function runTests() {
       });
     });
 
+    await env.withSecurityRulesDisabled(async context => {
+      await context.database(url).ref("emergencyContacts/alice/bob").set({
+        requesterUid: "alice", contactUid: "bob", status: "accepted",
+        createdAt: Date.now(), updatedAt: Date.now()
+      });
+    });
+
     const alice = env.authenticatedContext("alice")
       .database(url);
     const bob = env.authenticatedContext("bob")

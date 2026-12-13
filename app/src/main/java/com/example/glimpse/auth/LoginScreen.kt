@@ -76,6 +76,7 @@ fun LoginScreen(
     var errorMessage by remember { mutableStateOf("") }
 
     val viewModel: AuthViewModel = viewModel()
+    val context = androidx.compose.ui.platform.LocalContext.current
 
     Box(
         modifier = Modifier
@@ -323,7 +324,28 @@ fun LoginScreen(
                                 color = PrimaryContainer,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Medium,
-                                modifier = Modifier.clickable {}
+                                modifier = Modifier.clickable {
+                                    if (email.isBlank()) {
+                                        errorMessage = "Enter your email above, then tap Forgot password"
+                                    } else {
+                                        viewModel.sendPasswordReset(
+                                            email = email,
+                                            onSuccess = {
+                                                errorMessage = ""
+                                                android.widget.Toast.makeText(
+                                                    context,
+                                                    "If an account exists for this email, a reset link has been sent",
+                                                    android.widget.Toast.LENGTH_LONG
+                                                ).show()
+                                            },
+                                            onFailure = {
+                                                errorMessage = if (it.message?.contains("badly formatted", true) == true)
+                                                    "Please enter a valid email"
+                                                else "Could not send the reset email. Try again later"
+                                            }
+                                        )
+                                    }
+                                }
                             )
                         }
 

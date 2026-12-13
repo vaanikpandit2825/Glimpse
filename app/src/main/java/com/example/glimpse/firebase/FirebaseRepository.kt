@@ -1,7 +1,6 @@
 package com.example.glimpse.firebase
 
 import android.util.Log
-import androidx.compose.ui.tooling.data.Group
 import com.example.glimpse.model.UserLocation
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.DataSnapshot
@@ -36,6 +35,13 @@ GlimpseDatabase.instance
         onSuccess: () -> Unit = {},
         onFailure: (Exception) -> Unit = {}
     ) {
+        SharingGate.ensureStarted()
+        if (!SharingGate.canShare()) {
+            SharingGate.clearPositionOnce(uid)
+            onSuccess()
+            return
+        }
+
         val location = hashMapOf(
             "latitude" to latitude,
             "longitude" to longitude,

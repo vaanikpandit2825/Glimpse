@@ -12,6 +12,7 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
+        with: { cache-disabled: true }
       - name: CI-only placeholders (no real secrets; app is never signed or shipped from CI)
         run: |
           printf 'MAPTILER_API_KEY=ci\nGOOGLE_PLACES_API_KEY=ci\n' > local.properties
@@ -23,7 +24,11 @@ jobs:
             {"client_info":{"mobilesdk_app_id":"1:1:android:3","android_client_info":{"package_name":"com.example.glimpse"}},"api_key":[{"current_key":"ci"}]}],
            "configuration_version":"1"}
           JSON
-      - run: chmod +x gradlew && ./gradlew --no-daemon testDebugUnitTest assembleDebug assembleRelease lintDebug --continue
+      - run: chmod +x gradlew && ./gradlew --no-daemon --no-build-cache --stacktrace testDebugUnitTest assembleDebug assembleRelease lintDebug --continue
+      - name: Unit test summary
+        if: always()
+        run: |
+          for f in app/build/test-results/testDebugUnitTest/*.xml; do grep -o '<testsuite name="[^"]*" tests="[0-9]*" skipped="[0-9]*" failures="[0-9]*" errors="[0-9]*"' "$f"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-reports, path: "app/build/reports" }
@@ -36,9 +41,15 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: npm i --no-save firebase-tools @firebase/rules-unit-testing firebase
-      - name: Run every rules test against the emulator
+      - name: Rules tests (baseline = original draft, then hardened)
         run: |
-          for f in firebase-rules-tests/*.test.cjs; do
-            echo "== $f"; npx firebase emulators:exec --only database --project demo-glimpse "node $f" || echo "FAILED $f" >> failures.txt
+          for cfg in firebase.draft.json firebase.json; do
+            for f in firebase-rules-tests/*.test.cjs; do
+              echo "== $cfg :: $f"
+              npx firebase emulators:exec --config $cfg --only database --project demo-glimpse "node $f" >/tmp/out.txt 2>&1 \
+                && echo "PASS $cfg $f" >> summary.txt || { echo "FAIL $cfg $f" >> summary.txt; }
+              grep -E "^(PASS|FAIL):|TEST FAILED|check\(s\) failed" /tmp/out.txt | sed "s|^|   [$cfg] |"
+            done
           done
-          test ! -f failures.txt || (cat failures.txt; exit 1)
+          cat summary.txt
+          ! grep -q '^FAIL firebase.json' summary.txt

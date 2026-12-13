@@ -1,0 +1,86 @@
+const { initializeTestEnvironment, assertSucceeds, assertFails } = require("@firebase/rules-unit-testing");
+const url = "https://demo-glimpse-default-rtdb.firebaseio.com";
+
+async function run() {
+  const env = await initializeTestEnvironment({ projectId: "demo-glimpse", database: { host: "127.0.0.1", port: 9000 } });
+  const sharing = { location: true, profile: true, locationHistory: false };
+  const seed = async () => {
+    await env.withSecurityRulesDisabled(async c => {
+      await c.database(url).ref().set(null);
+      await c.database(url).ref().update({
+        "connections/alice/bob": { status: "connected", connectedAt: Date.now(), sharing, partnerSharing: sharing },
+        "connections/bob/alice": { status: "connected", connectedAt: Date.now(), sharing, partnerSharing: sharing },
+        "locations/alice": { latitude: 10, longitude: 20, timestamp: Date.now() },
+        "emergencyContacts/alice/bob": { requesterUid: "alice", contactUid: "bob", status: "accepted", createdAt: 1, updatedAt: 1 },
+        "sosEvents/alice/e1": { id: "e1", userUid: "alice", createdAt: Date.now(), updatedAt: Date.now(), status: "active", recipientUids: { bob: true } },
+        "sosLocations/alice/e1": { latitude: 10, longitude: 20, timestamp: Date.now() }
+      });
+    });
+  };
+  const db = uid => env.authenticatedContext(uid).database(url);
+  let failed = 0;
+  const check = async (name, p) => { try { await p; console.log("PASS:", name); } catch (e) { failed++; console.error("FAIL:", name, "-", e.message.split("\n")[0]); } };
+
+  try {
+    await seed();
+    await check("connected reader can read location", assertSucceeds(db("bob").ref("locations/alice").get()));
+    await check("stranger cannot read location", assertFails(db("mallory").ref("locations/alice").get()));
+
+    await seed();
+    await check("owner can turn off location sharing for one person", assertSucceeds(db("alice").ref("connections/alice/bob/sharing/location").set(false)));
+    await check("...and that person then loses access", assertFails(db("bob").ref("locations/alice").get()));
+    await check("partner cannot edit the owner's grant", assertFails(db("bob").ref("connections/alice/bob/sharing/location").set(true)));
+
+    await seed();
+    await check("either party can remove a connection", assertSucceeds(db("bob").ref("connections/alice/bob").remove()));
+    await check("...removed contact loses access", assertFails(db("bob").ref("locations/alice").get()));
+    await check("third party cannot remove a connection", assertFails(db("mallory").ref("connections/alice/bob").remove()));
+
+    await seed();
+    await check("owner can enable Invisible Mode", assertSucceeds(db("alice").ref("privacy/alice/invisible").set(true)));
+    await check("...connected reader is denied while invisible", assertFails(db("bob").ref("locations/alice").get()));
+    await check("...owner can still read own location", assertSucceeds(db("alice").ref("locations/alice").get()));
+    await check("others cannot toggle my Invisible Mode", assertFails(db("bob").ref("privacy/alice/invisible").set(false)));
+
+    await seed();
+    await check("owner can set temporary sharing 1h", assertSucceeds(db("alice").ref("privacy/alice/shareUntil").set(Date.now() + 3600000)));
+    await check("...reader allowed before expiry", assertSucceeds(db("bob").ref("locations/alice").get()));
+    await check("shareUntil in the past is rejected", assertFails(db("alice").ref("privacy/alice/shareUntil").set(Date.now() - 1000)));
+    await check("shareUntil beyond 7 days is rejected", assertFails(db("alice").ref("privacy/alice/shareUntil").set(Date.now() + 8 * 86400000)));
+
+    await seed();
+    await check("owner can block a user", assertSucceeds(db("alice").ref("blocks/alice/bob").set(true)));
+    await check("...blocked user loses location access", assertFails(db("bob").ref("locations/alice").get()));
+    await check("cannot block on someone else's behalf", assertFails(db("bob").ref("blocks/alice/mallory").set(true)));
+
+    await seed();
+    await check("owner can delete own location (account deletion)", assertSucceeds(db("alice").ref("locations/alice").remove()));
+    await check("others cannot delete my location", assertFails(db("bob").ref("locations/alice").remove()));
+    await check("account-deletion multi-path wipe succeeds", assertSucceeds(db("alice").ref().update({
+      "connections/alice/bob": null, "connections/bob/alice": null, "locations/alice": null,
+      "privacy/alice": null, "profiles/alice": null, "fcmTokens/alice": null })));
+
+    await seed();
+    await check("accepted SOS recipient can read live SOS location", assertSucceeds(db("bob").ref("sosLocations/alice/e1").get()));
+    await check("non-recipient cannot read live SOS location", assertFails(db("mallory").ref("sosLocations/alice/e1").get()));
+    await check("recipient cannot write SOS location", assertFails(db("bob").ref("sosLocations/alice/e1").set({ latitude: 1, longitude: 1, timestamp: Date.now() })));
+
+    await seed();
+    const trip = { startedAt: Date.now() - 600000, endedAt: Date.now(), distanceMeters: 5200, durationMs: 600000, averageSpeedMps: 8.6, topSpeedMps: 14 };
+    await check("owner can save a trip", assertSucceeds(db("alice").ref("trips/alice/t1").set(trip)));
+    await check("others cannot read my trips", assertFails(db("bob").ref("trips/alice/t1").get()));
+    await check("others cannot write into my trips", assertFails(db("bob").ref("trips/alice/t2").set(trip)));
+    await check("a saved trip cannot be edited", assertFails(db("alice").ref("trips/alice/t1/distanceMeters").set(1)));
+    await check("impossible distance rejected", assertFails(db("alice").ref("trips/alice/t3").set({ ...trip, distanceMeters: 9e9 })));
+    await check("end before start rejected", assertFails(db("alice").ref("trips/alice/t4").set({ ...trip, endedAt: trip.startedAt - 1 })));
+    await check("extra fields rejected", assertFails(db("alice").ref("trips/alice/t5").set({ ...trip, evil: 1 })));
+    await check("owner can delete a trip", assertSucceeds(db("alice").ref("trips/alice/t1").remove()));
+
+    await seed();
+    await check("user can file a report", assertSucceeds(db("bob").ref("reports/bob/r1").set({ reportedUid: "mallory", reason: "spam", createdAt: Date.now() })));
+    await check("report cannot be read back by others", assertFails(db("mallory").ref("reports/bob/r1").get()));
+    await check("report cannot be overwritten", assertFails(db("bob").ref("reports/bob/r1").set({ reportedUid: "x", reason: "y", createdAt: Date.now() })));
+  } finally { await env.cleanup(); }
+  if (failed) { console.error(failed + " check(s) failed"); process.exitCode = 1; }
+}
+run().catch(e => { console.error("TEST FAILED:", e); process.exitCode = 1; });

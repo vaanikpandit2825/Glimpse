@@ -85,7 +85,7 @@
       "$ownerUid": {
         ".read": "auth != null && auth.uid === $ownerUid",
         "$partnerUid": {
-          ".write": "auth != null && (($ownerUid !== $partnerUid && !data.exists() && newData.child('status').val() === 'connected' && newData.child('connectedAt').isNumber() && newData.child('connectedAt').val() >= now - 300000 && newData.child('connectedAt').val() <= now + 30000 && ((auth.uid === $ownerUid && root.child('connectionRequests').child($ownerUid).child($partnerUid).child('status').val() === 'pending' && newData.child('partnerSharing').child('location').val() === root.child('connectionRequests').child($ownerUid).child($partnerUid).child('senderSharing').child('location').val() && newData.child('partnerSharing').child('profile').val() === root.child('connectionRequests').child($ownerUid).child($partnerUid).child('senderSharing').child('profile').val() && newData.child('partnerSharing').child('locationHistory').val() === root.child('connectionRequests').child($ownerUid).child($partnerUid).child('senderSharing').child('locationHistory').val()) || (auth.uid === $partnerUid && root.child('connectionRequests').child($partnerUid).child($ownerUid).child('status').val() === 'pending' && newData.child('sharing').child('location').val() === root.child('connectionRequests').child($partnerUid).child($ownerUid).child('senderSharing').child('location').val() && newData.child('sharing').child('profile').val() === root.child('connectionRequests').child($partnerUid).child($ownerUid).child('senderSharing').child('profile').val() && newData.child('sharing').child('locationHistory').val() === root.child('connectionRequests').child($partnerUid).child($ownerUid).child('senderSharing').child('locationHistory').val()))) || ($ownerUid !== $partnerUid && data.exists() && !newData.exists() && (auth.uid === $ownerUid || auth.uid === $partnerUid)))",
+          ".write": "auth != null && (($ownerUid !== $partnerUid && !data.exists() && newData.child('status').val() === 'connected' && newData.child('connectedAt').isNumber() && newData.child('connectedAt').val() >= now - 300000 && newData.child('connectedAt').val() <= now + 30000 && ((auth.uid === $ownerUid && root.child('connectionRequests').child($ownerUid).child($partnerUid).child('status').val() === 'pending' && newData.child('partnerSharing').child('location').val() === root.child('connectionRequests').child($ownerUid).child($partnerUid).child('senderSharing').child('location').val() && newData.child('partnerSharing').child('profile').val() === root.child('connectionRequests').child($ownerUid).child($partnerUid).child('senderSharing').child('profile').val() && newData.child('partnerSharing').child('locationHistory').val() === root.child('connectionRequests').child($ownerUid).child($partnerUid).child('senderSharing').child('locationHistory').val()) || (auth.uid === $partnerUid && root.child('connectionRequests').child($partnerUid).child($ownerUid).child('status').val() === 'pending' && newData.child('sharing').child('location').val() === root.child('connectionRequests').child($partnerUid).child($ownerUid).child('senderSharing').child('location').val() && newData.child('sharing').child('profile').val() === root.child('connectionRequests').child($partnerUid).child($ownerUid).child('senderSharing').child('profile').val() && newData.child('sharing').child('locationHistory').val() === root.child('connectionRequests').child($partnerUid).child($ownerUid).child('senderSharing').child('locationHistory').val()))) || ($ownerUid !== $partnerUid && !newData.exists() && (auth.uid === $ownerUid || auth.uid === $partnerUid)))",
           ".validate": "newData.hasChildren(['status','connectedAt','sharing','partnerSharing'])",
           "status": {
             ".validate": "newData.val() === 'connected'"
@@ -132,8 +132,8 @@
     },
     "locations": {
       "$uid": {
-        ".read": "auth != null && (auth.uid === $uid || (root.child('connections').child($uid).child(auth.uid).child('status').val() === 'connected' && root.child('connections').child($uid).child(auth.uid).child('sharing').child('location').val() === true && root.child('privacy').child($uid).child('invisible').val() !== true && (!root.child('privacy').child($uid).child('shareUntil').exists() || root.child('privacy').child($uid).child('shareUntil').val() > now) && !root.child('blocks').child($uid).child(auth.uid).exists()))",
-        ".write": "auth != null && auth.uid === $uid && newData.exists()",
+        ".read": "auth != null && (auth.uid === $uid || (root.child('connections').child($uid).child(auth.uid).child('status').val() === 'connected' && root.child('connections').child($uid).child(auth.uid).child('sharing').child('location').val() === true && root.child('privacy').child($uid).child('invisible').val() !== true && (root.child('privacy').child($uid).child('shareUntil').val() === null || (root.child('privacy').child($uid).child('shareUntil').isNumber() && root.child('privacy').child($uid).child('shareUntil').val() > now)) && !root.child('blocks').child($uid).child(auth.uid).exists()))",
+        ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['latitude','longitude','timestamp'])",
         "latitude": {
           ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"
@@ -397,6 +397,39 @@
           },
           "createdAt": {
             ".validate": "newData.isNumber() && newData.val() >= now - 60000 && newData.val() <= now + 30000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
+    },
+    "trips": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".indexOn": [
+          "endedAt"
+        ],
+        "$tripId": {
+          ".write": "auth != null && auth.uid === $uid && (!data.exists() || !newData.exists())",
+          ".validate": "newData.hasChildren(['startedAt','endedAt','distanceMeters','durationMs','averageSpeedMps','topSpeedMps'])",
+          "startedAt": {
+            ".validate": "newData.isNumber() && newData.val() > 0 && newData.val() <= now + 300000"
+          },
+          "endedAt": {
+            ".validate": "newData.isNumber() && newData.val() >= newData.parent().child('startedAt').val() && newData.val() <= now + 300000"
+          },
+          "distanceMeters": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 5000000"
+          },
+          "durationMs": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 172800000"
+          },
+          "averageSpeedMps": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
+          },
+          "topSpeedMps": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 100"
           },
           "$other": {
             ".validate": false

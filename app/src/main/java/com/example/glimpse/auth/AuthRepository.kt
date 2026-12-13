@@ -39,6 +39,11 @@ GlimpseDatabase.instance
                     return@addOnSuccessListener
                 }
 
+                result.user?.sendEmailVerification()
+                    ?.addOnFailureListener {
+                        android.util.Log.w("GLIMPSE_AUTH", "Verification email could not be sent")
+                    }
+
                 val profile = mapOf(
                     "name" to name.trim(),
                     "profilePhotoUrl" to ""
@@ -114,6 +119,105 @@ GlimpseDatabase.instance
             .addOnFailureListener { exception ->
                 onFailure(exception)
             }
+    }
+
+
+    fun sendPasswordReset(
+        email: String,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        auth.sendPasswordResetEmail(email.trim())
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { onFailure(it) }
+    }
+
+    fun isEmailVerified(): Boolean = auth.currentUser?.isEmailVerified == true
+
+    /** Reloads the user from Firebase so a freshly clicked verification link is noticed. */
+    fun refreshEmailVerified(onResult: (Boolean) -> Unit) {
+        val user = auth.currentUser
+        if (user == null) {
+            onResult(false)
+            return
+        }
+        user.reload().addOnCompleteListener {
+            onResult(auth.currentUser?.isEmailVerified == true)
+        }
+    }
+
+    fun resendVerificationEmail(
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val user = auth.currentUser
+        if (user == null) {
+            onFailure(Exception("You are not logged in"))
+            return
+        }
+        user.sendEmailVerification()
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { onFailure(it) }
+    }
+
+    /** Removes this device's push token first so a logged-out phone stops receiving alerts. */
+    fun signOut(onDone: () -> Unit) {
+        fcmTokenRepository.removeCurrentDeviceToken(
+            onSuccess = {
+                auth.signOut()
+                onDone()
+            },
+            onFailure = {
+                auth.signOut()
+                onDone()
+            }
+        )
+    }
+
+    /**
+     * Permanently deletes the account. Requires the current password (re-authentication).
+     * Removes the data this user owns, then the Firebase Auth user.
+     * Known limitation: group, SOS-history and emergency-contact records that other users also
+     * hold are not removed from the client; they need a server-side cleanup job.
+     */
+    fun deleteAccount(
+        password: String,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val user = auth.currentUser
+        val email = user?.email
+        if (user == null || email.isNullOrBlank()) {
+            onFailure(Exception("You are not logged in"))
+            return
+        }
+        val uid = user.uid
+        val credential = com.google.firebase.auth.EmailAuthProvider.getCredential(email, password)
+
+        user.reauthenticate(credential)
+            .addOnSuccessListener {
+                database.getReference("connections").child(uid).get()
+                    .addOnSuccessListener { snapshot ->
+                        val updates = HashMap<String, Any?>()
+                        snapshot.children.forEach { child ->
+                            val other = child.key ?: return@forEach
+                            updates["connections/$uid/$other"] = null
+                            updates["connections/$other/$uid"] = null
+                        }
+                        listOf("users", "profiles", "fcmTokens", "SavedPlaces", "locations", "privacy", "trips")
+                            .forEach { updates["$it/$uid"] = null }
+
+                        database.reference.updateChildren(updates)
+                            .addOnSuccessListener {
+                                user.delete()
+                                    .addOnSuccessListener { onSuccess() }
+                                    .addOnFailureListener { onFailure(it) }
+                            }
+                            .addOnFailureListener { onFailure(it) }
+                    }
+                    .addOnFailureListener { onFailure(it) }
+            }
+            .addOnFailureListener { onFailure(it) }
     }
 
 }

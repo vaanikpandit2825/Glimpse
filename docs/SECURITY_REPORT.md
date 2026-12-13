@@ -2,9 +2,9 @@
 
 | ID | Sev | Finding | Status |
 |---|---|---|---|
-| S1 | High | `connections` write rule required `!data.exists()`: removal and permission edits impossible, so revocation could not be enforced or even performed | Fixed in `database.rules.json` (UNTESTED: needs emulator) |
-| S2 | High | `sosLocations` readable only by sender: recipients cannot see live SOS location via RTDB | Fixed in rules (UNTESTED) |
-| S3 | High | Invisible Mode / temporary sharing / block not enforceable server-side | Rules added (client toggle still missing) |
+| S1 | High | `connections` write rule required `!data.exists()`: removal and permission edits impossible, so revocation could not be enforced or even performed | Fixed in `database.rules.json`; emulator-tested in CI (PrivacyControls.test.cjs) |
+| S2 | High | `sosLocations` readable only by sender: recipients cannot see live SOS location via RTDB | Fixed in rules; emulator-tested in CI |
+| S3 | High | Invisible Mode / temporary sharing / block not enforceable server-side | Rules added and emulator-tested in CI (client toggle still missing) |
 | S4 | High | 7,500 `node_modules` files and `.wrangler` SQLite state committed; may contain local tokens/data | Untracked on branch; **inspect and rotate if any token was inside; purge history with git-filter-repo** |
 | S5 | Medium | Firebase App Check absent: any client holding the API key can call RTDB/auth endpoints | Open. Add Play Integrity provider (free) |
 | S6 | Medium | Cloudinary unsigned preset `glimpse_profile`: type/size/transformation limits live only in dashboard | Open. Verify preset: allowed formats jpg/png/webp, max 5MB, folder fixed, eager resize |

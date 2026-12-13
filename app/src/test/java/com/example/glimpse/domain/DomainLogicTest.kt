@@ -1,0 +1,105 @@
+package com.example.glimpse.domain
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class DomainLogicTest {
+
+    private fun p(lat: Double, lon: Double, t: Long, acc: Float? = 5f) = GpsPoint(lat, lon, t, acc)
+
+    // ~111.2 km per degree of latitude
+    @Test fun haversineOneDegreeLatitude() {
+        val d = GeoMath.distanceMeters(0.0, 10.0, 1.0, 10.0)
+        assertEquals(111_195.0, d, 200.0)
+    }
+
+    @Test fun tripAccumulatesDistanceDurationAndSpeeds() {
+        val t = TripAccumulator()
+        // move north ~111 m every 10 s => ~11.1 m/s
+        for (i in 0..5) assertTrue(t.add(p(12.0 + i * 0.001, 77.0, i * 10_000L)))
+        val s = t.stats()
+        assertEquals(555.0, s.distanceMeters, 15.0)
+        assertEquals(50_000L, s.durationMs)
+        assertEquals(11.1, s.averageSpeedMps, 0.5)
+        assertEquals(11.1, s.topSpeedMps, 0.5)
+    }
+
+    @Test fun tripRejectsGpsJumpAndBadAccuracyAndOutOfOrder() {
+        val t = TripAccumulator()
+        assertTrue(t.add(p(12.0, 77.0, 0)))
+        assertFalse("jump of ~110 km in 1 s", t.add(p(13.0, 77.0, 1_000)))
+        assertFalse("accuracy 200 m", t.add(p(12.001, 77.0, 10_000, 200f)))
+        assertFalse("unknown accuracy", t.add(p(12.001, 77.0, 10_000, null)))
+        assertTrue(t.add(p(12.001, 77.0, 20_000)))
+        assertFalse("older timestamp", t.add(p(12.002, 77.0, 15_000)))
+        assertFalse("0,0 null island", t.add(p(0.0, 0.0, 30_000)))
+        assertEquals(111.0, t.stats().distanceMeters, 5.0)
+    }
+
+    @Test fun tripIgnoresStationaryJitter() {
+        val t = TripAccumulator()
+        t.add(p(12.0, 77.0, 0))
+        for (i in 1..30) t.add(p(12.0 + (i % 2) * 0.00004, 77.0, i * 5_000L)) // ~4 m wobble
+        assertEquals(0.0, t.stats().distanceMeters, 0.001)
+    }
+
+    @Test fun speedAlertNeedsSustainedAccurateOverspeed() {
+        val e = SpeedAlertEvaluator(thresholdMps = 25.0)
+        assertFalse("single spike", e.onFix(0, 40.0, 5f))
+        assertFalse("spike then normal", e.onFix(2_000, 10.0, 5f))
+        assertFalse(e.onFix(10_000, 30.0, 5f))
+        assertFalse("inaccurate fix ignored", e.onFix(15_000, 30.0, 80f))
+        assertFalse(e.onFix(18_000, 30.0, 5f))
+        assertTrue("sustained 10 s", e.onFix(20_000, 30.0, 5f))
+        assertFalse("cooldown", e.onFix(40_000, 30.0, 5f))
+        assertFalse("impossible reading", e.onFix(50_000, 500.0, 5f))
+    }
+
+    @Test fun speedAlertResetsWhenSpeedDrops() {
+        val e = SpeedAlertEvaluator(thresholdMps = 25.0)
+        e.onFix(0, 30.0, 5f)
+        e.onFix(6_000, 20.0, 5f)       // dropped: timer resets
+        assertFalse(e.onFix(12_000, 30.0, 5f))
+        assertTrue(e.onFix(22_000, 30.0, 5f))
+    }
+
+    private val lat = 12.9716
+    private val lon = 77.5946
+    private fun nearby(meters: Double, t: Long, acc: Float = 10f) =
+        p(lat + meters / 111_195.0, lon, t, acc)
+
+    @Test fun geofenceEmitsEnterAndLeaveOnceAndDebounces() {
+        val g = GeofenceTracker(lat, lon, radiusMeters = 100.0)
+        assertNull("first fix sets state silently", g.onFix(nearby(500.0, 0)))
+        assertNull("one inside fix not enough", g.onFix(nearby(10.0, 1)))
+        assertEquals(GeofenceEvent.ENTERED, g.onFix(nearby(10.0, 2)))
+        assertNull("no duplicate while inside", g.onFix(nearby(20.0, 3)))
+        assertNull("boundary wobble ignored", g.onFix(nearby(115.0, 4)))
+        assertNull(g.onFix(nearby(95.0, 5)))
+        assertNull("one outside fix not enough", g.onFix(nearby(300.0, 6)))
+        assertEquals(GeofenceEvent.LEFT, g.onFix(nearby(300.0, 7)))
+        assertNull("no duplicate while outside", g.onFix(nearby(400.0, 8)))
+    }
+
+    @Test fun geofenceIgnoresInaccurateFixes() {
+        val g = GeofenceTracker(lat, lon, 100.0)
+        g.onFix(nearby(500.0, 0))
+        assertNull(g.onFix(nearby(5.0, 1, acc = 500f)))
+        assertNull(g.onFix(nearby(5.0, 2, acc = 500f)))
+        assertNull(g.onFix(nearby(5.0, 3, acc = 500f)))
+    }
+
+    @Test fun tripStateSurvivesExportAndRestore() {
+        val a = TripAccumulator()
+        for (i in 0..3) a.add(p(12.0 + i * 0.001, 77.0, i * 10_000L))
+        val state = a.exportState()!!
+        val b = TripAccumulator()
+        assertTrue(b.restoreState(state))
+        assertEquals(a.stats().distanceMeters, b.stats().distanceMeters, 0.001)
+        assertTrue(b.add(p(12.004, 77.0, 40_000L)))
+        assertFalse("garbage state rejected", TripAccumulator().restoreState("nonsense"))
+    }
+}

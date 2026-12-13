@@ -34,11 +34,12 @@ async function runTests() {
     const alice = env.authenticatedContext("alice")
       .database(url);
 
-    // Test 1: Accepted contact Bob should be allowed.
+    // Test 1: SOS events are created only by the backend (admin SDK).
+    // Even a valid payload from the client must be rejected so it cannot be forged.
     const validRef = alice.ref("sosEvents/alice").push();
     const now = Date.now();
 
-    await assertSucceeds(validRef.set({
+    await assertFails(validRef.set({
       id: validRef.key,
       userUid: "alice",
       createdAt: now,
@@ -49,7 +50,7 @@ async function runTests() {
       }
     }));
 
-    console.log("PASS: Accepted emergency contact allowed");
+    console.log("PASS: Client cannot forge an SOS event, even for an accepted contact");
 
     // Test 2: Adding unapproved Charlie should
     // reject the entire event.

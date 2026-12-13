@@ -1,16 +1,16 @@
 # GLIMPSE feature matrix (honest status)
 
 Labels: Missing (no code found) / Partial (code exists, gaps) / Unverified (code exists, never run by me) / Rules-only (backend rule exists, no client).
-Nothing here is Device-tested or Production-verified. Source was read and grepped; it was NOT compiled or run (Android toolchain unreachable in the audit sandbox).
+Verified in CI (GitHub Actions): debug+release compile, unit tests (template only), lint run, and 9 RTDB rules test files in the emulator. Nothing is Device-tested or Production-verified.
 
 | # | Feature | Status | Evidence / gap |
 |---|---|---|---|
-| 1 | Signup + OTP/email verification | Partial | Email+password signup exists; no verification email call |
-| 2 | Login / forgot password | Partial | Login exists; no password-reset call |
+| 1 | Signup + email verification | Compiles (CI) | Verification email sent at signup; status/resend in Profile. Not enforced as a login gate; not device-tested. SMS OTP intentionally not used (paid) |
+| 2 | Login / forgot password / logout / delete account | Compiles (CI) | Forgot password was a dead button; now sends reset email. Logout (removes FCM token) and password-confirmed account deletion added. Deletion leaves group/SOS-history/emergency-contact records held by other users until a server-side cleanup exists. glimpseId is kept reserved. Not device-tested |
 | 3 | Profile + photo | Unverified | EditProfileScreen, Cloudinary unsigned upload |
 | 4 | Unique GLIMPSE ID | Unverified | `glimpseIds` rule enforces uniqueness |
 | 5 | Add/find people | Unverified | AddPersonScreen, ID search |
-| 6 | Connection requests | Unverified | Rules + 8 rules tests; cancel/remove had no rule (fixed in database.rules.json, untested) |
+| 6 | Connection requests | Unverified | Rules + 8 rules tests; cancel/remove had no rule (fixed in database.rules.json, emulator-tested) |
 | 7 | Per-person sharing permissions | Partial | Set at request time only; no edit path in client or (previously) rules |
 | 8 | Groups | Unverified | Rules tests exist; roles limited to creator/member |
 | 9 | Live location map | Partial | `getSharedLocation()` is an empty stub |
@@ -19,14 +19,14 @@ Nothing here is Device-tested or Production-verified. Source was read and greppe
 | 12 | ETA | Missing | No routing code found |
 | 13 | Location history | Partial | Permission flag exists; no timeline implementation found |
 | 14 | Saved places | Unverified | SavedPlace*, rules for `SavedPlaces` |
-| 15-18 | Radius / reached / arrived-left / custom alerts | Missing | No geofence code |
+| 15-18 | Radius / reached / arrived-left / custom alerts | Partial | GeofenceTracker (enter/leave, hysteresis, debounce) is unit tested; NOT yet wired to saved places, notifications or history |
 | 19-20 | Safe Journey / Safe Arrival | Missing | |
-| 21 | Speed alerts | Missing | |
-| 22-23 | Today's Trip / trip stats | Missing | |
+| 21 | Speed alerts | Partial | SpeedAlertEvaluator (sustained, accuracy-gated, cooldown) unit tested; no settings UI, notification or history yet |
+| 22-23 | Today's Trip / trip stats | Compiles (CI) + unit tested + rules emulator-tested | Start/stop, live distance/duration/avg/top speed, saved history (My trips in Profile), delete, survives process death. GPS-jump/accuracy/jitter filtering unit tested (9 tests). Not device-tested; trip route/map not drawn |
 | 24 | SOS | Unverified (most mature) | Worker + scheduler + WebRTC + rules + tests |
-| 25 | Battery-aware sharing | Partial | AdaptiveLocationEngine |
-| 26 | Temporary sharing | Rules-only | `privacy/$uid/shareUntil` enforced in `locations` read rule (new, untested) |
-| 27 | Invisible Mode | Rules-only | `privacy/$uid/invisible` blocks reads server-side (new, untested); no client toggle |
+| 25 | Battery-aware sharing | Partial | AdaptiveLocationEngine; opt-in background sharing service (foreground, no background-location permission) compiles; not device-tested |
+| 26 | Temporary sharing | Compiles (CI) + rules emulator-tested | Auto-stop 1/4/8/24h in Privacy controls; client stops writing and server denies reads after expiry. Not device-tested |
+| 27 | Invisible Mode | Compiles (CI) + rules emulator-tested | Toggle in Privacy controls; all location writes pass SharingGate (default deny until settings load); last position deleted; server blocks reads. Not device-tested. Sharing only happens while Home screen is open (no background sharing service yet) |
 | 28 | Notification/alarm system | Partial | FCM service; channels/quiet hours unverified |
 | 29-32 | Activity, place, speed, safe-arrival history | Missing/Partial | |
 | 33 | Meet-up points | Missing | |
@@ -35,3 +35,8 @@ Nothing here is Device-tested or Production-verified. Source was read and greppe
 | 36 | Offline/error/recovery | Partial | SosTrackingRecovery exists; rest unverified |
 | 37 | UI/UX | Unverified | 35 screens; not visually reviewed |
 | 38 | Play readiness | Missing | No signing, minify off, example applicationId, no policy |
+
+Block users: Compiles (CI) + rules emulator-tested; block/unblock list in Privacy controls. Report-user UI: not built.
+Dead buttons removed/wired: Forgot password, Profile Privacy row, Manage sharing, Profile menu (removed).
+
+Crashlytics (collection off in debug) and App Check (Play Integrity, enforcement NOT enabled) added; release signing reads keystore.properties (never committed). Minify stays OFF until a device-tested release build exists.
