@@ -56,3 +56,47 @@ export function buildAlertText({ senderName, placeName, event }) {
 export function isDuplicate(lastClaimMs, now) {
   return typeof lastClaimMs === "number" && now - lastClaimMs < CLAIM_WINDOW_MS;
 }
+
+export const JOURNEY_KINDS = ["started", "arrived", "overdue", "cancelled"];
+const JOURNEY_STATUS_FOR_KIND = { started: "active", arrived: "arrived", overdue: "overdue", cancelled: "cancelled" };
+
+export function validateJourneyRequest(body) {
+  if (!body || typeof body !== "object") return { ok: false, error: "Invalid body" };
+  const { journeyId, kind } = body;
+  if (typeof journeyId !== "string" || !KEY.test(journeyId)) return { ok: false, error: "Invalid journey ID" };
+  if (!JOURNEY_KINDS.includes(kind)) return { ok: false, error: "Invalid kind" };
+  return { ok: true, value: { journeyId, kind } };
+}
+
+/** The stored status must match what the client says happened, so nobody can fake a report. */
+export function journeyMatchesKind(journey, senderUid, kind) {
+  return !!journey && journey.status === JOURNEY_STATUS_FOR_KIND[kind] &&
+    typeof journey.destinationName === "string";
+}
+
+/**
+ * Recipients are the contacts the traveller explicitly chose for this journey. They must still be
+ * connected and not blocked. Invisible Mode does not cancel them: choosing them is the consent.
+ */
+export function planJourneyRecipients({ senderUid, contacts, connections, blocks }) {
+  return Object.keys(contacts || {})
+    .filter((uid) =>
+      contacts[uid] === true &&
+      uid !== senderUid &&
+      KEY.test(uid) &&
+      connections?.[uid]?.status === "connected" &&
+      !(blocks && blocks[uid]))
+    .slice(0, 10);
+}
+
+export function journeyText({ senderName, destinationName, kind }) {
+  const name = sanitizeText(senderName, 40) || "Your contact";
+  const dest = sanitizeText(destinationName, 40) || "their destination";
+  const body = {
+    started: `${name} started a journey to ${dest}`,
+    arrived: `${name} arrived safely at ${dest}`,
+    overdue: `${name} has not arrived at ${dest} yet. You may want to check in`,
+    cancelled: `${name} cancelled their journey to ${dest}`,
+  }[kind];
+  return { title: kind === "overdue" ? "GLIMPSE safety check" : "GLIMPSE", body };
+}

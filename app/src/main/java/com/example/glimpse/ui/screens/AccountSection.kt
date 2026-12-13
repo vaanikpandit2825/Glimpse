@@ -85,6 +85,10 @@ fun AccountSection(navController: NavController) {
             Spacer(Modifier.height(12.dp))
         }
 
+        Button(onClick = { navController.navigate("journey") }, modifier = Modifier.fillMaxWidth()) {
+            Text("Safe Journey")
+        }
+        Spacer(Modifier.height(10.dp))
         OutlinedButton(onClick = { navController.navigate("trips") }, modifier = Modifier.fillMaxWidth()) {
             Text("My trips")
         }

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateAlertRequest, planRecipients, buildAlertText, isDuplicate, sanitizeText } from "../src/alerts.mjs";
+import { validateJourneyRequest, journeyMatchesKind, planJourneyRecipients, journeyText, validateAlertRequest, planRecipients, buildAlertText, isDuplicate, sanitizeText } from "../src/alerts.mjs";
 
 const now = 1_000_000;
 const connections = {
@@ -51,4 +51,31 @@ test("duplicate window", () => {
   assert.equal(isDuplicate(now - 1000, now), true);
   assert.equal(isDuplicate(now - 200_000, now), false);
   assert.equal(isDuplicate(undefined, now), false);
+});
+
+test("journey request validation", () => {
+  assert.equal(validateJourneyRequest({ journeyId: "-Nabc_1", kind: "arrived" }).ok, true);
+  assert.equal(validateJourneyRequest({ journeyId: "a/b", kind: "arrived" }).ok, false);
+  assert.equal(validateJourneyRequest({ journeyId: "j1", kind: "hacked" }).ok, false);
+});
+
+test("stored journey status must match the claimed kind", () => {
+  const j = { status: "arrived", destinationName: "Home" };
+  assert.equal(journeyMatchesKind(j, "alice", "arrived"), true);
+  assert.equal(journeyMatchesKind(j, "alice", "overdue"), false);
+  assert.equal(journeyMatchesKind(null, "alice", "arrived"), false);
+});
+
+test("journey recipients: chosen, connected, not blocked, capped", () => {
+  const conns = { bob: { status: "connected" }, carol: { status: "pending" }, erin: { status: "connected" } };
+  const contacts = { bob: true, carol: true, erin: true, mallory: true, alice: true };
+  assert.deepEqual(planJourneyRecipients({ senderUid: "alice", contacts, connections: conns, blocks: { erin: true } }), ["bob"]);
+  const many = {}; const mc = {};
+  for (let i = 0; i < 30; i++) { many[`u${i}`] = true; mc[`u${i}`] = { status: "connected" }; }
+  assert.equal(planJourneyRecipients({ senderUid: "alice", contacts: many, connections: mc, blocks: null }).length, 10);
+});
+
+test("journey wording", () => {
+  assert.equal(journeyText({ senderName: "Asha", destinationName: "Home", kind: "arrived" }).body, "Asha arrived safely at Home");
+  assert.equal(journeyText({ senderName: "Asha", destinationName: "Home", kind: "overdue" }).title, "GLIMPSE safety check");
 });

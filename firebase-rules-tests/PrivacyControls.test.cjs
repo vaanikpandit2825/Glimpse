@@ -86,6 +86,22 @@ async function run() {
     await check("back-dated alert rejected", assertFails(db("alice").ref("placeAlerts/alice/a4").set({ ...pa, timestamp: Date.now() - 86400000 })));
 
     await seed();
+    const j = { destinationName: "Home", destLat: 12.9, destLng: 77.6, radius: 150, startedAt: Date.now(), expectedBy: Date.now() + 1800000, status: "active", updatedAt: Date.now(), contacts: { bob: true } };
+    await check("owner can start a journey", assertSucceeds(db("alice").ref("journeys/alice/j1").set(j)));
+    await check("others cannot read my journey", assertFails(db("bob").ref("journeys/alice/j1").get()));
+    await check("cannot start a journey already marked arrived", assertFails(db("alice").ref("journeys/alice/j2").set({ ...j, status: "arrived" })));
+    await check("active -> arrived allowed", assertSucceeds(db("alice").ref().update({ "journeys/alice/j1/status": "arrived", "journeys/alice/j1/updatedAt": Date.now() })));
+    await check("arrived is final", assertFails(db("alice").ref().update({ "journeys/alice/j1/status": "active", "journeys/alice/j1/updatedAt": Date.now() })));
+    await check("others cannot change my journey", assertFails(db("bob").ref().update({ "journeys/alice/j1/status": "cancelled", "journeys/alice/j1/updatedAt": Date.now() })));
+    await check("destination cannot be edited after start", assertFails(db("alice").ref("journeys/alice/j1/destinationName").set("Elsewhere")));
+    await check("more than 10 contacts rejected", assertFails(db("alice").ref("journeys/alice/j3").set({ ...j, contacts: Object.fromEntries(Array.from({ length: 11 }, (_, i) => ["u" + i, true])) })));
+    await check("deadline over 24h rejected", assertFails(db("alice").ref("journeys/alice/j4").set({ ...j, expectedBy: j.startedAt + 90000000 })));
+    await seed();
+    await db("alice").ref("journeys/alice/j5").set(j);
+    await check("active -> overdue allowed", assertSucceeds(db("alice").ref().update({ "journeys/alice/j5/status": "overdue", "journeys/alice/j5/updatedAt": Date.now() })));
+    await check("overdue -> arrived allowed", assertSucceeds(db("alice").ref().update({ "journeys/alice/j5/status": "arrived", "journeys/alice/j5/updatedAt": Date.now() })));
+
+    await seed();
     await check("user can file a report", assertSucceeds(db("bob").ref("reports/bob/r1").set({ reportedUid: "mallory", reason: "spam", createdAt: Date.now() })));
     await check("report cannot be read back by others", assertFails(db("mallory").ref("reports/bob/r1").get()));
     await check("report cannot be overwritten", assertFails(db("bob").ref("reports/bob/r1").set({ reportedUid: "x", reason: "y", createdAt: Date.now() })));

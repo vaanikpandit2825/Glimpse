@@ -102,4 +102,20 @@ class DomainLogicTest {
         assertTrue(b.add(p(12.004, 77.0, 40_000L)))
         assertFalse("garbage state rejected", TripAccumulator().restoreState("nonsense"))
     }
+
+    @Test fun arrivalNeedsTwoAccurateFixesInside() {
+        val d = ArrivalDetector(lat, lon, 150.0)
+        assertFalse(d.onFix(nearby(400.0, 0)))
+        assertFalse("first inside fix", d.onFix(nearby(50.0, 1)))
+        assertFalse("inaccurate fix ignored", d.onFix(nearby(10.0, 2, acc = 400f)))
+        assertTrue("second inside fix", d.onFix(nearby(40.0, 3)))
+    }
+
+    @Test fun arrivalStreakResetsWhenLeaving() {
+        val d = ArrivalDetector(lat, lon, 150.0)
+        assertFalse(d.onFix(nearby(50.0, 0)))
+        assertFalse(d.onFix(nearby(500.0, 1)))
+        assertFalse(d.onFix(nearby(50.0, 2)))
+        assertTrue(d.onFix(nearby(50.0, 3)))
+    }
 }
