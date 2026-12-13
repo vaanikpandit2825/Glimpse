@@ -25,8 +25,8 @@ Verified in CI (GitHub Actions): debug+release compile, unit tests (template onl
 | 22-23 | Today's Trip / trip stats | Missing | |
 | 24 | SOS | Unverified (most mature) | Worker + scheduler + WebRTC + rules + tests |
 | 25 | Battery-aware sharing | Partial | AdaptiveLocationEngine |
-| 26 | Temporary sharing | Rules-only | `privacy/$uid/shareUntil` enforced in `locations` read rule (emulator-tested in CI) |
-| 27 | Invisible Mode | Rules-only | `privacy/$uid/invisible` blocks reads server-side (emulator-tested in CI); no client toggle |
+| 26 | Temporary sharing | Compiles (CI) + rules emulator-tested | Auto-stop 1/4/8/24h in Privacy controls; client stops writing and server denies reads after expiry. Not device-tested |
+| 27 | Invisible Mode | Compiles (CI) + rules emulator-tested | Toggle in Privacy controls; all location writes pass SharingGate (default deny until settings load); last position deleted; server blocks reads. Not device-tested. Sharing only happens while Home screen is open (no background sharing service yet) |
 | 28 | Notification/alarm system | Partial | FCM service; channels/quiet hours unverified |
 | 29-32 | Activity, place, speed, safe-arrival history | Missing/Partial | |
 | 33 | Meet-up points | Missing | |
@@ -35,3 +35,6 @@ Verified in CI (GitHub Actions): debug+release compile, unit tests (template onl
 | 36 | Offline/error/recovery | Partial | SosTrackingRecovery exists; rest unverified |
 | 37 | UI/UX | Unverified | 35 screens; not visually reviewed |
 | 38 | Play readiness | Missing | No signing, minify off, example applicationId, no policy |
+
+Block users: Compiles (CI) + rules emulator-tested; block/unblock list in Privacy controls. Report-user UI: not built.
+Dead buttons removed/wired: Forgot password, Profile Privacy row, Manage sharing, Profile menu (removed).
