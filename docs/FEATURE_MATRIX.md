@@ -47,3 +47,6 @@ SOS in the app calls Firebase Cloud Functions (us-central1) via GlimpseFunctions
 ## Deploy steps that are yours
 1. Worker: cd glimpse-sos-backend && npx wrangler deploy (adds /alerts/notify).
 2. Rules: deploy database.rules.json (firebase deploy --only database) to staging first.
+
+On-device timeline: Compiles (CI) + unit tested (TimelineBuilder: stays, saved-place naming, short stops and bad fixes ignored). Opt-in, off by default, 7 days, stored only on the phone (never uploaded, excluded from backup), erased on turn-off/logout/account deletion. Records only while the app is open or a location feature is running. Not device-tested. This replaces a server-side location history: nothing is stored on Firebase.
+Quiet hours: Compiles (CI) + unit tested (QuietHours incl. past-midnight windows). Connection alerts arrive silently inside the window; SOS and the Safe Journey overdue check still make sound. Worker alert pushes are now data-only so the rule applies in the background too; this needs the Worker redeployed. Not device-tested.
