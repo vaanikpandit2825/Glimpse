@@ -44,6 +44,8 @@ import kotlinx.coroutines.delay
 fun PrivacyControlsScreen(navController: NavController) {
     val viewModel: PrivacyViewModel = viewModel()
     val state by viewModel.state.collectAsState()
+    var reportTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    var reportReason by remember { mutableStateOf("Spam") }
     val context = LocalContext.current
 
     // Ticks once a minute so the "stops in …" label stays current.
@@ -233,11 +235,44 @@ fun PrivacyControlsScreen(navController: NavController) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(c.name.ifBlank { "GLIMPSE user" }, modifier = Modifier.weight(1f), fontSize = 15.sp)
+                androidx.compose.material3.TextButton(
+                    onClick = { reportTarget = c.senderUid to c.name.ifBlank { "this person" } }
+                ) { Text("Report") }
                 OutlinedButton(
                     enabled = !state.busy,
                     onClick = { viewModel.setBlocked(c.senderUid, !blocked) }
                 ) { Text(if (blocked) "Unblock" else "Block") }
             }
+        }
+        reportTarget?.let { (reportUid, reportName) ->
+            val reasons = listOf("Spam", "Harassment", "Fake account", "Unsafe behaviour", "Other")
+            androidx.compose.material3.AlertDialog(
+                onDismissRequest = { reportTarget = null },
+                title = { Text("Report $reportName") },
+                text = {
+                    Column {
+                        Text("Reports are private. The person is not told.", fontSize = 12.sp)
+                        reasons.forEach { reason ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                androidx.compose.material3.RadioButton(
+                                    selected = reportReason == reason,
+                                    onClick = { reportReason = reason }
+                                )
+                                Text(reason, fontSize = 15.sp)
+                            }
+                        }
+                    }
+                },
+                confirmButton = {
+                    androidx.compose.material3.TextButton(onClick = {
+                        viewModel.report(reportUid, reportReason)
+                        reportTarget = null
+                    }) { Text("Send report") }
+                },
+                dismissButton = {
+                    androidx.compose.material3.TextButton(onClick = { reportTarget = null }) { Text("Cancel") }
+                }
+            )
         }
         Spacer(Modifier.height(24.dp))
     }

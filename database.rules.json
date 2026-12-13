@@ -217,7 +217,7 @@
         ],
         "$eventId": {
           ".read": "auth != null && (auth.uid === $senderUid || (data.child('recipientUids').child(auth.uid).val() === true && root.child('emergencyContacts').child($senderUid).child(auth.uid).child('status').val() === 'accepted'))",
-          ".write": false,
+          ".write": "auth != null && auth.uid === $senderUid && data.exists() && !newData.exists() && data.child('status').val() !== 'active'",
           ".validate": "newData.hasChildren(['id','userUid','createdAt','updatedAt','status','recipientUids'])",
           "id": {
             ".validate": "newData.isString() && newData.val() === $eventId"
@@ -334,7 +334,7 @@
       "$senderUid": {
         "$eventId": {
           ".read": "auth != null && root.child('sosEvents').child($senderUid).child($eventId).child('status').val() === 'active' && (auth.uid === $senderUid || (root.child('sosEvents').child($senderUid).child($eventId).child('recipientUids').child(auth.uid).val() === true && root.child('emergencyContacts').child($senderUid).child(auth.uid).child('status').val() === 'accepted'))",
-          ".write": "auth != null && auth.uid === $senderUid && newData.exists() && root.child('sosEvents').child($senderUid).child($eventId).child('id').val() === $eventId && root.child('sosEvents').child($senderUid).child($eventId).child('userUid').val() === $senderUid && root.child('sosEvents').child($senderUid).child($eventId).child('status').val() === 'active'",
+          ".write": "auth != null && auth.uid === $senderUid && ((newData.exists() && root.child('sosEvents').child($senderUid).child($eventId).child('id').val() === $eventId && root.child('sosEvents').child($senderUid).child($eventId).child('userUid').val() === $senderUid && root.child('sosEvents').child($senderUid).child($eventId).child('status').val() === 'active') || (!newData.exists() && data.exists() && root.child('sosEvents').child($senderUid).child($eventId).child('status').val() !== 'active'))",
           ".validate": "newData.hasChildren(['latitude','longitude','timestamp']) && newData.child('timestamp').isNumber() && newData.child('timestamp').val() >= now - 60000 && newData.child('timestamp').val() <= now + 30000 && (!data.exists() || newData.child('timestamp').val() > data.child('timestamp').val())",
           "latitude": {
             ".validate": "newData.isNumber() && newData.val() >= -90 && newData.val() <= 90"

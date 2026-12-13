@@ -131,6 +131,23 @@ async function run() {
     await check("creator can delete a meet-up", assertSucceeds(db("alice").ref("meetups/m1").remove()));
 
     await seed();
+    await env.withSecurityRulesDisabled(async c => {
+      await c.database(url).ref().update({
+        "sosEvents/alice/e2": { id: "e2", userUid: "alice", createdAt: Date.now(), updatedAt: Date.now(), status: "resolved", recipientUids: { bob: true } },
+        "sosLocations/alice/e2": { latitude: 10, longitude: 20, timestamp: Date.now() },
+        "meetups/mx": { createdBy: "alice", title: "T", lat: 1, lng: 1, startsAt: Date.now() + 1000, createdAt: Date.now(), status: "active", participants: { alice: "going", bob: "invited" } },
+        "userMeetups/alice/mx": true, "userMeetups/bob/mx": true
+      });
+    });
+    await check("owner can delete a resolved SOS event", assertSucceeds(db("alice").ref("sosEvents/alice/e2").remove()));
+    await check("owner can delete that event's location trail", assertSucceeds(db("alice").ref("sosLocations/alice/e2").remove()));
+    await check("owner cannot delete an ACTIVE SOS event", assertFails(db("alice").ref("sosEvents/alice/e1").remove()));
+    await check("owner cannot delete an ACTIVE SOS trail", assertFails(db("alice").ref("sosLocations/alice/e1").remove()));
+    await check("recipient cannot delete someone's SOS event", assertFails(db("bob").ref("sosEvents/alice/e2").remove()));
+    await check("client still cannot forge an SOS event", assertFails(db("alice").ref("sosEvents/alice/e9").set({ id: "e9", userUid: "alice", createdAt: Date.now(), updatedAt: Date.now(), status: "active", recipientUids: { bob: true } })));
+    await check("deleting a meet-up and its invitee indexes works in one update", assertSucceeds(db("alice").ref().update({ "meetups/mx": null, "userMeetups/alice/mx": null, "userMeetups/bob/mx": null })));
+
+    await seed();
     await check("user can file a report", assertSucceeds(db("bob").ref("reports/bob/r1").set({ reportedUid: "mallory", reason: "spam", createdAt: Date.now() })));
     await check("report cannot be read back by others", assertFails(db("mallory").ref("reports/bob/r1").get()));
     await check("report cannot be overwritten", assertFails(db("bob").ref("reports/bob/r1").set({ reportedUid: "x", reason: "y", createdAt: Date.now() })));

@@ -6,7 +6,7 @@ Verified in CI (GitHub Actions): debug+release compile, unit tests (template onl
 | # | Feature | Status | Evidence / gap |
 |---|---|---|---|
 | 1 | Signup + email verification | Compiles (CI) | Verification email sent at signup; status/resend in Profile. Not enforced as a login gate; not device-tested. SMS OTP intentionally not used (paid) |
-| 2 | Login / forgot password / logout / delete account | Compiles (CI) | Forgot password was a dead button; now sends reset email. Logout (removes FCM token) and password-confirmed account deletion added. Deletion leaves group/SOS-history/emergency-contact records held by other users until a server-side cleanup exists. glimpseId is kept reserved. Not device-tested |
+| 2 | Login / forgot password / logout / delete account | Compiles (CI) | Forgot password was a dead button; now sends reset email. Logout (removes FCM token) and password-confirmed account deletion added. Deletion now also removes groups and meet-ups you created and your finished SOS history (best effort; an ACTIVE SOS event is kept). Still left behind: groups you only joined, emergency-contact records, your reserved glimpseId (needs a server-side job). glimpseId is kept reserved. Not device-tested |
 | 3 | Profile + photo | Unverified | EditProfileScreen, Cloudinary unsigned upload |
 | 4 | Unique GLIMPSE ID | Unverified | `glimpseIds` rule enforces uniqueness |
 | 5 | Add/find people | Unverified | AddPersonScreen, ID search |
@@ -36,7 +36,7 @@ Verified in CI (GitHub Actions): debug+release compile, unit tests (template onl
 | 37 | UI/UX | Unverified | 35 screens; not visually reviewed |
 | 38 | Play readiness | Missing | No signing, minify off, example applicationId, no policy |
 
-Block users: Compiles (CI) + rules emulator-tested; block/unblock list in Privacy controls. Report-user UI: not built.
+Block users: Compiles (CI) + rules emulator-tested; block/unblock list in Privacy controls. Report user: Report button next to Block in Privacy controls writes a private report (rules emulator-tested: write-only for the reporter). Nothing reads reports yet, so there is no moderation workflow.
 Dead buttons removed/wired: Forgot password, Profile Privacy row, Manage sharing, Profile menu (removed).
 
 Crashlytics (collection off in debug) and App Check (Play Integrity, enforcement NOT enabled) added; release signing reads keystore.properties (never committed). Minify stays OFF until a device-tested release build exists.
