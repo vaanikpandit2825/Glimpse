@@ -582,6 +582,15 @@
           ".validate": "newData.val() === true"
         }
       }
+    },
+    "activeJourneys": {
+      ".indexOn": [
+        ".value"
+      ],
+      "$key": {
+        ".write": "auth != null && $key.beginsWith(auth.uid + '_')",
+        ".validate": "newData.isNumber() && newData.val() > now - 300000 && newData.val() <= now + 90000000"
+      }
     }
   }
 }

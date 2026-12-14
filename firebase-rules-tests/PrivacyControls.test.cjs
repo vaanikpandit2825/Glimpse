@@ -148,6 +148,17 @@ async function run() {
     await check("deleting a meet-up and its invitee indexes works in one update", assertSucceeds(db("alice").ref().update({ "meetups/mx": null, "userMeetups/alice/mx": null, "userMeetups/bob/mx": null })));
 
     await seed();
+    const dl = Date.now() + 1800000;
+    await check("owner can register a journey deadline", assertSucceeds(db("alice").ref("activeJourneys/alice_j1").set(dl)));
+    await check("cannot register a deadline under someone else's id", assertFails(db("mallory").ref("activeJourneys/alice_j2").set(dl)));
+    await check("cannot register a key without my own prefix", assertFails(db("alice").ref("activeJourneys/j3").set(dl)));
+    await check("deadline over 25h away rejected", assertFails(db("alice").ref("activeJourneys/alice_j4").set(Date.now() + 100000000)));
+    await check("deadline must be a number", assertFails(db("alice").ref("activeJourneys/alice_j5").set("soon")));
+    await check("clients cannot read the deadline index", assertFails(db("alice").ref("activeJourneys/alice_j1").get()));
+    await check("owner can clear their deadline", assertSucceeds(db("alice").ref("activeJourneys/alice_j1").remove()));
+    await check("others cannot clear my deadline", assertFails((async () => { await env.withSecurityRulesDisabled(async c => c.database(url).ref("activeJourneys/alice_j6").set(dl)); await db("mallory").ref("activeJourneys/alice_j6").remove(); })()));
+
+    await seed();
     await check("user can file a report", assertSucceeds(db("bob").ref("reports/bob/r1").set({ reportedUid: "mallory", reason: "spam", createdAt: Date.now() })));
     await check("report cannot be read back by others", assertFails(db("mallory").ref("reports/bob/r1").get()));
     await check("report cannot be overwritten", assertFails(db("bob").ref("reports/bob/r1").set({ reportedUid: "x", reason: "y", createdAt: Date.now() })));
