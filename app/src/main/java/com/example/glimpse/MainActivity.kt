@@ -8,6 +8,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -54,6 +55,9 @@ class MainActivity : ComponentActivity() {
         }
         setContent {
             GlimpseTheme {
+              androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
+                com.example.glimpse.ui.components.OfflineBanner()
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
                 AppNavigation(
                     incomingSenderUid = incomingSos?.first,
                     incomingEventId = incomingSos?.second,
@@ -66,6 +70,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 )
+                }
+              }
             }
         }
         if (savedInstanceState == null) {
