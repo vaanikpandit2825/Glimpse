@@ -12,6 +12,7 @@ import {
   speedText,
   isSpeedDuplicate, parseJourneyKey, sweepAction, validateMeetupRequest, meetupMatchesKind, planMeetupRecipients, meetupText } from "./alerts.mjs";
 import { planCreate, isAuthorizedRecipient } from "./sos.mjs";
+import { buildSignString, sha256Hex, photoUploadParams, signRateLimited } from "./photo.mjs";
 
 const DATABASE_URL =
   "https://glimpse-e0aab-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -772,6 +773,25 @@ async function acknowledgeSos(uid, body, accessToken) {
   return { status: 409, body: { error: "Unable to confirm emergency acknowledgment." } };
 }
 
+/** Returns a signature for uploading the caller's profile photo to Cloudinary. */
+async function signPhoto(env, uid, _body, accessToken) {
+  if (!env.CLOUDINARY_API_KEY || !env.CLOUDINARY_API_SECRET) {
+    return { status: 503, body: { error: "Photo upload is not configured." } };
+  }
+  const now = Date.now();
+  const claimPath = `photoSignClaims/${encodeURIComponent(uid)}`;
+  if (signRateLimited(Number(await readDatabase(claimPath, accessToken)), now)) {
+    return { status: 429, body: { error: "Please wait a moment before uploading again." } };
+  }
+  await databaseRequest(claimPath, accessToken, { method: "PUT", body: JSON.stringify(now) });
+  const params = photoUploadParams(uid, now);
+  const signature = await sha256Hex(buildSignString(params, env.CLOUDINARY_API_SECRET));
+  return {
+    status: 200,
+    body: { apiKey: env.CLOUDINARY_API_KEY, signature, signatureAlgorithm: "sha256", params },
+  };
+}
+
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(sweepOverdueJourneys(env));
@@ -990,6 +1010,10 @@ export default {
 
     if (url.pathname === "/sos/acknowledge") {
       return handleAuthed(request, env, "SOS acknowledgment", acknowledgeSos);
+    }
+
+    if (url.pathname === "/photo/sign") {
+      return handleAuthed(request, env, "Photo signing", (uid, body, token) => signPhoto(env, uid, body, token));
     }
 
     // The public Firebase Admin diagnostic endpoint has been removed.

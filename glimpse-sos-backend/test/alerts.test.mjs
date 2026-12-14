@@ -193,3 +193,25 @@ test("SOS acknowledge authorization", () => {
   assert.equal(isAuthorizedRecipient({ ...base, event: { ...event, status: "resolved" } }), false);
   assert.equal(isAuthorizedRecipient({ ...base, event: null }), false);
 });
+
+import { buildSignString, sha256Hex, photoUploadParams, signRateLimited } from "../src/photo.mjs";
+
+test("Cloudinary signing: sorted params, excluded fields, secret appended", async () => {
+  const str = buildSignString(
+    { timestamp: "123", public_id: "a/b", file: "x", api_key: "k", signature_algorithm: "sha256", overwrite: "true", empty: "" },
+    "SECRET"
+  );
+  assert.equal(str, "overwrite=true&public_id=a/b&timestamp=123SECRET");
+  assert.equal(await sha256Hex("abc"), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+});
+
+test("photo upload params pin one slot per user and limit formats", () => {
+  const p = photoUploadParams("uid1", 1_700_000_000_999);
+  assert.equal(p.public_id, "glimpse/profiles/uid1");
+  assert.equal(p.timestamp, "1700000000");
+  assert.equal(p.overwrite, "true");
+  assert.equal(p.allowed_formats, "jpg,jpeg,png,webp");
+  assert.equal(signRateLimited(1000, 20_000), true);
+  assert.equal(signRateLimited(1000, 40_000), false);
+  assert.equal(signRateLimited(NaN, 40_000), false);
+});
