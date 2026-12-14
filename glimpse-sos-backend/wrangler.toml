@@ -2,3 +2,7 @@
 name = "glimpse-sos-backend"
 main = "src/index.js"
 compatibility_date = "2026-10-21"
+
+# Free Cron Trigger: marks overdue Safe Journeys and notifies the traveller's chosen contacts.
+[triggers]
+crons = ["* * * * *"]

@@ -158,3 +158,22 @@ export function meetupText({ senderName, title, kind }) {
     : `${name} invited you to a meet-up: ${what}`;
   return { title: "GLIMPSE", body };
 }
+
+/** activeJourneys keys look like "<uid>_<journeyId>". Both parts must be plain database keys. */
+export function parseJourneyKey(key) {
+  if (typeof key !== "string") return null;
+  const i = key.indexOf("_");
+  if (i <= 0) return null;
+  const uid = key.slice(0, i);
+  const journeyId = key.slice(i + 1);
+  if (!KEY.test(uid) || !KEY.test(journeyId)) return null;
+  return { uid, journeyId };
+}
+
+/** What the scheduled sweep should do with one journey record. */
+export function sweepAction(journey, now) {
+  if (!journey || typeof journey !== "object") return "drop";
+  if (journey.status === "active") return Number(journey.expectedBy) <= now ? "mark_overdue_and_notify" : "keep";
+  if (journey.status === "overdue") return "notify";
+  return "drop"; // arrived or cancelled
+}

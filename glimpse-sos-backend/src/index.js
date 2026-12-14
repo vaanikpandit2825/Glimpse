@@ -10,7 +10,7 @@ import {
   journeyText,
   validateSpeedRequest,
   speedText,
-  isSpeedDuplicate, validateMeetupRequest, meetupMatchesKind, planMeetupRecipients, meetupText } from "./alerts.mjs";
+  isSpeedDuplicate, parseJourneyKey, sweepAction, validateMeetupRequest, meetupMatchesKind, planMeetupRecipients, meetupText } from "./alerts.mjs";
 
 const DATABASE_URL =
   "https://glimpse-e0aab-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -623,7 +623,56 @@ async function notifySpeed(senderUid, req, accessToken) {
   return { status: 200, body: { status: failed === 0 ? "sent" : "partially_sent", sent, failed } };
 }
 
+/**
+ * Runs every minute (free Cron Trigger). Finds journeys whose deadline has passed, marks them
+ * overdue and tells the contacts the traveller chose, even if the traveller's phone is dead.
+ */
+async function sweepOverdueJourneys(env) {
+  const serviceAccount = await getServiceAccount(env);
+  const accessToken = await getGoogleAccessToken(serviceAccount);
+  const now = Date.now();
+  const response = await fetch(
+    `${DATABASE_URL}/activeJourneys.json?orderBy=%22%24value%22&endAt=${now}&limitToFirst=50`,
+    { headers: { Authorization: `Bearer ${accessToken}`, Accept: "application/json" } }
+  );
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw new Error(`Sweep query failed (${response.status})`);
+  }
+  const due = (await response.json()) || {};
+  for (const key of Object.keys(due)) {
+    const parsed = parseJourneyKey(key);
+    try {
+      if (!parsed) {
+        await databaseRequest(`activeJourneys/${encodeURIComponent(key)}`, accessToken, { method: "DELETE" });
+        continue;
+      }
+      const path = `journeys/${encodeURIComponent(parsed.uid)}/${encodeURIComponent(parsed.journeyId)}`;
+      const journey = await readDatabase(path, accessToken);
+      const action = sweepAction(journey, now);
+      if (action === "mark_overdue_and_notify") {
+        await databaseRequest(path, accessToken, {
+          method: "PATCH",
+          body: JSON.stringify({ status: "overdue", updatedAt: now }),
+        });
+      }
+      if (action === "mark_overdue_and_notify" || action === "notify") {
+        await notifyJourney(parsed.uid, { journeyId: parsed.journeyId, kind: "overdue" }, accessToken);
+      }
+      if (action !== "keep") {
+        await databaseRequest(`activeJourneys/${encodeURIComponent(key)}`, accessToken, { method: "DELETE" });
+      }
+    } catch (error) {
+      console.error("Sweep item failed:", error instanceof Error ? error.message : "Unknown error");
+    }
+  }
+}
+
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(sweepOverdueJourneys(env));
+  },
+
   async fetch(request, env) {
     const url = new URL(request.url);
 

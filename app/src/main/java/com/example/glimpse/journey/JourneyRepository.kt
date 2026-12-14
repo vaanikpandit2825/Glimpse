@@ -50,6 +50,9 @@ class JourneyRepository {
                 "contacts" to journey.contactUids.associateWith { true }
             )
         ).addOnSuccessListener {
+            // Registers the deadline so the server can report "not arrived" even if this phone dies.
+            // Best effort: the journey still works (client-side overdue check) if this write fails.
+            database.getReference("activeJourneys").child("${uid}_$id").setValue(journey.expectedBy)
             scope.launch { AlertBackend.notifyJourney(id, "started") }
             onDone(id, null)
         }.addOnFailureListener { onDone(null, it) }
@@ -58,12 +61,15 @@ class JourneyRepository {
     /** status: arrived | overdue | cancelled */
     fun setStatus(id: String, status: String, onDone: (Exception?) -> Unit = {}) {
         val uid = uid() ?: return onDone(Exception("Not logged in"))
-        database.getReference().updateChildren(
-            mapOf(
-                "journeys/$uid/$id/status" to status,
-                "journeys/$uid/$id/updatedAt" to ServerValue.TIMESTAMP
-            )
-        ).addOnSuccessListener {
+        val updates = mutableMapOf<String, Any?>(
+            "journeys/$uid/$id/status" to status,
+            "journeys/$uid/$id/updatedAt" to ServerValue.TIMESTAMP
+        )
+        // The server only needs the deadline while the journey is still active.
+        if (status == "arrived" || status == "cancelled" || status == "overdue") {
+            updates["activeJourneys/${uid}_$id"] = null
+        }
+        database.getReference().updateChildren(updates).addOnSuccessListener {
             val kind = status
             scope.launch { AlertBackend.notifyJourney(id, kind) }
             onDone(null)

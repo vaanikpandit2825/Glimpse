@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateMeetupRequest, meetupMatchesKind, planMeetupRecipients, meetupText, validateSpeedRequest, speedText, isSpeedDuplicate, validateJourneyRequest, journeyMatchesKind, planJourneyRecipients, journeyText, validateAlertRequest, planRecipients, buildAlertText, isDuplicate, sanitizeText } from "../src/alerts.mjs";
+import { parseJourneyKey, sweepAction, validateMeetupRequest, meetupMatchesKind, planMeetupRecipients, meetupText, validateSpeedRequest, speedText, isSpeedDuplicate, validateJourneyRequest, journeyMatchesKind, planJourneyRecipients, journeyText, validateAlertRequest, planRecipients, buildAlertText, isDuplicate, sanitizeText } from "../src/alerts.mjs";
 
 const now = 1_000_000;
 const connections = {
@@ -116,4 +116,20 @@ test("meet-up recipients: connected, unblocked, capped, never the sender", () =>
   for (let i = 0; i < 15; i++) { many["u" + i] = "invited"; conns["u" + i] = { status: "connected" }; }
   assert.equal(planMeetupRecipients({ senderUid: "me", participants: many, connections: conns, blocks: {} }).length, 10);
   assert.equal(meetupText({ senderName: "Asha", title: "Dinner", kind: "cancelled" }).body.includes("cancelled"), true);
+});
+
+test("journey sweep: key parsing and actions", () => {
+  assert.deepEqual(parseJourneyKey("uid123_-Nabc9"), { uid: "uid123", journeyId: "-Nabc9" });
+  assert.equal(parseJourneyKey("nounderscore"), null);
+  assert.equal(parseJourneyKey("_x"), null);
+  assert.equal(parseJourneyKey("a/b_c"), null);
+  assert.equal(parseJourneyKey(42), null);
+  const now = 1000;
+  assert.equal(sweepAction({ status: "active", expectedBy: 900 }, now), "mark_overdue_and_notify");
+  assert.equal(sweepAction({ status: "active", expectedBy: 1000 }, now), "mark_overdue_and_notify");
+  assert.equal(sweepAction({ status: "active", expectedBy: 1100 }, now), "keep");
+  assert.equal(sweepAction({ status: "overdue", expectedBy: 1 }, now), "notify");
+  assert.equal(sweepAction({ status: "arrived", expectedBy: 1 }, now), "drop");
+  assert.equal(sweepAction({ status: "cancelled", expectedBy: 1 }, now), "drop");
+  assert.equal(sweepAction(null, now), "drop");
 });
