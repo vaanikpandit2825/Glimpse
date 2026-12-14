@@ -11,6 +11,7 @@ import {
   validateSpeedRequest,
   speedText,
   isSpeedDuplicate, parseJourneyKey, sweepAction, validateMeetupRequest, meetupMatchesKind, planMeetupRecipients, meetupText } from "./alerts.mjs";
+import { planCreate, isAuthorizedRecipient } from "./sos.mjs";
 
 const DATABASE_URL =
   "https://glimpse-e0aab-default-rtdb.asia-southeast1.firebasedatabase.app";
@@ -668,6 +669,109 @@ async function sweepOverdueJourneys(env) {
   }
 }
 
+/** Shared wrapper for the new authenticated JSON routes. */
+async function handleAuthed(request, env, label, handler) {
+  if (request.method !== "POST") {
+    return Response.json({ error: "Method not allowed" }, { status: 405 });
+  }
+  const match = (request.headers.get("Authorization") || "").match(/^Bearer (.+)$/);
+  if (!match || !env.FIREBASE_WEB_API_KEY) {
+    return Response.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return Response.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+  try {
+    const uid = await verifyFirebaseIdToken(match[1], env.FIREBASE_WEB_API_KEY);
+    const serviceAccount = await getServiceAccount(env);
+    const accessToken = await getGoogleAccessToken(serviceAccount);
+    const result = await handler(uid, body || {}, accessToken);
+    return Response.json(result.body, { status: result.status });
+  } catch (error) {
+    console.error(`${label} failed:`, error instanceof Error ? error.message : "Unknown error");
+    return Response.json({ error: `${label} failed` }, { status: 502 });
+  }
+}
+
+const isConflict = (error) => error instanceof Error && error.message.includes("(412)");
+
+/**
+ * Creates an SOS event. Off unless the Worker variable SOS_LIVE_DELIVERY_ENABLED is "true", so
+ * live emergency delivery stays disabled until it has been tested on real devices.
+ */
+async function createSos(env, uid, body, accessToken) {
+  if (env.SOS_LIVE_DELIVERY_ENABLED !== "true") {
+    return { status: 503, body: { error: "Emergency delivery is not enabled." } };
+  }
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const eventsResponse = await databaseRequest(
+      `sosEvents/${encodeURIComponent(uid)}`, accessToken, { headers: { "X-Firebase-ETag": "true" } }
+    );
+    const events = await eventsResponse.json();
+    const etag = eventsResponse.headers.get("ETag");
+    const [contacts, location] = await Promise.all([
+      readDatabase(`emergencyContacts/${encodeURIComponent(uid)}`, accessToken),
+      readDatabase(`locations/${encodeURIComponent(uid)}`, accessToken).catch(() => null),
+    ]);
+    const plan = planCreate({ events, requestId: body.requestId, uid, contacts, location, now: Date.now() });
+    if (plan.kind === "error") {
+      return { status: plan.status, body: { error: plan.error, retryAfterSeconds: plan.retryAfterSeconds } };
+    }
+    if (plan.kind === "reuse") {
+      return { status: 200, body: { success: true, reused: true, eventId: plan.eventId } };
+    }
+    if (!etag) return { status: 502, body: { error: "Unable to confirm emergency creation." } };
+    try {
+      // Conditional write: fails if the user's events changed since we read them.
+      await databaseRequest(`sosEvents/${encodeURIComponent(uid)}`, accessToken, {
+        method: "PUT",
+        headers: { "If-Match": etag, "Content-Type": "application/json" },
+        body: JSON.stringify(plan.events),
+      });
+      return { status: 200, body: { success: true, reused: false, eventId: plan.eventId } };
+    } catch (error) {
+      if (!isConflict(error)) throw error;
+    }
+  }
+  return { status: 409, body: { error: "Unable to confirm emergency creation. Please try again." } };
+}
+
+/** First accepted contact to acknowledge wins; later ones see who did. */
+async function acknowledgeSos(uid, body, accessToken) {
+  const { senderUid, eventId } = body;
+  const [event, contact] = await Promise.all([
+    readDatabase(`sosEvents/${encodeURIComponent(senderUid)}/${encodeURIComponent(eventId)}`, accessToken),
+    readDatabase(`emergencyContacts/${encodeURIComponent(senderUid)}/${encodeURIComponent(uid)}`, accessToken),
+  ]);
+  if (!isAuthorizedRecipient({ event, contact, senderUid, eventId, recipientUid: uid })) {
+    return { status: 403, body: { error: "This emergency is unavailable or you are not an approved recipient." } };
+  }
+  const path = `sosAcknowledgements/${encodeURIComponent(senderUid)}/${encodeURIComponent(eventId)}`;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const current = await databaseRequest(path, accessToken, { headers: { "X-Firebase-ETag": "true" } });
+    const existing = await current.json();
+    if (existing) {
+      return { status: 200, body: { acknowledged: true, acknowledgedBy: existing.acknowledgedBy || null, firstResponder: false } };
+    }
+    const etag = current.headers.get("ETag");
+    if (!etag) break;
+    try {
+      await databaseRequest(path, accessToken, {
+        method: "PUT",
+        headers: { "If-Match": etag, "Content-Type": "application/json" },
+        body: JSON.stringify({ acknowledgedBy: uid, acknowledgedAt: Date.now(), method: "in_app" }),
+      });
+      return { status: 200, body: { acknowledged: true, acknowledgedBy: uid, firstResponder: true } };
+    } catch (error) {
+      if (!isConflict(error)) throw error;
+    }
+  }
+  return { status: 409, body: { error: "Unable to confirm emergency acknowledgment." } };
+}
+
 export default {
   async scheduled(event, env, ctx) {
     ctx.waitUntil(sweepOverdueJourneys(env));
@@ -878,6 +982,14 @@ export default {
         );
         return Response.json({ error: "Meet-up processing failed" }, { status: 502 });
       }
+    }
+
+    if (url.pathname === "/sos/create") {
+      return handleAuthed(request, env, "SOS creation", (uid, body, token) => createSos(env, uid, body, token));
+    }
+
+    if (url.pathname === "/sos/acknowledge") {
+      return handleAuthed(request, env, "SOS acknowledgment", acknowledgeSos);
     }
 
     // The public Firebase Admin diagnostic endpoint has been removed.

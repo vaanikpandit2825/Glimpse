@@ -1,6 +1,11 @@
 package com.example.glimpse.firebase
 
+import com.example.glimpse.BuildConfig
 import com.example.glimpse.model.SOSEvent
+import com.example.glimpse.network.SosBackend
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import com.google.firebase.database.ServerValue
@@ -29,36 +34,44 @@ class SOSRepository(
             onFailure(Exception("Could not generate an SOS request ID."))
             return
         }
+        val onCreated: (Boolean, String?) -> Unit = created@{ success, eventId ->
+            if (auth.currentUser?.uid != uid) {
+                onFailure(Exception("Your login session has changed."))
+                return@created
+            }
+            if (!success || eventId == null || !validKey.matches(eventId)) {
+                onFailure(Exception("Unable to confirm emergency creation."))
+                return@created
+            }
+            getSosEvent(
+                senderUid = uid,
+                eventId = eventId,
+                onSuccess = { event ->
+                    if (event.status == STATUS_ACTIVE) {
+                        onSuccess(event)
+                    } else {
+                        onFailure(Exception("This emergency is no longer active."))
+                    }
+                },
+                onFailure = onFailure
+            )
+        }
+        if (!BuildConfig.DEBUG) {
+            // Release builds use the free Worker. Debug and staging builds keep the Cloud Function.
+            CoroutineScope(Dispatchers.Main).launch {
+                SosBackend.createSos(requestId).fold(
+                    onSuccess = { id -> onCreated(true, id) },
+                    onFailure = { e -> onFailure(Exception(e.message ?: "Unable to create the emergency.")) }
+                )
+            }
+            return
+        }
         GlimpseFunctions.instance
             .getHttpsCallable("createEmergencySos")
             .call(mapOf("requestId" to requestId))
             .addOnSuccessListener { result ->
-                if (auth.currentUser?.uid != uid) {
-                    onFailure(Exception("Your login session has changed."))
-                    return@addOnSuccessListener
-                }
                 val data = result.data as? Map<*, *>
-                val eventId = data?.get("eventId") as? String
-                if (
-                    data?.get("success") != true ||
-                    eventId == null ||
-                    !validKey.matches(eventId)
-                ) {
-                    onFailure(Exception("Unable to confirm emergency creation."))
-                    return@addOnSuccessListener
-                }
-                getSosEvent(
-                    senderUid = uid,
-                    eventId = eventId,
-                    onSuccess = { event ->
-                        if (event.status == STATUS_ACTIVE) {
-                            onSuccess(event)
-                        } else {
-                            onFailure(Exception("This emergency is no longer active."))
-                        }
-                    },
-                    onFailure = onFailure
-                )
+                onCreated(data?.get("success") == true, data?.get("eventId") as? String)
             }
             .addOnFailureListener { error ->
                 onFailure(error)

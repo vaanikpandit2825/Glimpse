@@ -712,7 +712,7 @@ fun SosRecipientScreen(
                                 active = active
                             )
 
-                            if (active && contactAccepted) {
+                            if (com.example.glimpse.BuildConfig.DEBUG && active && contactAccepted) {
                                 SosCallbackButton(
                                     senderUid = senderUid,
                                     eventId = eventId,

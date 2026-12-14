@@ -411,8 +411,11 @@ fun ProfileScreen(
 
                     Spacer(modifier = Modifier.height(28.dp))
 
-                    EmergencyPhoneSettingsCard()
-                    Spacer(modifier=Modifier.height(28.dp))
+                    // Phone-call SOS uses paid voice functions; only shown in debug and staging builds.
+                    if (com.example.glimpse.BuildConfig.DEBUG) {
+                        EmergencyPhoneSettingsCard()
+                        Spacer(modifier=Modifier.height(28.dp))
+                    }
 
                     Text(
                         text = "Privacy",

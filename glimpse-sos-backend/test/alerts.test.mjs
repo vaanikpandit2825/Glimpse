@@ -133,3 +133,63 @@ test("journey sweep: key parsing and actions", () => {
   assert.equal(sweepAction({ status: "cancelled", expectedBy: 1 }, now), "drop");
   assert.equal(sweepAction(null, now), "drop");
 });
+
+import { planCreate, isAuthorizedRecipient, creationLimit, sanitizeLocation, findActiveEvent } from "../src/sos.mjs";
+
+const contactsOk = { bob: { status: "accepted" }, carol: { status: "pending" }, alice: { status: "accepted" } };
+
+test("SOS create: happy path uses only accepted contacts and never the sender", () => {
+  const now = 100000;
+  const r = planCreate({ events: null, requestId: "r1", uid: "alice", contacts: contactsOk, location: { latitude: 10, longitude: 20, timestamp: now - 1000 }, now });
+  assert.equal(r.kind, "create");
+  const e = r.events.r1;
+  assert.deepEqual(e.recipientUids, { bob: true });
+  assert.equal(e.status, "active");
+  assert.equal(e.latitude, 10);
+  assert.equal(e.locationTimestamp, now - 1000);
+});
+
+test("SOS create: no accepted contacts, bad id, future location", () => {
+  const now = 100000;
+  assert.equal(planCreate({ events: null, requestId: "r1", uid: "alice", contacts: { c: { status: "pending" } }, location: null, now }).status, 409);
+  assert.equal(planCreate({ events: null, requestId: "a/b", uid: "alice", contacts: contactsOk, location: null, now }).status, 400);
+  assert.deepEqual(sanitizeLocation({ latitude: 10, longitude: 20, timestamp: now + 5 }, now), {});
+  assert.deepEqual(sanitizeLocation({ latitude: 99, longitude: 20, timestamp: 5 }, now), {});
+  const r = planCreate({ events: null, requestId: "r2", uid: "alice", contacts: contactsOk, location: { latitude: 10, longitude: 20, timestamp: now + 5 }, now });
+  assert.equal(r.events.r2.latitude, undefined);
+});
+
+test("SOS create: retries and existing active event are reused, ended ones refused", () => {
+  const now = 100000;
+  const active = { id: "r1", userUid: "alice", createdAt: now - 1000, updatedAt: now - 1000, status: "active", recipientUids: { bob: true } };
+  assert.deepEqual(planCreate({ events: { r1: active }, requestId: "r1", uid: "alice", contacts: contactsOk, now }), { kind: "reuse", eventId: "r1" });
+  assert.deepEqual(planCreate({ events: { r1: active }, requestId: "r9", uid: "alice", contacts: contactsOk, now }), { kind: "reuse", eventId: "r1" });
+  const ended = { ...active, status: "resolved" };
+  assert.equal(planCreate({ events: { r1: ended }, requestId: "r1", uid: "alice", contacts: contactsOk, now }).status, 409);
+  assert.equal(findActiveEvent({ r1: ended }, "alice"), null);
+});
+
+test("SOS create: rate limit of 5 per 5 minutes", () => {
+  const now = 1_000_000;
+  const events = {};
+  for (let i = 0; i < 5; i++) {
+    events["e" + i] = { id: "e" + i, userUid: "alice", createdAt: now - 10_000 * (i + 1), updatedAt: 0, status: "cancelled", recipientUids: {} };
+  }
+  const limit = creationLimit(events, "alice", now);
+  assert.equal(limit.allowed, false);
+  assert.ok(limit.retryAfterSeconds >= 1);
+  const r = planCreate({ events, requestId: "new", uid: "alice", contacts: contactsOk, now });
+  assert.equal(r.status, 429);
+  assert.equal(creationLimit({}, "alice", now).allowed, true);
+});
+
+test("SOS acknowledge authorization", () => {
+  const event = { id: "e1", userUid: "alice", status: "active", recipientUids: { bob: true } };
+  const base = { event, contact: { status: "accepted" }, senderUid: "alice", eventId: "e1", recipientUid: "bob" };
+  assert.equal(isAuthorizedRecipient(base), true);
+  assert.equal(isAuthorizedRecipient({ ...base, recipientUid: "alice" }), false);
+  assert.equal(isAuthorizedRecipient({ ...base, recipientUid: "mallory" }), false);
+  assert.equal(isAuthorizedRecipient({ ...base, contact: { status: "declined" } }), false);
+  assert.equal(isAuthorizedRecipient({ ...base, event: { ...event, status: "resolved" } }), false);
+  assert.equal(isAuthorizedRecipient({ ...base, event: null }), false);
+});
