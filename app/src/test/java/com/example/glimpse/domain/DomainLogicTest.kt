@@ -154,4 +154,20 @@ class DomainLogicTest {
         )
         assertTrue(TimelineBuilder.build(pts, emptyList()).isEmpty())
     }
+
+    @Test fun activityFeedMergesNewestFirstAndDropsUndated() {
+        val feed = ActivityFeed.merge(
+            listOf(
+                listOf(ActivityFeed.place("Home", "arrived", 300), ActivityFeed.place("", "left", 100)),
+                listOf(ActivityFeed.speed(91.4, 80, 200)),
+                listOf(ActivityFeed.journey("College", "overdue", 400), ActivityFeed.meetup("Dinner", "active", 0))
+            )
+        )
+        assertEquals(listOf(400L, 300L, 200L, 100L), feed.map { it.timeMs })
+        assertEquals("Arrived at Home", feed[1].title)
+        assertEquals("Did not arrive on time", feed[0].detail)
+        assertEquals("Left a saved place", feed[3].title)
+        assertEquals("Speed alert: 91 km/h", feed[2].title)
+        assertEquals(2, ActivityFeed.merge(listOf(feed), limit = 2).size)
+    }
 }
