@@ -61,7 +61,7 @@ jobs:
             for f in firebase-rules-tests/*.test.cjs; do
               echo "== $cfg :: $f"
               npx firebase emulators:exec --config $cfg --only database --project demo-glimpse "node $f" >/tmp/out.txt 2>&1 \
-                && echo "PASS $cfg $f" >> summary.txt || { echo "FAIL $cfg $f" >> summary.txt; }
+                && echo "PASS $cfg $f" >> summary.txt || { echo "FAIL $cfg $f" >> summary.txt; tail -n 25 /tmp/out.txt | sed "s|^|   ! |"; }
               grep -E "^(PASS|FAIL):|TEST FAILED|check\(s\) failed" /tmp/out.txt | sed "s|^|   [$cfg] |"
             done
           done
