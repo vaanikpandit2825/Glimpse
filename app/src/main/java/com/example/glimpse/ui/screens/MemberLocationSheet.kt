@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.firebase.ServerClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,14 +58,14 @@ fun MemberLocationSheet(
     )
 
     val isLive =
-        System.currentTimeMillis() - location.timestamp <
+        ServerClock.now() - location.timestamp <
                 2 * 60 * 1000
 
     val locationStatus = remember(location.timestamp) {
         if (isLive) {
             "Live"
         } else {
-            val age = System.currentTimeMillis() - location.timestamp
+            val age = ServerClock.now() - location.timestamp
 
             when {
                 age < 60 * 60 * 1000 ->

@@ -1,5 +1,6 @@
 package com.example.glimpse.privacy
 
+import com.example.glimpse.firebase.ServerClock
 import androidx.lifecycle.ViewModel
 import com.example.glimpse.firebase.FirebaseRepository
 import com.example.glimpse.firebase.PrivacyRepository
@@ -48,7 +49,7 @@ class PrivacyViewModel : ViewModel() {
 
     /** [hours] null = share until I stop. */
     fun setAutoStopHours(hours: Int?) = run(repo = { done ->
-        repository.setAutoStop(hours?.let { System.currentTimeMillis() + it * 3_600_000L }, done)
+        repository.setAutoStop(hours?.let { ServerClock.now() + it * 3_600_000L }, done)
     })
 
     fun setBlocked(uid: String, blocked: Boolean) =

@@ -26,7 +26,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
+import com.example.glimpse.firebase.Diag
 import com.example.glimpse.firebase.FirebaseRepository
+import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.delay
 import com.example.glimpse.ui.theme.OceanBlue
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.MultiFormatWriter
@@ -42,8 +45,21 @@ fun GlimpseCodeScreen(
     var username by remember { mutableStateOf("") }
     var profilePhotoUrl by remember { mutableStateOf("") }
     var glimpseId by remember { mutableStateOf("") }
+    // null = still loading, "" = ready, otherwise the message to show with a Retry button
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var loading by remember { mutableStateOf(true) }
+    var attempt by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(attempt) {
+        loading = true
+        loadError = null
+        val user = FirebaseAuth.getInstance().currentUser
+        if (user == null) {
+            loading = false
+            loadError = "You are logged out. Please log in again."
+            return@LaunchedEffect
+        }
+
         firebaseRepository.getCurrentUserProfile(
             onResult = { name, photoUrl ->
                 username = name
@@ -51,11 +67,29 @@ fun GlimpseCodeScreen(
             }
         )
 
-        firebaseRepository.getCurrentUserGlimpseId(
-            onResult = {
-                glimpseId = it
+        // ensureProfile also repairs an account whose profile or code was never created. The old
+        // screen only read the code, so a missing one stayed blank forever with no message.
+        firebaseRepository.ensureProfile(
+            uid = user.uid,
+            fallbackName = user.displayName.orEmpty(),
+            onSuccess = { id ->
+                glimpseId = id
+                loading = false
+                loadError = null
+            },
+            onFailure = { error ->
+                Diag.fail("glimpseCode.load", error)
+                loading = false
+                loadError = Diag.friendly(error)
             }
         )
+
+        // Never wait forever.
+        delay(15_000)
+        if (loading) {
+            loading = false
+            loadError = "This is taking too long. Check your connection and try again."
+        }
     }
 
     val qrBitmap = remember(glimpseId) {
@@ -192,13 +226,33 @@ fun GlimpseCodeScreen(
                             .padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text(
-                            text = glimpseId,
-                            fontSize = 28.sp,
-                            letterSpacing = 4.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = OceanBlue
-                        )
+                        when {
+                            glimpseId.isNotEmpty() -> Text(
+                                text = glimpseId,
+                                fontSize = 28.sp,
+                                letterSpacing = 4.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = OceanBlue
+                            )
+                            loading -> CircularProgressIndicator(
+                                modifier = Modifier.size(28.dp),
+                                strokeWidth = 3.dp
+                            )
+                            else -> Text(
+                                text = loadError ?: "Your code is not available yet.",
+                                fontSize = 13.sp,
+                                color = Color(0xFFB3261E),
+                                textAlign = TextAlign.Center,
+                                modifier = Modifier.padding(horizontal = 12.dp)
+                            )
+                        }
+                    }
+
+                    if (!loading && glimpseId.isEmpty()) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        OutlinedButton(onClick = { attempt++ }) {
+                            Text("Retry")
+                        }
                     }
 
                     Spacer(modifier = Modifier.height(20.dp))
@@ -296,10 +350,20 @@ fun GlimpseCodeScreen(
                                 .background(Color(0xFFE8EEF5)),
                             contentAlignment = Alignment.Center
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(28.dp),
-                                color = OceanBlue
-                            )
+                            if (loading) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(28.dp),
+                                    color = OceanBlue
+                                )
+                            } else {
+                                Text(
+                                    text = "QR code unavailable until your code loads",
+                                    fontSize = 12.sp,
+                                    color = Color(0xFF455A64),
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.padding(horizontal = 16.dp)
+                                )
+                            }
                         }
                     }
 

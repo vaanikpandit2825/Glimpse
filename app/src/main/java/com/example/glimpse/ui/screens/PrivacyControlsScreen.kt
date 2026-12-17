@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.firebase.ServerClock
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,11 +54,11 @@ fun PrivacyControlsScreen(navController: NavController) {
     val context = LocalContext.current
 
     // Ticks once a minute so the "stops in …" label stays current.
-    val nowState = remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val nowState = remember { mutableLongStateOf(ServerClock.now()) }
     LaunchedEffect(Unit) {
         while (true) {
             delay(60_000)
-            nowState.longValue = System.currentTimeMillis()
+            nowState.longValue = ServerClock.now()
         }
     }
 

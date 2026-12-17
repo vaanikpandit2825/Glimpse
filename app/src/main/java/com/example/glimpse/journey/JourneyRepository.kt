@@ -1,5 +1,6 @@
 package com.example.glimpse.journey
 
+import com.example.glimpse.firebase.ServerClock
 import com.example.glimpse.firebase.GlimpseDatabase
 import com.example.glimpse.network.AlertBackend
 import com.google.firebase.auth.FirebaseAuth
@@ -36,7 +37,7 @@ class JourneyRepository {
         val uid = uid() ?: return onDone(null, Exception("Not logged in"))
         val ref = database.getReference("journeys").child(uid).push()
         val id = ref.key ?: return onDone(null, Exception("Could not create journey"))
-        val now = System.currentTimeMillis()
+        val now = ServerClock.now()
         ref.setValue(
             mapOf(
                 "destinationName" to journey.destinationName.take(60),

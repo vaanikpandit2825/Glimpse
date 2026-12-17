@@ -8,6 +8,7 @@ import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.MutableData
 import com.google.firebase.database.Transaction
 import com.google.firebase.database.FirebaseDatabase
+import com.google.firebase.database.ServerValue
 import com.example.glimpse.model.ConnectionRequest
 import com.example.glimpse.model.GlimpseGroup
 import com.example.glimpse.model.SharingPermissions
@@ -45,7 +46,8 @@ GlimpseDatabase.instance
         val location = hashMapOf(
             "latitude" to latitude,
             "longitude" to longitude,
-            "timestamp" to System.currentTimeMillis()
+            // Stamped by the server, so a wrong phone clock cannot make the rules reject the write.
+            "timestamp" to ServerValue.TIMESTAMP
         )
 
         Log.d("FIREBASE", "UID = $uid")
@@ -75,6 +77,7 @@ GlimpseDatabase.instance
             }
             .addOnFailureListener { error ->
                 Log.e("FIREBASE", "LOCATION WRITE FAILED", error)
+                Diag.fail("location.write", error)
                 onFailure(error)
             }
     }
@@ -223,6 +226,11 @@ GlimpseDatabase.instance
             }
     }
 
+    private companion object {
+        /** Callbacks waiting on an in-flight ensureGlimpseId per user. */
+        val ensureWaiters = HashMap<String, MutableList<Pair<(String) -> Unit, (Exception) -> Unit>>>()
+    }
+
     private fun generateGlimpseId(): String {
         val characters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -233,41 +241,98 @@ GlimpseDatabase.instance
         }
     }
 
+    /**
+     * Makes sure the signed-in user has exactly one GLIMPSE ID. Safe to call from several screens at
+     * once: concurrent calls for the same user share one attempt, so two IDs are never reserved.
+     */
     fun ensureGlimpseId(
         uid: String,
         onSuccess: (String) -> Unit,
         onFailure: (Exception) -> Unit = {}
     ) {
+        synchronized(ensureWaiters) {
+            val waiting = ensureWaiters[uid]
+            if (waiting != null) {
+                waiting.add(onSuccess to onFailure)
+                return
+            }
+            ensureWaiters[uid] = mutableListOf(onSuccess to onFailure)
+        }
+        fun finish(id: String?, error: Exception?) {
+            val callbacks = synchronized(ensureWaiters) { ensureWaiters.remove(uid).orEmpty() }
+            if (id != null) {
+                Diag.ok("glimpseId.ensure")
+                callbacks.forEach { it.first(id) }
+            } else {
+                Diag.fail("glimpseId.ensure", error)
+                callbacks.forEach { it.second(error ?: Exception("Could not set up your GLIMPSE ID")) }
+            }
+        }
         profilesRef
             .child(uid)
             .child("glimpseId")
             .get()
             .addOnSuccessListener { snapshot ->
-
-                val existingId =
-                    snapshot.getValue(String::class.java)
-
+                val existingId = snapshot.getValue(String::class.java)
                 if (!existingId.isNullOrEmpty()) {
-                    onSuccess(existingId)
+                    finish(existingId, null)
                     return@addOnSuccessListener
                 }
-
                 reserveGlimpseId(
                     uid = uid,
-                    onSuccess = onSuccess,
-                    onFailure = onFailure
+                    attemptsLeft = 8,
+                    onSuccess = { finish(it, null) },
+                    onFailure = { finish(null, it) }
                 )
             }
-            .addOnFailureListener { error ->
-                onFailure(error)
+            .addOnFailureListener { error -> finish(null, error) }
+    }
+
+    /**
+     * Repairs an account whose profile is missing or incomplete (for example when signup was
+     * interrupted after the Firebase account was created). Only missing fields are written, so an
+     * existing name, photo or GLIMPSE ID is never overwritten and no second account is created.
+     */
+    fun ensureProfile(
+        uid: String,
+        fallbackName: String,
+        onSuccess: (String) -> Unit,
+        onFailure: (Exception) -> Unit = {}
+    ) {
+        val ref = profilesRef.child(uid)
+        ref.child("name").get()
+            .addOnSuccessListener { nameSnap ->
+                ref.child("profilePhotoUrl").get()
+                    .addOnSuccessListener { photoSnap ->
+                        val updates = HashMap<String, Any>()
+                        if (nameSnap.getValue(String::class.java).isNullOrBlank()) {
+                            updates["name"] = fallbackName.trim().take(80).ifBlank { "GLIMPSE user" }
+                        }
+                        if (!photoSnap.exists()) updates["profilePhotoUrl"] = ""
+                        val next = { ensureGlimpseId(uid, onSuccess, onFailure) }
+                        if (updates.isEmpty()) {
+                            next()
+                        } else {
+                            ref.updateChildren(updates)
+                                .addOnSuccessListener { Diag.ok("profile.repair"); next() }
+                                .addOnFailureListener { Diag.fail("profile.repair", it); onFailure(it) }
+                        }
+                    }
+                    .addOnFailureListener { Diag.fail("profile.read", it); onFailure(it) }
             }
+            .addOnFailureListener { Diag.fail("profile.read", it); onFailure(it) }
     }
 
     private fun reserveGlimpseId(
         uid: String,
+        attemptsLeft: Int,
         onSuccess: (String) -> Unit,
         onFailure: (Exception) -> Unit
     ) {
+        if (attemptsLeft <= 0) {
+            onFailure(Exception("Could not find a free GLIMPSE ID. Please try again."))
+            return
+        }
         val glimpseId = generateGlimpseId()
 
         glimpseIdsRef
@@ -301,6 +366,7 @@ GlimpseDatabase.instance
                     if (!committed) {
                         reserveGlimpseId(
                             uid = uid,
+                            attemptsLeft = attemptsLeft - 1,
                             onSuccess = onSuccess,
                             onFailure = onFailure
                         )
@@ -397,7 +463,7 @@ GlimpseDatabase.instance
 
                 val request = hashMapOf(
                     "status" to "pending",
-                    "createdAt" to System.currentTimeMillis(),
+                    "createdAt" to ServerValue.TIMESTAMP,
                     "senderSharing" to mapOf(
                         "location" to sharingPermissions.location,
                         "profile" to sharingPermissions.profile,
@@ -408,13 +474,16 @@ GlimpseDatabase.instance
                 requestRef
                     .setValue(request)
                     .addOnSuccessListener {
+                        Diag.ok("connection.request.send")
                         onSuccess()
                     }
                     .addOnFailureListener {
+                        Diag.fail("connection.request.send", it)
                         onFailure(it)
                     }
             }
             .addOnFailureListener {
+                Diag.fail("connection.request.check", it)
                 onFailure(it)
             }
     }
@@ -623,14 +692,14 @@ GlimpseDatabase.instance
 
                 val receiverConnection = mapOf(
                     "status" to "connected",
-                    "connectedAt" to System.currentTimeMillis(),
+                    "connectedAt" to ServerValue.TIMESTAMP,
                     "sharing" to receiverSharing,
                     "partnerSharing" to senderSharing
                 )
 
                 val senderConnection = mapOf(
                     "status" to "connected",
-                    "connectedAt" to System.currentTimeMillis(),
+                    "connectedAt" to ServerValue.TIMESTAMP,
                     "sharing" to senderSharing,
                     "partnerSharing" to receiverSharing
                 )
@@ -644,11 +713,18 @@ GlimpseDatabase.instance
                 database.reference
                     .updateChildren(updates)
                     .addOnSuccessListener {
+                        Diag.ok("connection.accept")
                         onSuccess()
                     }
                     .addOnFailureListener {
+                        Diag.fail("connection.accept", it)
                         onFailure(it)
                     }
+            }
+            .addOnFailureListener {
+                // Previously a failed read of the request was swallowed and the button did nothing.
+                Diag.fail("connection.accept.read", it)
+                onFailure(it)
             }
     }
     fun getConnections(

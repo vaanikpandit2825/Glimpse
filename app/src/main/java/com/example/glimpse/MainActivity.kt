@@ -31,6 +31,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CloudinaryConfig.initialize(this)
+        // Start the server clock and repair a signed-in account whose profile or GLIMPSE ID is missing.
+        com.example.glimpse.firebase.ServerClock.ensureStarted()
+        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.let { user ->
+            com.example.glimpse.firebase.FirebaseRepository().ensureProfile(
+                uid = user.uid,
+                fallbackName = user.displayName.orEmpty(),
+                onSuccess = { },
+                onFailure = { }
+            )
+        }
         if (!Places.isInitialized()) {
             Places.initializeWithNewPlacesApiEnabled(
                 applicationContext,

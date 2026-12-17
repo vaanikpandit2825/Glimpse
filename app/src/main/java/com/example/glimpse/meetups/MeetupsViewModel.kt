@@ -1,5 +1,6 @@
 package com.example.glimpse.meetups
 
+import com.example.glimpse.firebase.ServerClock
 import androidx.lifecycle.ViewModel
 import com.example.glimpse.firebase.FirebaseRepository
 import com.example.glimpse.model.ConnectionRequest
@@ -65,7 +66,7 @@ class MeetupsViewModel : ViewModel() {
         _state.update { it.copy(saving = true) }
         repository.create(
             s.title, place.latitude, place.longtitude,
-            System.currentTimeMillis() + s.startInMinutes * 60_000L, s.selectedContacts
+            ServerClock.now() + s.startInMinutes * 60_000L, s.selectedContacts
         ) { id, error ->
             if (error != null || id == null) {
                 _state.update { it.copy(saving = false, message = "Could not create the meet-up. Try again") }

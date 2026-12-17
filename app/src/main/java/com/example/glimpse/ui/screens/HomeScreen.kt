@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.firebase.ServerClock
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
@@ -887,7 +888,7 @@ private fun HomeBottomSheet(
             }
             friends.take(5).forEach { friend ->
                 val location = userLocations.find { it.uid == friend.senderUid }
-                val age = location?.timestamp?.let { (System.currentTimeMillis() - it).coerceAtLeast(0L) / 60_000L }
+                val age = location?.timestamp?.let { (ServerClock.now() - it).coerceAtLeast(0L) / 60_000L }
                 val status = when {
                     !friend.senderSharing.location -> "Private"
                     location == null -> "Unavailable"

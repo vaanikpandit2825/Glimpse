@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.firebase.ServerClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -65,7 +66,7 @@ import com.example.glimpse.util.LocationPlaceUtils
 private val GlimpseBlue = Color(0xFF0077BE)
 
 private fun getLocationStatus(timestamp: Long,refreshTick: Int):String{
-    val age = System.currentTimeMillis() - timestamp
+    val age = ServerClock.now() - timestamp
 
     return when {
         age < 2 * 60 * 1000 -> "Live"
@@ -338,12 +339,12 @@ fun GroupMapScreen(
                     source = source,
                     color = const(
                         if (
-                            System.currentTimeMillis() - item.location.timestamp <
+                            ServerClock.now() - item.location.timestamp <
                             2 * 60 * 1000
                         ) {
                             GlimpseBlue
                         } else if (
-                            System.currentTimeMillis() - item.location.timestamp <
+                            ServerClock.now() - item.location.timestamp <
                             10 * 60 * 1000
                         ) {
                             Color.Gray
@@ -607,7 +608,7 @@ fun GroupMapScreen(
                                 text = getLocationStatus(item.location.timestamp,freshnessTick),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (
-                                    System.currentTimeMillis() - item.location.timestamp <
+                                    ServerClock.now() - item.location.timestamp <
                                     2 * 60 * 1000
                                 ) {
                                     GlimpseBlue

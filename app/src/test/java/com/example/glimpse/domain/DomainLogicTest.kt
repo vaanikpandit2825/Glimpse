@@ -154,4 +154,11 @@ class DomainLogicTest {
         )
         assertTrue(TimelineBuilder.build(pts, emptyList()).isEmpty())
     }
+
+    @Test fun serverClockAppliesOffsetBothWays() {
+        // Phone clock 10 minutes slow: the server is ahead, so the offset is positive.
+        assertEquals(1_600_000L, com.example.glimpse.firebase.ServerClock.applyOffset(1_000_000L, 600_000L))
+        // Phone clock 2 minutes fast: negative offset brings it back.
+        assertEquals(880_000L, com.example.glimpse.firebase.ServerClock.applyOffset(1_000_000L, -120_000L))
+    }
 }

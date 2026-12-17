@@ -1,5 +1,6 @@
 package com.example.glimpse.trips
 
+import com.example.glimpse.firebase.ServerClock
 import android.content.Context
 import android.location.Location
 import com.example.glimpse.domain.GpsPoint
@@ -31,7 +32,7 @@ object TripSession {
     @Synchronized fun start(context: Context) {
         if (accumulator != null) return
         accumulator = TripAccumulator()
-        startedAt = System.currentTimeMillis()
+        startedAt = ServerClock.now()
         _stats.value = accumulator?.stats()
         persist(context)
     }
@@ -49,7 +50,7 @@ object TripSession {
     /** Ends the trip and returns it, or null when none was running. */
     @Synchronized fun finish(context: Context): FinishedTrip? {
         val acc = accumulator ?: return null
-        val result = FinishedTrip(startedAt, System.currentTimeMillis(), acc.stats())
+        val result = FinishedTrip(startedAt, ServerClock.now(), acc.stats())
         accumulator = null
         _stats.value = null
         clear(context)
@@ -62,7 +63,7 @@ object TripSession {
             val prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
             val started = prefs.getLong("startedAt", 0L)
             val state = prefs.getString("state", null)
-            if (started <= 0L || System.currentTimeMillis() - started > MAX_AGE_MS) {
+            if (started <= 0L || ServerClock.now() - started > MAX_AGE_MS) {
                 clear(context)
                 return
             }

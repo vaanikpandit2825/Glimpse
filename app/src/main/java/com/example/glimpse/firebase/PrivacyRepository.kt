@@ -120,7 +120,7 @@ object SharingGate {
         }
     }
 
-    fun canShare(now: Long = System.currentTimeMillis()): Boolean {
+    fun canShare(now: Long = ServerClock.now()): Boolean {
         val until = shareUntil
         return loaded && !invisible && (until == null || now < until)
     }

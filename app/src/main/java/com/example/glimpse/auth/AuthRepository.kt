@@ -5,6 +5,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.database.FirebaseDatabase
 import com.example.glimpse.firebase.FCMTokenRepository
 import com.example.glimpse.firebase.GlimpseDatabase
+import com.example.glimpse.firebase.Diag
 
 class AuthRepository {
 
@@ -76,19 +77,30 @@ GlimpseDatabase.instance
                                 )
                             },
                             onFailure = {
-                                onFailure(it)
+                                Diag.fail("signup.glimpseId", it)
+                                onFailure(accountCreatedButSetupFailed(it))
                             }
                         )
                     }
                     .addOnFailureListener { exception ->
-                        onFailure(exception)
+                        Diag.fail("signup.profile", exception)
+                        onFailure(accountCreatedButSetupFailed(exception))
                     }
             }
             .addOnFailureListener { exception ->
+                Diag.fail("signup.account", exception)
                 onFailure(exception)
             }
     }
 
+    /**
+     * The Firebase account exists but the profile or ID step failed. Retrying signup would say the
+     * email is already in use, so tell the person to log in: login repairs the profile.
+     */
+    private fun accountCreatedButSetupFailed(cause: Exception) = Exception(
+        "Your account was created, but setting up your profile failed. Log in with the same email and password to finish setup.",
+        cause
+    )
 
     fun login(
         email: String,
@@ -100,7 +112,17 @@ GlimpseDatabase.instance
             email.trim(),
             password
         )
-            .addOnSuccessListener {
+            .addOnSuccessListener { result ->
+                Diag.ok("login")
+                // Repairs an account whose signup was interrupted. Never blocks or fails the login.
+                result.user?.uid?.let { uid ->
+                    firebaseRepository.ensureProfile(
+                        uid = uid,
+                        fallbackName = result.user?.displayName.orEmpty(),
+                        onSuccess = { },
+                        onFailure = { }
+                    )
+                }
 
                 fcmTokenRepository.registerCurrentDevice(
                     onSuccess = {
@@ -117,6 +139,7 @@ GlimpseDatabase.instance
                 )
             }
             .addOnFailureListener { exception ->
+                Diag.fail("login", exception)
                 onFailure(exception)
             }
     }
