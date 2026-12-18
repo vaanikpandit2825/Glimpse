@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -53,8 +55,8 @@ fun SendConnectionPermissionsScreen(
     receiverUid: String
 ) {
     val viewModel: ConnectionRequestViewModel = viewModel()
-    val primary = Color(0xFF0077BE)
-
+    val primary: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
     var name by remember { mutableStateOf("") }
     var profilePhotoUrl by remember { mutableStateOf("") }
     var location by remember { mutableStateOf(true) }
@@ -137,7 +139,7 @@ fun SendConnectionPermissionsScreen(
                         modifier = Modifier
                             .size(72.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFE1F0FA)),
+                            .background(GlimpseTheme.colors.accentSoft),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -360,10 +362,10 @@ private fun PermissionSwitchRow(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = GlimpseTheme.colors.onAccent,
                 checkedTrackColor = primary,
-                uncheckedThumbColor = Color.White,
-                uncheckedTrackColor = Color(0xFFD5DADF)
+                uncheckedThumbColor = GlimpseTheme.colors.onAccent,
+                uncheckedTrackColor = GlimpseTheme.colors.surfaceSunken
             )
         )
     }

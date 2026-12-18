@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -40,9 +42,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 
-private val GlimpseNavy = Color(0xFF14202B)
-private val GlimpseBlue = Color(0xFF0077BE)
+private val GlimpseNavy: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+private val GlimpseBlue: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
 @Composable
 fun PickPlaceOnMapScreen(
     latitude: Double?,
@@ -98,7 +102,7 @@ fun PickPlaceOnMapScreen(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color(0xFFFAFBFD)),
+                    .background(GlimpseTheme.colors.canvas),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -118,7 +122,7 @@ fun PickPlaceOnMapScreen(
                 )
                 .size(48.dp),
             shape = CircleShape,
-            color = Color.White,
+            color = GlimpseTheme.colors.surface,
             shadowElevation = 5.dp
         ) {
             IconButton(
@@ -137,14 +141,14 @@ fun PickPlaceOnMapScreen(
             Surface(
                 modifier = Modifier.align(Alignment.Center),
                 shape = CircleShape,
-                color = Color.White,
+                color = GlimpseTheme.colors.surface,
                 shadowElevation = 6.dp
             ) {
                 Box(
                     modifier = Modifier
                         .size(52.dp)
                         .clip(CircleShape)
-                        .background(Color.White),
+                        .background(GlimpseTheme.colors.surface),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -166,7 +170,7 @@ fun PickPlaceOnMapScreen(
                     end = 20.dp,
                     bottom = 20.dp
                 ),
-            color = Color.White,
+            color = GlimpseTheme.colors.surface,
             shadowElevation = 8.dp
         ) {
             Button(

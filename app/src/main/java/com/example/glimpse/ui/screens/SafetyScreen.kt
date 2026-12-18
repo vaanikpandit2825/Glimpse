@@ -1,5 +1,8 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.Composable
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -46,15 +49,24 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import java.text.DateFormat
 import java.util.Date
-private val SafetyPurple = Color(0xFF4F46E5)
-private val SafetyPurpleSoft = Color(0xFFEDEBFF)
-private val SafetyRed = Color(0xFFDC3545)
-private val SafetyRedSoft = Color(0xFFFFEAEE)
-private val SafetyInk = Color(0xFF111827)
-private val SafetyMuted = Color(0xFF6B7280)
-private val SafetyBackground = Color(0xFFF8F9FC)
-private val SafetyBorder = Color(0xFFE7E9F0)
-private val SafetyGreen = Color(0xFF15803D)
+private val SafetyPurple: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val SafetyPurpleSoft: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accentSoft
+private val SafetyRed: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safety
+private val SafetyRedSoft: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safetySoft
+private val SafetyInk: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+private val SafetyMuted: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textSecondary
+private val SafetyBackground: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val SafetyBorder: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.hairline
+private val SafetyGreen: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.live
 private enum class SenderSafetyState {
     Loading,
     Ready,
@@ -779,19 +791,19 @@ private fun SenderReadyContent(
                 Icon(
                     imageVector = Icons.Default.NotificationsActive,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = GlimpseTheme.colors.onAccent,
                     modifier = Modifier.size(40.dp)
                 )
                 Text(
                     text = "SOS",
                     fontSize = 46.sp,
                     fontWeight = FontWeight.Bold,
-                    color = Color.White
+                    color = GlimpseTheme.colors.onAccent
                 )
                 Text(
                     text = "Hold to activate",
                     fontSize = 13.sp,
-                    color = Color.White
+                    color = GlimpseTheme.colors.onAccent
                 )
             }
         }
@@ -857,7 +869,7 @@ private fun SenderActiveContent(
             .size(100.dp)
             .background(
                 if (acknowledged) {
-                    Color(0xFFE8F5E9)
+                    GlimpseTheme.colors.surfaceSunken
                 } else {
                     SafetyRedSoft
                 },
@@ -1039,7 +1051,7 @@ private fun SenderStatusCard(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                Color.White,
+                GlimpseTheme.colors.surface,
                 RoundedCornerShape(16.dp)
             )
             .border(

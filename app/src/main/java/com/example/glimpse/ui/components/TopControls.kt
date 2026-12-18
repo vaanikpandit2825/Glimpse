@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.components
 
+import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -56,7 +57,7 @@ fun TopControls(
                 Icon(
                     imageVector = Icons.Rounded.Settings,
                     contentDescription = "Settings",
-                    tint = OceanBlue
+                    tint = GlimpseTheme.colors.accent
                 )
             }
 
@@ -79,7 +80,7 @@ fun TopControls(
                 Icon(
                     imageVector = Icons.Rounded.KeyboardArrowDown,
                     contentDescription = null,
-                    tint = OceanBlue,
+                    tint = GlimpseTheme.colors.accent,
                     modifier = Modifier.size(20.dp)
                 )
             }
@@ -93,7 +94,7 @@ fun TopControls(
                 Icon(
                     imageVector = Icons.Rounded.ChatBubbleOutline,
                     contentDescription = "Chat",
-                    tint = OceanBlue
+                    tint = GlimpseTheme.colors.accent
                 )
             }
         }

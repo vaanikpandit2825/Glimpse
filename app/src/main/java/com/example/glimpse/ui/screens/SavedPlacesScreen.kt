@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -72,15 +74,22 @@ import java.util.Date
 import java.util.Locale
 
 // GLIMPSE brand colors (see project design spec)
-private val GlimpseNavy = Color(0xFF14202B)
-private val GlimpseBlue = Color(0xFF0077BE)
-private val GlimpseBlueLight = Color(0xFFE8F4FB)
-private val GlimpseTextGray = Color(0xFF718096)
-private val GlimpseBackground = Color(0xFFFAFBFD)
-private val GlimpseDelete = Color(0xFFD94B4B)
-private val GlimpseDeleteBackground = Color(0xFFFFF1F1)
-private val GlimpseBorder = Color(0xFFE6EDF1)
-
+private val GlimpseNavy: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+private val GlimpseBlue: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val GlimpseBlueLight: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surfaceSunken
+private val GlimpseTextGray: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val GlimpseBackground: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val GlimpseDelete: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safety
+private val GlimpseDeleteBackground: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val GlimpseBorder: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.hairline
 /**
  * Saved Places screen.
  *
@@ -197,7 +206,7 @@ fun SavedPlacesScreen(
                 CircleLayer(
                     id = "saved-place-${place.id}",
                     source = placeSource,
-                    color = const(if (isSelected) GlimpseBlue else Color.White)
+                    color = const(if (isSelected) GlimpseBlue else GlimpseTheme.colors.surface)
                 )
             }
         }
@@ -271,8 +280,8 @@ fun SavedPlacesScreen(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(Color.White)
-                        .border(width = 1.dp, color = Color.White, shape = CircleShape)
+                        .background(GlimpseTheme.colors.surface)
+                        .border(width = 1.dp, color = GlimpseTheme.colors.surface, shape = CircleShape)
                         .shadow(elevation = 5.dp, shape = CircleShape)
                         .clickable(onClick = onBack),
                     contentAlignment = Alignment.Center
@@ -291,7 +300,7 @@ fun SavedPlacesScreen(
                 modifier = Modifier
                     .align(Alignment.End)
                     .clip(RoundedCornerShape(50.dp))
-                    .background(Color.White)
+                    .background(GlimpseTheme.colors.surface)
                     .border(width = 1.dp, color = GlimpseBorder, shape = RoundedCornerShape(50.dp))
                     .clickable(onClick = onAddPlace)
                     .padding(horizontal = 16.dp, vertical = 10.dp),
@@ -307,7 +316,7 @@ fun SavedPlacesScreen(
                     Icon(
                         imageVector = Icons.Outlined.Add,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = GlimpseTheme.colors.onAccent,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -362,7 +371,7 @@ fun SavedPlacesScreen(
                 .padding(end = 18.dp, bottom = 260.dp)
                 .size(46.dp)
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(GlimpseTheme.colors.surface)
                 .shadow(elevation = 4.dp, shape = CircleShape)
         ) {
             Icon(
@@ -390,7 +399,7 @@ fun SavedPlacesScreen(
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                        .background(Color.White)
+                        .background(GlimpseTheme.colors.surface)
                         .shadow(elevation = 14.dp, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -421,7 +430,7 @@ fun SavedPlacesScreen(
                     ) {
                         Text(
                             text = "Try again",
-                            color = Color.White,
+                            color = GlimpseTheme.colors.onAccent,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -436,7 +445,7 @@ fun SavedPlacesScreen(
                         .fillMaxWidth()
                         .navigationBarsPadding()
                         .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                        .background(Color.White)
+                        .background(GlimpseTheme.colors.surface)
                         .shadow(elevation = 14.dp, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
                         .padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
@@ -467,7 +476,7 @@ fun SavedPlacesScreen(
                     ) {
                         Text(
                             text = "Save a place",
-                            color = Color.White,
+                            color = GlimpseTheme.colors.onAccent,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -501,7 +510,7 @@ private fun PlaceChip(
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(50.dp))
-            .background(if (selected) GlimpseBlue else Color.White)
+            .background(if (selected) GlimpseBlue else GlimpseTheme.colors.surface)
             .border(
                 width = 1.dp,
                 color = if (selected) GlimpseBlue else GlimpseBorder,
@@ -515,7 +524,7 @@ private fun PlaceChip(
         Icon(
             imageVector = iconForType(place.type),
             contentDescription = null,
-            tint = if (selected) Color.White else GlimpseNavy,
+            tint = if (selected) GlimpseTheme.colors.onAccent else GlimpseNavy,
             modifier = Modifier.size(16.dp)
         )
 
@@ -523,7 +532,7 @@ private fun PlaceChip(
 
         Text(
             text = place.name,
-            color = if (selected) Color.White else GlimpseNavy,
+            color = if (selected) GlimpseTheme.colors.onAccent else GlimpseNavy,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium
         )
@@ -540,7 +549,7 @@ private fun SavedPlaceBottomSheet(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            .background(Color.White)
+            .background(GlimpseTheme.colors.surface)
             .shadow(elevation = 14.dp, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
             .navigationBarsPadding()
             .padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 20.dp)
@@ -625,7 +634,7 @@ private fun SavedPlaceBottomSheet(
                 Icon(
                     imageVector = Icons.Outlined.Edit,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = GlimpseTheme.colors.onAccent,
                     modifier = Modifier.size(18.dp)
                 )
 
@@ -633,7 +642,7 @@ private fun SavedPlaceBottomSheet(
 
                 Text(
                     text = "Edit place",
-                    color = Color.White,
+                    color = GlimpseTheme.colors.onAccent,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
                 )
@@ -645,7 +654,7 @@ private fun SavedPlaceBottomSheet(
                     .height(48.dp)
                     .clip(RoundedCornerShape(13.dp))
                     .background(GlimpseDeleteBackground)
-                    .border(width = 1.dp, color = Color(0xFFF5D4D4), shape = RoundedCornerShape(13.dp))
+                    .border(width = 1.dp, color = GlimpseTheme.colors.safetySoft, shape = RoundedCornerShape(13.dp))
                     .clickable(onClick = onDelete),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically

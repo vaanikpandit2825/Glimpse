@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -42,11 +44,13 @@ fun ConnectionRequestScreen(
     receiverUid: String
 ) {
     val background = MaterialTheme.colorScheme.background
-    val surface = Color.White
+    val surface = GlimpseTheme.colors.surface
     val textColor = MaterialTheme.colorScheme.onSurface
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-    val primary = Color(0xFF005E97)
-    val primaryContainer = Color(0xFF0077BE)
+    val primary: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    val primaryContainer: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
     val outline = MaterialTheme.colorScheme.outline
 
     val viewModel: ConnectionRequestViewModel = viewModel()
@@ -147,7 +151,7 @@ fun ConnectionRequestScreen(
                         modifier = Modifier
                             .size(96.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFE8F2FF)),
+                            .background(GlimpseTheme.colors.accentSoft),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -360,7 +364,7 @@ private fun ConnectionStep(
             modifier = Modifier
                 .size(32.dp)
                 .clip(CircleShape)
-                .background(Color(0xFFCFE5FF)),
+                .background(GlimpseTheme.colors.accentSoft),
             contentAlignment = Alignment.Center
         ) {
             icon()

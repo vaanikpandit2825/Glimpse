@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -59,8 +61,8 @@ fun ReviewSharingScreen(
     var isLoading by remember { mutableStateOf(false) }
 
     val viewModel: ConnectionRequestViewModel = viewModel()
-    val primary = Color(0xFF0077BE)
-
+    val primary: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
     var name by remember { mutableStateOf("") }
     var profilePhotoUrl by remember { mutableStateOf("") }
 
@@ -155,7 +157,7 @@ fun ReviewSharingScreen(
                         modifier = Modifier
                             .size(70.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFE1F0FA)),
+                            .background(GlimpseTheme.colors.accentSoft),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {

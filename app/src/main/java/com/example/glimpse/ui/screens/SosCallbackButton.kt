@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.Composable
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -77,13 +79,13 @@ fun SosCallbackButton(
                 enabled = enabled && !loading && uid != null,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF4F46E5)
+                    containerColor = GlimpseTheme.colors.accent
                 )
             ) {
                 if (loading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
-                        color = Color.White,
+                        color = GlimpseTheme.colors.onAccent,
                         strokeWidth = 2.dp
                     )
                 } else {
@@ -93,13 +95,13 @@ fun SosCallbackButton(
             error?.let {
                 Text(
                     text = it,
-                    color = Color(0xFFDC3545),
+                    color = GlimpseTheme.colors.safety,
                     fontSize = 12.sp
                 )
             }
             Text(
                 text = "Available when the sender has enabled emergency callbacks.",
-                color = Color(0xFF6B7280),
+                color = GlimpseTheme.colors.textSecondary,
                 fontSize = 12.sp
             )
         }

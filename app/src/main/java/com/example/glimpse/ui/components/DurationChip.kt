@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.components
 
+import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
@@ -28,7 +29,7 @@ fun DurationChip(
     selected: Boolean
 ){
     val backgroundColor by animateColorAsState(
-        if(selected) OceanBlue
+        if(selected) GlimpseTheme.colors.accent
         else MaterialTheme.colorScheme.surface,
         label="chipBackground"
     )
@@ -38,7 +39,7 @@ fun DurationChip(
             label="chipText"
     )
     val borderColor by animateColorAsState(
-        if(selected)OceanBlue
+        if(selected)GlimpseTheme.colors.accent
         else MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
         label="chipBorder"
     )

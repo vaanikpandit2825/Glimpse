@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.components
 
+import com.example.glimpse.ui.theme.GlimpseTheme
 import android.R
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -33,7 +34,7 @@ fun PrimaryActionButton(
                 enabled=enabled,
                 shape = MaterialTheme.shapes.large,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = OceanBlue
+                    containerColor = GlimpseTheme.colors.accent
                 )
             ){
               Text(

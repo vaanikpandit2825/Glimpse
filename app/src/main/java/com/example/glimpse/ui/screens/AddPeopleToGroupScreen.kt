@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -53,8 +55,9 @@ import com.example.glimpse.connection.ConnectionRequestViewModel
 import com.example.glimpse.groups.GroupsViewModel
 import com.example.glimpse.model.ConnectionRequest
 
-private val GlimpseBlue = Color(0xFF0077BE)
+private val GlimpseBlue: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
 @Composable
 fun AddPeopleToGroupScreen(
     groupId: String,
@@ -157,7 +160,7 @@ fun AddPeopleToGroupScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF9FBFC))
+            .background(GlimpseTheme.colors.canvas)
     ) {
         Row(
             modifier = Modifier
@@ -172,7 +175,7 @@ fun AddPeopleToGroupScreen(
                 Icon(
                     imageVector = Icons.Rounded.ArrowBack,
                     contentDescription = "Back",
-                    tint = Color(0xFF17212B)
+                    tint = GlimpseTheme.colors.textPrimary
                 )
             }
 
@@ -183,7 +186,7 @@ fun AddPeopleToGroupScreen(
                     text = "Add people",
                     fontSize = 21.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF17212B)
+                    color = GlimpseTheme.colors.textPrimary
                 )
 
                 Text(
@@ -222,7 +225,7 @@ fun AddPeopleToGroupScreen(
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = GlimpseBlue,
-                unfocusedBorderColor = Color(0xFFD8E0E5)
+                unfocusedBorderColor = GlimpseTheme.colors.surfaceSunken
             )
         )
 
@@ -233,7 +236,7 @@ fun AddPeopleToGroupScreen(
                     horizontal = 20.dp,
                     vertical = 8.dp
                 ),
-                color = Color(0xFFD32F2F),
+                color = GlimpseTheme.colors.safety,
                 fontSize = 13.sp
             )
         }
@@ -262,7 +265,7 @@ fun AddPeopleToGroupScreen(
                     Text(
                         text = "No people found",
                         fontSize = 15.sp,
-                        color = Color(0xFF71808A)
+                        color = GlimpseTheme.colors.textSecondary
                     )
                 }
             }
@@ -283,7 +286,7 @@ fun AddPeopleToGroupScreen(
                             text = "${connections.size} connections",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
-                            color = Color(0xFF71808A),
+                            color = GlimpseTheme.colors.textSecondary,
                             modifier = Modifier.padding(
                                 bottom = 2.dp
                             )
@@ -314,7 +317,7 @@ fun AddPeopleToGroupScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color.White)
+                    .background(GlimpseTheme.colors.surface)
                     .navigationBarsPadding()
                     .padding(
                         horizontal = 18.dp,
@@ -328,7 +331,7 @@ fun AddPeopleToGroupScreen(
                         "${selectedUids.size} selected"
                     },
                     fontSize = 12.sp,
-                    color = Color(0xFF71808A),
+                    color = GlimpseTheme.colors.textSecondary,
                     modifier = Modifier.padding(
                         bottom = 8.dp
                     )
@@ -347,13 +350,13 @@ fun AddPeopleToGroupScreen(
                     shape = RoundedCornerShape(14.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = GlimpseBlue,
-                        disabledContainerColor = Color(0xFFD5DEE4)
+                        disabledContainerColor = GlimpseTheme.colors.surfaceSunken
                     )
                 ) {
                     if (isAdding) {
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
-                            color = Color.White,
+                            color = GlimpseTheme.colors.onAccent,
                             strokeWidth = 2.dp
                         )
                     } else {
@@ -388,7 +391,7 @@ private fun PersonSelectionItem(
                 if (selected) {
                     GlimpseBlue.copy(alpha = 0.06f)
                 } else {
-                    Color.White
+                    GlimpseTheme.colors.surface
                 }
             )
             .border(
@@ -396,7 +399,7 @@ private fun PersonSelectionItem(
                 color = if (selected) {
                     GlimpseBlue.copy(alpha = 0.35f)
                 } else {
-                    Color(0xFFE2E7EA)
+                    GlimpseTheme.colors.surfaceSunken
                 },
                 shape = RoundedCornerShape(16.dp)
             )
@@ -421,7 +424,7 @@ private fun PersonSelectionItem(
                 modifier = Modifier
                     .size(50.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFE1F0FA)),
+                    .background(GlimpseTheme.colors.accentSoft),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -446,7 +449,7 @@ private fun PersonSelectionItem(
                 },
                 fontSize = 15.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color(0xFF17212B)
+                color = GlimpseTheme.colors.textPrimary
             )
 
             Spacer(
@@ -456,7 +459,7 @@ private fun PersonSelectionItem(
             Text(
                 text = "Connected",
                 fontSize = 11.sp,
-                color = Color(0xFF71808A)
+                color = GlimpseTheme.colors.textSecondary
             )
         }
 
@@ -476,7 +479,7 @@ private fun PersonSelectionItem(
                     color = if (selected) {
                         GlimpseBlue
                     } else {
-                        Color(0xFFB7C2C9)
+                        GlimpseTheme.colors.hairlineStrong
                     },
                     shape = CircleShape
                 ),
@@ -487,7 +490,7 @@ private fun PersonSelectionItem(
                     imageVector = Icons.Rounded.Check,
                     contentDescription = "Selected",
                     modifier = Modifier.size(16.dp),
-                    tint = Color.White
+                    tint = GlimpseTheme.colors.onAccent
                 )
             }
         }
@@ -529,7 +532,7 @@ private fun EmptyGroupPeopleState() {
             text = "No connections yet",
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
-            color = Color(0xFF17212B)
+            color = GlimpseTheme.colors.textPrimary
         )
 
         Spacer(
@@ -539,7 +542,7 @@ private fun EmptyGroupPeopleState() {
         Text(
             text = "Connect with people on GLIMPSE before adding them to a group.",
             fontSize = 13.sp,
-            color = Color(0xFF71808A)
+            color = GlimpseTheme.colors.textSecondary
         )
     }
 }

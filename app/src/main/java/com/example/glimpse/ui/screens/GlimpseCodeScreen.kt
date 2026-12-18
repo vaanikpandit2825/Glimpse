@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.Composable
 import android.graphics.Bitmap
 import android.widget.Toast
 import androidx.compose.foundation.background
@@ -103,7 +105,7 @@ fun GlimpseCodeScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F7FA))
+            .background(GlimpseTheme.colors.canvas)
     ) {
 
         Row(
@@ -130,7 +132,7 @@ fun GlimpseCodeScreen(
             Text(
                 text = "Your Glimpse Code",
                 fontSize = 15.sp,
-                color = OceanBlue
+                color = GlimpseTheme.colors.accent
             )
         }
 
@@ -163,7 +165,7 @@ fun GlimpseCodeScreen(
                     Text(
                         text = username,
                         fontSize = 14.sp,
-                        color = Color(0xFF263238)
+                        color = GlimpseTheme.colors.textPrimary
                     )
 
                     Spacer(modifier = Modifier.height(3.dp))
@@ -171,7 +173,7 @@ fun GlimpseCodeScreen(
                     Text(
                         text = "Sharing securely",
                         fontSize = 12.sp,
-                        color = Color(0xFF607D8B)
+                        color = GlimpseTheme.colors.accent
                     )
                 }
             }
@@ -182,7 +184,7 @@ fun GlimpseCodeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = Color.White
+                    containerColor = GlimpseTheme.colors.surface
                 ),
                 elevation = CardDefaults.cardElevation(
                     defaultElevation = 1.dp
@@ -203,7 +205,7 @@ fun GlimpseCodeScreen(
                         text = "Your Glimpse Code",
                         fontSize = 20.sp,
                         fontWeight = FontWeight.Medium,
-                        color = Color(0xFF101820)
+                        color = GlimpseTheme.colors.textPrimary
                     )
 
                     Spacer(modifier = Modifier.height(10.dp))
@@ -212,7 +214,7 @@ fun GlimpseCodeScreen(
                         text = "Share this code with someone you trust to\nconnect with you on Glimpse. Only share\nyour code with people you want to\nconnect with.",
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
-                        color = Color(0xFF455A64),
+                        color = GlimpseTheme.colors.accent,
                         textAlign = TextAlign.Center
                     )
 
@@ -222,7 +224,7 @@ fun GlimpseCodeScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(7.dp))
-                            .background(Color(0xFFF1F3F5))
+                            .background(GlimpseTheme.colors.canvas)
                             .padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
@@ -232,7 +234,7 @@ fun GlimpseCodeScreen(
                                 fontSize = 28.sp,
                                 letterSpacing = 4.sp,
                                 fontWeight = FontWeight.Medium,
-                                color = OceanBlue
+                                color = GlimpseTheme.colors.accent
                             )
                             loading -> CircularProgressIndicator(
                                 modifier = Modifier.size(28.dp),
@@ -241,7 +243,7 @@ fun GlimpseCodeScreen(
                             else -> Text(
                                 text = loadError ?: "Your code is not available yet.",
                                 fontSize = 13.sp,
-                                color = Color(0xFFB3261E),
+                                color = GlimpseTheme.colors.safety,
                                 textAlign = TextAlign.Center,
                                 modifier = Modifier.padding(horizontal = 12.dp)
                             )
@@ -276,7 +278,7 @@ fun GlimpseCodeScreen(
                             .height(50.dp),
                         shape = RoundedCornerShape(6.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = OceanBlue
+                            containerColor = GlimpseTheme.colors.accent
                         )
                     ) {
                         Icon(
@@ -301,7 +303,7 @@ fun GlimpseCodeScreen(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 colors = CardDefaults.cardColors(
-                    containerColor = Color.White
+                    containerColor = GlimpseTheme.colors.surface
                 ),
                 elevation = CardDefaults.cardElevation(
                     defaultElevation = 1.dp
@@ -321,7 +323,7 @@ fun GlimpseCodeScreen(
                     Text(
                         text = "OR SCAN QR CODE",
                         fontSize = 12.sp,
-                        color = Color(0xFF263238),
+                        color = GlimpseTheme.colors.textPrimary,
                         fontWeight = FontWeight.Medium
                     )
 
@@ -332,7 +334,7 @@ fun GlimpseCodeScreen(
                             modifier = Modifier
                                 .size(190.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color.White)
+                                .background(GlimpseTheme.colors.surface)
                                 .padding(10.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -347,19 +349,19 @@ fun GlimpseCodeScreen(
                             modifier = Modifier
                                 .size(190.dp)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(Color(0xFFE8EEF5)),
+                                .background(GlimpseTheme.colors.surfaceSunken),
                             contentAlignment = Alignment.Center
                         ) {
                             if (loading) {
                                 CircularProgressIndicator(
                                     modifier = Modifier.size(28.dp),
-                                    color = OceanBlue
+                                    color = GlimpseTheme.colors.accent
                                 )
                             } else {
                                 Text(
                                     text = "QR code unavailable until your code loads",
                                     fontSize = 12.sp,
-                                    color = Color(0xFF455A64),
+                                    color = GlimpseTheme.colors.accent,
                                     textAlign = TextAlign.Center,
                                     modifier = Modifier.padding(horizontal = 16.dp)
                                 )
@@ -372,7 +374,7 @@ fun GlimpseCodeScreen(
                     Text(
                         text = "Scan with the Glimpse app to connect instantly.",
                         fontSize = 11.sp,
-                        color = Color(0xFF455A64),
+                        color = GlimpseTheme.colors.accent,
                         textAlign = TextAlign.Center
                     )
                 }

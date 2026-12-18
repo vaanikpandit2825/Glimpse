@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,8 +65,9 @@ fun ConnectionsScreen(
         mutableStateOf("")
     }
 
-    val primary = Color(0xFF0077BE)
+    val primary: Color
 
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
     LaunchedEffect(Unit) {
         viewModel.getConnections(
             onResult = { result:List<ConnectionRequest> ->
@@ -413,7 +416,7 @@ private fun ConnectionItem(
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFFE1F0FA)),
+                    .background(GlimpseTheme.colors.accentSoft),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -452,10 +455,10 @@ private fun ConnectionItem(
                 Text(
                     text = "Connected",
                     fontSize = 8.sp,
-                    color = Color(0xFF16865B),
+                    color = GlimpseTheme.colors.live,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFE3F7EF))
+                        .background(GlimpseTheme.colors.surfaceSunken)
                         .padding(
                             horizontal = 6.dp,
                             vertical = 3.dp
@@ -666,7 +669,7 @@ private fun EmptyConnectionsState(
                 imageVector = Icons.Rounded.PersonAdd,
                 contentDescription = null,
                 modifier = Modifier.size(18.dp),
-                tint = Color.White
+                tint = GlimpseTheme.colors.onAccent
             )
 
             Spacer(
@@ -677,7 +680,7 @@ private fun EmptyConnectionsState(
                 text = "Add a connection",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = Color.White
+                color = GlimpseTheme.colors.onAccent
             )
         }
     }

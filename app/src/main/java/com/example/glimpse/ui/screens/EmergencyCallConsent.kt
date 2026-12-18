@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -137,7 +139,7 @@ fun EmergencyCallConsent(verifiedPhone: String) {
                 Text(
                     text = message,
                     fontSize = 12.sp,
-                    color = if (isError) Color(0xFFD32F2F) else Color(0xFF388E3C)
+                    color = if (isError) GlimpseTheme.colors.safety else GlimpseTheme.colors.live
                 )
             }
             if (!settingsLoaded && !loading && currentUid != null && verifiedPhone.isNotBlank()) {
@@ -162,9 +164,9 @@ private fun EmergencyConsentRow(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, fontSize = 16.sp, color = OceanBlue)
+            Text(text = title, fontSize = 16.sp, color = GlimpseTheme.colors.accent)
             Spacer(Modifier.height(4.dp))
-            Text(text = description, fontSize = 12.sp, color = Color.Gray)
+            Text(text = description, fontSize = 12.sp, color = GlimpseTheme.colors.textSecondary)
         }
         Spacer(Modifier.width(12.dp))
         Switch(
@@ -172,8 +174,8 @@ private fun EmergencyConsentRow(
             onCheckedChange = onCheckedChange,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = OceanBlue
+                checkedThumbColor = GlimpseTheme.colors.onAccent,
+                checkedTrackColor = GlimpseTheme.colors.accent
             )
         )
     }

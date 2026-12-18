@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.components
 
+import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,14 +46,14 @@ fun FriendListItem(
             modifier = Modifier
                 .size(56.dp)
                 .clip(CircleShape)
-                .background(OceanBlue.copy(alpha = 0.15f)),
+                .background(GlimpseTheme.colors.accent.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) {
 
             Text(
                 text = friend.name.first().toString(),
                 style = MaterialTheme.typography.titleLarge,
-                color = OceanBlue,
+                color = GlimpseTheme.colors.accent,
                 fontWeight = FontWeight.Bold
             )
 

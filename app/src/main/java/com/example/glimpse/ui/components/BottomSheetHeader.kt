@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.components
 
+import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -32,7 +33,7 @@ fun BottomSheetHeader(
                 .width(40.dp)
                 .height(5.dp)
                 .background(
-                    Color.LightGray,
+                    GlimpseTheme.colors.surfaceSunken,
                     RoundedCornerShape(50)
                 )
         )

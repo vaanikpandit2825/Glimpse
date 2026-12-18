@@ -1,6 +1,9 @@
 
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.Composable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -30,13 +33,19 @@ import com.example.glimpse.model.ConnectionRequest
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.selects.select
 
-private val EmergencyPurple = Color(0xFF4F46E5)
-private val EmergencyPurpleSoft = Color(0xFFEDEBFF)
-private val EmergencyInk = Color(0xFF111827)
-private val EmergencyMuted = Color(0xFF6B7280)
-private val EmergencyBackground = Color(0xFFF8F9FC)
-private val EmergencyBorder = Color(0xFFE7E9F0)
+private val EmergencyPurple: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val EmergencyPurpleSoft: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accentSoft
+private val EmergencyInk: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+private val EmergencyMuted: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textSecondary
+private val EmergencyBackground: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val EmergencyBorder: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.hairline
 @Composable
 fun AddEmergencyContactScreen(
     onBack: () -> Unit
@@ -136,7 +145,7 @@ fun AddEmergencyContactScreen(
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = EmergencyPurple,
-                        contentColor = Color.White,
+                        contentColor = GlimpseTheme.colors.onAccent,
                         disabledContainerColor = EmergencyPurpleSoft,
                         disabledContentColor = EmergencyMuted
                     )
@@ -208,8 +217,8 @@ fun AddEmergencyContactScreen(
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = EmergencyPurple,
                     unfocusedBorderColor = EmergencyBorder,
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White
+                    focusedContainerColor = GlimpseTheme.colors.surface,
+                    unfocusedContainerColor = GlimpseTheme.colors.surface
                 )
             )
 
@@ -348,7 +357,7 @@ private fun EmergencyConnectionCard(
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = Color.White,
+        color = GlimpseTheme.colors.surface,
         border = BorderStroke(1.dp, EmergencyBorder)
     ) {
         Row(
@@ -404,7 +413,7 @@ private fun EmergencyConnectionCard(
                 colors = CheckboxDefaults.colors(
                     checkedColor = EmergencyPurple,
                     uncheckedColor = EmergencyMuted,
-                    checkmarkColor = Color.White
+                    checkmarkColor = GlimpseTheme.colors.onAccent
                 ),
                 modifier = Modifier.size(48.dp)
             )

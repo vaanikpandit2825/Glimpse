@@ -1,5 +1,7 @@
 package com.example.glimpse.auth
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,18 +68,29 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 
 private object GlimpseColors {
-    val Background = Color(0xFFF7F9FF)
-    val OnBackground = Color(0xFF151C24)
-    val OnSurface = Color(0xFF151C24)
-    val Tertiary = Color(0xFF495B70)
-    val PrimaryContainer = Color(0xFF0077BE)
-    val Primary = Color(0xFF005E97)
-    val OutlineVariant = Color(0xFFC0C7D2)
-    val SurfaceContainerLowest = Color(0xFFFFFFFF)
-    val SurfaceContainerLow = Color(0xFFEDF4FF)
-    val SurfaceContainer = Color(0xFFE8EEF9)
-    val OnPrimary = Color.White
-    val Error = Color(0xFFBA1A1A)
+    val Background: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+    val OnBackground: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+    val OnSurface: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+    val Tertiary: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    val PrimaryContainer: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    val Primary: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    val OutlineVariant: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.hairlineStrong
+    val SurfaceContainerLowest: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surface
+    val SurfaceContainerLow: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surface
+    val SurfaceContainer: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surface
+    val OnPrimary = GlimpseTheme.colors.surface
+    val Error: Color
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safety
 }
 
 private val EpilogueFamily = FontFamily.Default
@@ -698,7 +711,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = Color.White,
+                color = GlimpseTheme.colors.surface,
                 radius = 2.5.dp.toPx(),
                 center = Offset(
                     160.dp.toPx(),
@@ -727,7 +740,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = Color.White,
+                color = GlimpseTheme.colors.surface,
                 radius = 3.dp.toPx(),
                 center = Offset(
                     245.dp.toPx(),

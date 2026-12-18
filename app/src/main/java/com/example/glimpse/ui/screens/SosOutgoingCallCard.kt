@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.Composable
 import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -130,7 +132,7 @@ fun SosOutgoingCallCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = GlimpseTheme.colors.surface
         )
     ) {
         Column(
@@ -143,25 +145,25 @@ fun SosOutgoingCallCard(
                 Icon(
                     imageVector = Icons.Default.Call,
                     contentDescription = null,
-                    tint = Color(0xFF4F46E5)
+                    tint = GlimpseTheme.colors.accent
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = "Emergency voice calls",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp,
-                    color = Color(0xFF111827)
+                    color = GlimpseTheme.colors.textPrimary
                 )
             }
             Text(
                 text = status,
-                color = Color(0xFF6B7280),
+                color = GlimpseTheme.colors.textSecondary,
                 fontSize = 14.sp
             )
             if (sessions.isNotEmpty()) {
                 Text(
                     text = "Call round ${sessions.maxOf { it.round }} of 5",
-                    color = Color(0xFF4F46E5),
+                    color = GlimpseTheme.colors.accent,
                     fontSize = 13.sp
                 )
             }
@@ -170,7 +172,7 @@ fun SosOutgoingCallCard(
                     onClick = { openCall() },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = Color(0xFF4F46E5)
+                        containerColor = GlimpseTheme.colors.accent
                     )
                 ) {
                     Text("Open emergency call")

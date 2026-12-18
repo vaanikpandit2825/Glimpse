@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -60,8 +62,9 @@ fun ConnectionsRequestScreen(
         mutableStateOf("")
     }
 
-    val primary = Color(0xFF0077BE)
+    val primary: Color
 
+        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
     LaunchedEffect(Unit) {
         viewModel.getIncomingConnectionRequests(
             onResult = { result ->
@@ -253,7 +256,7 @@ private fun ConnectionRequestItem(
                     modifier = Modifier
                         .size(52.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFE1F0FA)),
+                        .background(GlimpseTheme.colors.accentSoft),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
                 ) {
