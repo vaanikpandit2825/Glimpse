@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import android.webkit.WebSettings
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -27,13 +29,19 @@ import androidx.compose.ui.unit.sp
 import com.google.firebase.datatransport.TransportBackend
 import org.maplibre.compose.expressions.dsl.image
 
-private val Purple = Color(0xFF4F46E5)
-private val PurpleSoft = Color(0xFFEDEBFF)
-private val Ink = Color(0xFF111827)
-private val Muted = Color(0xFF6B7280)
-private val Background = Color(0xFFF8F9FC)
-private val CardBorder = Color(0xFFE7E9F0)
+private val Purple: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val PurpleSoft: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accentSoft
+private val Ink: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+private val Muted: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textSecondary
+private val Background: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val CardBorder: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.hairline
 @Composable
 fun EmergencyContactsScreen(
     onBack: ()->Unit,
@@ -114,7 +122,7 @@ fun EmergencyContactsScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
-                color = Color.White,
+                color = GlimpseTheme.colors.surface,
                 border = BorderStroke(1.dp, CardBorder)
             ) {
                 Column(
@@ -172,7 +180,7 @@ fun EmergencyContactsScreen(
                         shape = RoundedCornerShape(16.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = Purple,
-                            contentColor = Color.White
+                            contentColor = GlimpseTheme.colors.onAccent
                         )
                     ) {
                         Icon(
@@ -195,7 +203,7 @@ fun EmergencyContactsScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                color = Color.White,
+                color = GlimpseTheme.colors.surface,
                 border = BorderStroke(1.dp, CardBorder)
             ) {
                 Column(

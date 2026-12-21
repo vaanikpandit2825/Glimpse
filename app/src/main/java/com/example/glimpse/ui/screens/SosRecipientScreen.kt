@@ -1,6 +1,9 @@
 
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.Composable
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -45,15 +48,23 @@ import java.text.DateFormat
 import java.util.Date
 import com.example.glimpse.firebase.GlimpseMessagingService
 
-private val RecipientRed = Color(0xFFDC3545)
-private val RecipientPurple = Color(0xFF4F46E5)
-private val RecipientBackground = Color(0xFFF8F9FC)
-private val RecipientInk = Color(0xFF111827)
-private val RecipientMuted = Color(0xFF6B7280)
-private val RecipientGreen = Color(0xFF15803D)
-private val RecipientOrange = Color(0xFFD97706)
-private val RecipientBorder = Color(0xFFE7E9F0)
+private val RecipientRed: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safety
+private val RecipientPurple: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val RecipientBackground: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val RecipientInk: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+private val RecipientMuted: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textSecondary
+private val RecipientGreen: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.live
+private val RecipientOrange: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.recent
+private val RecipientBorder: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.hairline
 private const val LocationFreshnessMillis = 120000L
 
 @Composable
@@ -926,7 +937,7 @@ fun SosRecipientScreen(
                                         CircularProgressIndicator(
                                             modifier =
                                                 Modifier.size(22.dp),
-                                            color = Color.White,
+                                            color = GlimpseTheme.colors.onAccent,
                                             strokeWidth = 2.dp
                                         )
 
@@ -1021,7 +1032,7 @@ private fun EmergencyStatusHeader(
                 else
                     Icons.Outlined.NotificationsActive,
             contentDescription = null,
-            tint = Color.White,
+            tint = GlimpseTheme.colors.onAccent,
             modifier = Modifier.size(46.dp)
         )
 
@@ -1047,7 +1058,7 @@ private fun EmergencyStatusHeader(
                     "EMERGENCY SOS"
             },
 
-            color = Color.White,
+            color = GlimpseTheme.colors.onAccent,
             fontSize = 23.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
@@ -1071,7 +1082,7 @@ private fun EmergencyStatusHeader(
                     "A trusted contact has requested assistance."
             },
 
-            color = Color.White,
+            color = GlimpseTheme.colors.onAccent,
             textAlign = TextAlign.Center,
             fontSize = 14.sp
         )
@@ -1089,7 +1100,7 @@ private fun EmergencySenderCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = GlimpseTheme.colors.surface
         ),
         border = BorderStroke(
             1.dp,
@@ -1279,7 +1290,7 @@ private fun EmergencyLocationCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = GlimpseTheme.colors.surface
         ),
         border = BorderStroke(
             1.dp,
@@ -1494,7 +1505,7 @@ private fun RecipientInfoCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = Color.White
+            containerColor = GlimpseTheme.colors.surface
         ),
         border = BorderStroke(
             1.dp,

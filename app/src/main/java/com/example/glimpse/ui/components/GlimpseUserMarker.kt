@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.components
 
+import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -37,7 +38,7 @@ fun GlimpseUserMarker(
                     shape = CircleShape
                 )
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(GlimpseTheme.colors.surface)
                 .border(
                     width = 4.dp,
                     color = markerColor,
@@ -61,14 +62,14 @@ fun GlimpseUserMarker(
                     shape = RoundedCornerShape(20.dp)
                 )
                 .background(
-                    color = Color.White,
+                    color = GlimpseTheme.colors.surface,
                     shape = RoundedCornerShape(20.dp)
                 )
                 .padding(
                     horizontal = 16.dp,
                     vertical = 7.dp
                 ),
-            color = Color(0xFF222222),
+            color = GlimpseTheme.colors.textPrimary,
             fontWeight = FontWeight.Medium
         )
         Spacer(modifier = Modifier.size(5.dp))
@@ -84,7 +85,7 @@ fun GlimpseUserMarker(
                 .background(markerColor)
                 .border(
                     width = 2.dp,
-                    color = Color.White,
+                    color = GlimpseTheme.colors.surface,
                     shape = CircleShape
                 )
         )
@@ -95,6 +96,6 @@ fun GlimpseUserMarker(
 private fun GlimpseUserMarkerPreview() {
     GlimpseUserMarker(
         name = "Vaani",
-        markerColor = Color(0xFF8B7CF6)
+        markerColor = GlimpseTheme.colors.accent
     )
 }

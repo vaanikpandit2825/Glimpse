@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,11 +67,11 @@ import com.example.glimpse.connection.ConnectionRequestViewModel
 import com.example.glimpse.model.ConnectionRequest
 import com.example.glimpse.model.UserLocation
 
-private val GlimpseBlue = Color(0xFF0077BE)
-private val Background = Color(0xFFF7F9FA)
-private val TextPrimary = Color(0xFF17202A)
-private val TextSecondary = Color(0xFF6F7D89)
+private val GlimpseBlue: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val Background: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
 @Composable
 fun GroupsScreen(
     onBack: () -> Unit = {},
@@ -244,7 +246,7 @@ fun GroupsScreen(
                     ) {
                         Text(
                             text = errorMessage ?: "Something went wrong.",
-                            color = TextSecondary,
+                            color = GlimpseTheme.colors.textSecondary,
                             fontSize = 15.sp,
                             textAlign = TextAlign.Center
                         )
@@ -270,7 +272,7 @@ fun GroupsScreen(
                             text = "Your groups",
                             fontSize = 17.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = TextPrimary,
+                            color = GlimpseTheme.colors.textPrimary,
                             modifier = Modifier.padding(
                                 start = 4.dp,
                                 bottom = 12.dp
@@ -326,7 +328,7 @@ private fun GroupsTopBar(
             modifier = Modifier
                 .size(44.dp)
                 .clip(CircleShape)
-                .background(Color.White)
+                .background(GlimpseTheme.colors.surface)
                 .clickable {
                     onBack()
                 },
@@ -335,7 +337,7 @@ private fun GroupsTopBar(
             Icon(
                 imageVector = Icons.Default.ArrowBack,
                 contentDescription = "Back",
-                tint = TextPrimary,
+                tint = GlimpseTheme.colors.textPrimary,
                 modifier = Modifier.size(21.dp)
             )
         }
@@ -349,14 +351,14 @@ private fun GroupsTopBar(
                 text = "Groups",
                 fontSize = 25.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = GlimpseTheme.colors.textPrimary
             )
 
             Text(
                 text = "Organize your connections\nand see them together on the map.",
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
-                color = TextSecondary
+                color = GlimpseTheme.colors.textSecondary
             )
         }
     }
@@ -387,7 +389,7 @@ private fun GroupCard(
             .clip(RoundedCornerShape(22.dp))
             .border(
                 width = 1.dp,
-                color = Color.White,
+                color = GlimpseTheme.colors.surface,
                 shape = RoundedCornerShape(22.dp)
             )
             .clickable {
@@ -400,8 +402,8 @@ private fun GroupCard(
                 .background(
                     Brush.horizontalGradient(
                         listOf(
-                            Color(0xFFE5F0F5),
-                            Color(0xFFE8F0E8)
+                            GlimpseTheme.colors.surfaceSunken,
+                            GlimpseTheme.colors.surfaceSunken
                         )
                     )
                 )
@@ -417,7 +419,7 @@ private fun GroupCard(
                 modifier = Modifier
                     .size(50.dp)
                     .clip(CircleShape)
-                    .background(Color.White),
+                    .background(GlimpseTheme.colors.surface),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -439,7 +441,7 @@ private fun GroupCard(
                     text = group.name,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = GlimpseTheme.colors.textPrimary
                 )
 
                 Spacer(
@@ -451,7 +453,7 @@ private fun GroupCard(
                         if (memberCount == 1) "member" else "members"
                     }",
                     fontSize = 14.sp,
-                    color = TextSecondary
+                    color = GlimpseTheme.colors.textSecondary
                 )
 
                 if (!locationName.isNullOrBlank()) {
@@ -476,7 +478,7 @@ private fun GroupCard(
                         Text(
                             text = locationName,
                             fontSize = 13.sp,
-                            color = TextSecondary,
+                            color = GlimpseTheme.colors.textSecondary,
                             maxLines = 1
                         )
                     }
@@ -496,13 +498,13 @@ private fun GroupCard(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(CircleShape)
-                    .background(Color.White.copy(alpha = 0.9f)),
+                    .background(GlimpseTheme.colors.surface.copy(alpha = 0.9f)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Default.ArrowForwardIos,
                     contentDescription = "Open group",
-                    tint = TextPrimary,
+                    tint = GlimpseTheme.colors.textPrimary,
                     modifier = Modifier.size(16.dp)
                 )
             }
@@ -530,10 +532,10 @@ private fun MemberAvatarPreview(
                     .clip(CircleShape)
                     .border(
                         width = 2.dp,
-                        color = Color.White,
+                        color = GlimpseTheme.colors.surface,
                         shape = CircleShape
                     )
-                    .background(Color(0xFFE8EDF0)),
+                    .background(GlimpseTheme.colors.surfaceSunken),
                 contentAlignment = Alignment.Center
             ) {
                 if (member.profilePhotoUrl.isNotBlank()) {
@@ -549,7 +551,7 @@ private fun MemberAvatarPreview(
                     Icon(
                         imageVector = Icons.Default.Person,
                         contentDescription = member.name,
-                        tint = TextSecondary,
+                        tint = GlimpseTheme.colors.textSecondary,
                         modifier = Modifier.size(18.dp)
                     )
                 }
@@ -564,10 +566,10 @@ private fun MemberAvatarPreview(
                     .padding(start = 4.dp)
                     .size(34.dp)
                     .clip(CircleShape)
-                    .background(Color.White)
+                    .background(GlimpseTheme.colors.surface)
                     .border(
                         width = 2.dp,
-                        color = Color.White,
+                        color = GlimpseTheme.colors.surface,
                         shape = CircleShape
                     ),
                 contentAlignment = Alignment.Center
@@ -608,7 +610,7 @@ private fun EmptyGroupsState(
             Icon(
                 imageVector = Icons.Default.Groups,
                 contentDescription = null,
-                tint = Color.White,
+                tint = GlimpseTheme.colors.onAccent,
                 modifier = Modifier.size(42.dp)
             )
         }
@@ -621,7 +623,7 @@ private fun EmptyGroupsState(
             text = "Create your first group",
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
-            color = TextPrimary,
+            color = GlimpseTheme.colors.textPrimary,
             textAlign = TextAlign.Center
         )
 
@@ -633,7 +635,7 @@ private fun EmptyGroupsState(
             text = "Organize your GLIMPSE connections\ninto groups.",
             fontSize = 15.sp,
             lineHeight = 21.sp,
-            color = TextSecondary,
+            color = GlimpseTheme.colors.textSecondary,
             textAlign = TextAlign.Center
         )
 
@@ -645,10 +647,10 @@ private fun EmptyGroupsState(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(22.dp))
-                .background(Color.White)
+                .background(GlimpseTheme.colors.surface)
                 .border(
                     width = 1.dp,
-                    color = Color(0xFFE5E9EC),
+                    color = GlimpseTheme.colors.surfaceSunken,
                     shape = RoundedCornerShape(22.dp)
                 )
                 .padding(18.dp),
@@ -690,7 +692,7 @@ private fun EmptyGroupsState(
             ) {
                 Text(
                     text = "Create group",
-                    color = Color.White,
+                    color = GlimpseTheme.colors.onAccent,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -704,14 +706,14 @@ private fun EmptyGroupsState(
                         .size(36.dp)
                         .clip(CircleShape)
                         .background(
-                            Color.White.copy(alpha = 0.18f)
+                            GlimpseTheme.colors.surface.copy(alpha = 0.18f)
                         ),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.ArrowForwardIos,
                         contentDescription = null,
-                        tint = Color.White,
+                        tint = GlimpseTheme.colors.onAccent,
                         modifier = Modifier.size(15.dp)
                     )
                 }
@@ -732,7 +734,7 @@ private fun FeatureRow(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(Color(0xFFEAF5FC)),
+                .background(GlimpseTheme.colors.surfaceSunken),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -750,7 +752,7 @@ private fun FeatureRow(
         Text(
             text = text,
             fontSize = 14.sp,
-            color = TextPrimary
+            color = GlimpseTheme.colors.textPrimary
         )
     }
 }

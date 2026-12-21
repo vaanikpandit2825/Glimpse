@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.Composable
 import android.util.Log
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -106,7 +108,7 @@ fun EditProfileScreen(
     Column(
         modifier=Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F7FA))
+            .background(GlimpseTheme.colors.canvas)
     ) {
         Row(
             modifier= Modifier
@@ -172,12 +174,12 @@ fun EditProfileScreen(
                                 )
                             )
                         }
-                        .background(Color(0xFFE8EEF5)),
+                        .background(GlimpseTheme.colors.surfaceSunken),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = "Add Photo",
-                        color = OceanBlue,
+                        color = GlimpseTheme.colors.accent,
                         fontSize = 13.sp
                     )
                 }
@@ -196,7 +198,7 @@ fun EditProfileScreen(
             ) {
                 Text(
                     text = "Change Photo",
-                    color = OceanBlue
+                    color = GlimpseTheme.colors.accent
                 )
             }
             Spacer(modifier = Modifier.height(8.dp))

@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,8 +33,9 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.glimpse.model.GroupMember
 
-private val GlimpseBlue = Color(0xFF0077BE)
+private val GlimpseBlue: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
 @Composable
 fun MemberProfileScreen(
     member: GroupMember,
@@ -41,7 +44,7 @@ fun MemberProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(GlimpseTheme.colors.surface)
     ) {
 
         // Top bar
@@ -97,7 +100,7 @@ fun MemberProfileScreen(
                             .firstOrNull()
                             ?.uppercase()
                             ?: "?",
-                        color = Color.White,
+                        color = GlimpseTheme.colors.onAccent,
                         style = MaterialTheme.typography.displaySmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -117,7 +120,7 @@ fun MemberProfileScreen(
             Text(
                 text = "GLIMPSE Member",
                 style = MaterialTheme.typography.bodyMedium,
-                color = Color.Gray
+                color = GlimpseTheme.colors.textSecondary
             )
         }
 
@@ -157,7 +160,7 @@ private fun ProfileInfoCard(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFFF7F9FB))
+            .background(GlimpseTheme.colors.canvas)
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -165,7 +168,7 @@ private fun ProfileInfoCard(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(Color.White),
+                .background(GlimpseTheme.colors.surface),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -182,7 +185,7 @@ private fun ProfileInfoCard(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium,
-                color = Color.Gray
+                color = GlimpseTheme.colors.textSecondary
             )
 
             Spacer(modifier = Modifier.height(2.dp))

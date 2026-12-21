@@ -1,5 +1,6 @@
 package com.example.glimpse.ui
 
+import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -22,31 +23,31 @@ fun OnboardingScreen1(){
         modifier = Modifier.fillMaxSize().background(Color(0xFF050816))
     ){
         PresenceOrb(
-            color = Color(0xFFFF8FAB),
+            color = GlimpseTheme.colors.accent,
             x=80.dp,
             y=250.dp,
             pulseDuration=1500
         )
         PresenceOrb(
-            color = Color(0xFFFFD6A5),
+            color = GlimpseTheme.colors.accentSoft,
             x=180.dp,
             y=420.dp,
             pulseDuration=3000
         )
         PresenceOrb(
-            color = Color(0xFFB8A1FF),
+            color = GlimpseTheme.colors.accent,
             x=50.dp,
             y=600.dp,
             pulseDuration=2200
         )
             PresenceOrb(
-            color = Color(0xFF8ECAE6),
+            color = GlimpseTheme.colors.accent,
             x=260.dp,
             y=650.dp,
             pulseDuration=1800
         )
         PresenceOrb(
-            color = Color(0xFFF4F7FF),
+            color = GlimpseTheme.colors.canvas,
             x=280.dp,
             y=120.dp,
             pulseDuration = 2700

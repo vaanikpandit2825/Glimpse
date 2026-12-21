@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,11 +51,11 @@ import com.example.glimpse.groups.GroupsViewModel
 import com.google.firebase.auth.FirebaseAuth
 import java.util.UUID
 
-private val GlimpseBlue = Color(0xFF0077BE)
-private val Background = Color(0xFFF7F9FA)
-private val TextPrimary = Color(0xFF17202A)
-private val TextSecondary = Color(0xFF6F7D89)
+private val GlimpseBlue: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val Background: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
 @Composable
 fun CreateGroupScreen(
     onBack: () -> Unit,
@@ -124,7 +126,7 @@ fun CreateGroupScreen(
                     modifier = Modifier
                         .size(44.dp)
                         .clip(RoundedCornerShape(22.dp))
-                        .background(Color.White)
+                        .background(GlimpseTheme.colors.surface)
                         .clickable {
                             onBack()
                         },
@@ -133,7 +135,7 @@ fun CreateGroupScreen(
                     Icon(
                         imageVector = Icons.Default.ArrowBack,
                         contentDescription = "Back",
-                        tint = TextPrimary,
+                        tint = GlimpseTheme.colors.textPrimary,
                         modifier = Modifier.size(21.dp)
                     )
                 }
@@ -146,7 +148,7 @@ fun CreateGroupScreen(
                     text = "Create group",
                     fontSize = 25.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = GlimpseTheme.colors.textPrimary
                 )
             }
 
@@ -157,7 +159,7 @@ fun CreateGroupScreen(
                     text = "Group name",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium,
-                    color = TextSecondary
+                    color = GlimpseTheme.colors.textSecondary
                 )
 
                 Spacer(
@@ -174,7 +176,7 @@ fun CreateGroupScreen(
                     placeholder = {
                         Text(
                             text = "Group name",
-                            color = TextSecondary.copy(alpha = 0.55f)
+                            color = GlimpseTheme.colors.textSecondary.copy(alpha = 0.55f)
                         )
                     },
                     singleLine = true,
@@ -189,7 +191,7 @@ fun CreateGroupScreen(
                     text = "Type",
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary
+                    color = GlimpseTheme.colors.textPrimary
                 )
 
                 Spacer(
@@ -262,7 +264,7 @@ fun CreateGroupScreen(
 
                     Text(
                         text = errorMessage ?: "",
-                        color = Color(0xFFD32F2F),
+                        color = GlimpseTheme.colors.safety,
                         fontSize = 13.sp
                     )
                 }
@@ -283,7 +285,7 @@ fun CreateGroupScreen(
                         if (groupName.trim().isNotEmpty() && !isCreating) {
                             GlimpseBlue
                         } else {
-                            Color(0xFFB8C7D1)
+                            GlimpseTheme.colors.hairlineStrong
                         }
                     )
                     .clickable(
@@ -328,7 +330,7 @@ fun CreateGroupScreen(
             ) {
                 if (isCreating) {
                     CircularProgressIndicator(
-                        color = Color.White,
+                        color = GlimpseTheme.colors.onAccent,
                         modifier = Modifier.size(23.dp),
                         strokeWidth = 2.5.dp
                     )
@@ -338,7 +340,7 @@ fun CreateGroupScreen(
                     ) {
                         Text(
                             text = "Create group",
-                            color = Color.White,
+                            color = GlimpseTheme.colors.onAccent,
                             fontSize = 16.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -352,14 +354,14 @@ fun CreateGroupScreen(
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(19.dp))
                                 .background(
-                                    Color.White.copy(alpha = 0.18f)
+                                    GlimpseTheme.colors.surface.copy(alpha = 0.18f)
                                 ),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.Default.ArrowForwardIos,
                                 contentDescription = null,
-                                tint = Color.White,
+                                tint = GlimpseTheme.colors.onAccent,
                                 modifier = Modifier.size(15.dp)
                             )
                         }
@@ -388,9 +390,9 @@ private fun GroupTypeCard(
             .clip(RoundedCornerShape(18.dp))
             .background(
                 if (selected) {
-                    Color(0xFFE5F2FC)
+                    GlimpseTheme.colors.accentSoft
                 } else {
-                    Color.White.copy(alpha = 0.7f)
+                    GlimpseTheme.colors.surface.copy(alpha = 0.7f)
                 }
             )
             .border(
@@ -398,7 +400,7 @@ private fun GroupTypeCard(
                 color = if (selected) {
                     GlimpseBlue
                 } else {
-                    Color(0xFFE4E9ED)
+                    GlimpseTheme.colors.surfaceSunken
                 },
                 shape = RoundedCornerShape(18.dp)
             )
@@ -417,7 +419,7 @@ private fun GroupTypeCard(
                 tint = if (selected) {
                     GlimpseBlue
                 } else {
-                    Color(0xFF45627D)
+                    GlimpseTheme.colors.accent
                 },
                 modifier = Modifier.size(25.dp)
             )
@@ -434,7 +436,7 @@ private fun GroupTypeCard(
                 } else {
                     FontWeight.Medium
                 },
-                color = TextPrimary,
+                color = GlimpseTheme.colors.textPrimary,
                 textAlign = TextAlign.Center
             )
         }

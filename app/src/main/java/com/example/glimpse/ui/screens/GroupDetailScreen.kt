@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -62,12 +64,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material.icons.rounded.Security
 
-private val GlimpseBlue = Color(0xFF0077BE)
-private val Background = Color(0xFFF7F9FA)
-private val TextPrimary = Color(0xFF17202A)
-private val TextSecondary = Color(0xFF71808A)
-private val CardBorder = Color(0xFFE5EAEE)
+private val GlimpseBlue: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val Background: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val CardBorder: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.hairline
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GroupDetailScreen(
@@ -198,7 +201,7 @@ fun GroupDetailScreen(
                 ) {
                     Text(
                         text = errorMessage,
-                        color = Color(0xFFD32F2F),
+                        color = GlimpseTheme.colors.safety,
                         fontSize = 14.sp
                     )
                 }
@@ -228,7 +231,7 @@ fun GroupDetailScreen(
                                 text = "Members",
                                 fontSize = 20.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = TextPrimary
+                                color = GlimpseTheme.colors.textPrimary
                             )
 
                             Spacer(
@@ -238,7 +241,7 @@ fun GroupDetailScreen(
                             Text(
                                 text = "${members.size} people in this group",
                                 fontSize = 12.sp,
-                                color = TextSecondary
+                                color = GlimpseTheme.colors.textSecondary
                             )
                         }
                     }
@@ -356,7 +359,7 @@ fun GroupDetailScreen(
                         } else {
                             "Remove"
                         },
-                        color = Color(0xFFD32F2F)
+                        color = GlimpseTheme.colors.safety
                     )
                 }
             },
@@ -418,7 +421,7 @@ fun GroupDetailScreen(
                         } else {
                             "Leave"
                         },
-                        color = Color(0xFFD32F2F)
+                        color = GlimpseTheme.colors.safety
                     )
                 }
             },
@@ -477,7 +480,7 @@ fun GroupDetailScreen(
                         } else {
                             "Delete"
                         },
-                        color = Color(0xFFD32F2F)
+                        color = GlimpseTheme.colors.safety
                     )
                 }
             },
@@ -509,7 +512,7 @@ private fun RemoveMemberSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color.White
+        containerColor = GlimpseTheme.colors.surface
     ) {
         Column(
             modifier = Modifier
@@ -524,7 +527,7 @@ private fun RemoveMemberSheet(
                 text = "Remove member",
                 fontSize = 21.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = GlimpseTheme.colors.textPrimary
             )
 
             Spacer(
@@ -534,7 +537,7 @@ private fun RemoveMemberSheet(
             Text(
                 text = "Choose someone to remove from this group.",
                 fontSize = 13.sp,
-                color = TextSecondary
+                color = GlimpseTheme.colors.textSecondary
             )
 
             Spacer(
@@ -545,7 +548,7 @@ private fun RemoveMemberSheet(
                 Text(
                     text = "There are no other members to remove.",
                     fontSize = 14.sp,
-                    color = TextSecondary,
+                    color = GlimpseTheme.colors.textSecondary,
                     modifier = Modifier.padding(
                         vertical = 20.dp
                     )
@@ -573,7 +576,7 @@ private fun RemoveMemberItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFFF7F9FA))
+            .background(GlimpseTheme.colors.canvas)
             .padding(
                 horizontal = 14.dp,
                 vertical = 12.dp
@@ -598,7 +601,7 @@ private fun RemoveMemberItem(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFE1F0FA)),
+                        .background(GlimpseTheme.colors.accentSoft),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -624,7 +627,7 @@ private fun RemoveMemberItem(
                 .padding(vertical = 10.dp),
             fontSize = 15.sp,
             fontWeight = FontWeight.SemiBold,
-            color = TextPrimary
+            color = GlimpseTheme.colors.textPrimary
         )
     }
 
@@ -649,7 +652,7 @@ private fun GroupOptionsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color.White
+        containerColor = GlimpseTheme.colors.surface
     ) {
         Column(
             modifier = Modifier
@@ -664,7 +667,7 @@ private fun GroupOptionsSheet(
                 text = "Group options",
                 fontSize = 21.sp,
                 fontWeight = FontWeight.Bold,
-                color = TextPrimary
+                color = GlimpseTheme.colors.textPrimary
             )
 
             Spacer(
@@ -727,9 +730,9 @@ private fun GroupOptionItem(
             .clip(RoundedCornerShape(16.dp))
             .background(
                 if (destructive) {
-                    Color(0xFFFFF5F5)
+                    GlimpseTheme.colors.canvas
                 } else {
-                    Color(0xFFF7F9FA)
+                    GlimpseTheme.colors.canvas
                 }
             )
             .clickable(onClick = onClick)
@@ -747,7 +750,7 @@ private fun GroupOptionItem(
                 imageVector = icon,
                 contentDescription = title,
                 tint = if (destructive) {
-                    Color(0xFFD32F2F)
+                    GlimpseTheme.colors.safety
                 } else {
                     GlimpseBlue
                 }
@@ -766,9 +769,9 @@ private fun GroupOptionItem(
             fontSize = 15.sp,
             fontWeight = FontWeight.Medium,
             color = if (destructive) {
-                Color(0xFFD32F2F)
+                GlimpseTheme.colors.safety
             } else {
-                TextPrimary
+                GlimpseTheme.colors.textPrimary
             }
         )
     }
@@ -794,7 +797,7 @@ private fun GroupTopBar(
             Icon(
                 imageVector = Icons.Rounded.ArrowBack,
                 contentDescription = "Back",
-                tint = TextPrimary
+                tint = GlimpseTheme.colors.textPrimary
             )
         }
 
@@ -805,7 +808,7 @@ private fun GroupTopBar(
                 text = group?.name ?: "Group",
                 fontSize = 19.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = TextPrimary,
+                color = GlimpseTheme.colors.textPrimary,
                 maxLines = 1
             )
 
@@ -825,7 +828,7 @@ private fun GroupTopBar(
             Icon(
                 imageVector = Icons.Rounded.MoreVert,
                 contentDescription = "Group options",
-                tint = TextPrimary
+                tint = GlimpseTheme.colors.textPrimary
             )
         }
     }
@@ -840,7 +843,7 @@ private fun GroupOverview(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
-            .background(Color.White)
+            .background(GlimpseTheme.colors.surface)
             .border(
                 width = 1.dp,
                 color = CardBorder,
@@ -855,7 +858,7 @@ private fun GroupOverview(
                 modifier = Modifier
                     .size(70.dp)
                     .clip(RoundedCornerShape(21.dp))
-                    .background(Color(0xFFE5F2FC)),
+                    .background(GlimpseTheme.colors.accentSoft),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -877,7 +880,7 @@ private fun GroupOverview(
                     text = group.name,
                     fontSize = 23.sp,
                     fontWeight = FontWeight.Bold,
-                    color = TextPrimary
+                    color = GlimpseTheme.colors.textPrimary
                 )
 
                 Spacer(
@@ -914,13 +917,13 @@ private fun GroupOverview(
                     text = "${members.size} members",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary
+                    color = GlimpseTheme.colors.textPrimary
                 )
 
                 Text(
                     text = "Your GLIMPSE circle",
                     fontSize = 11.sp,
-                    color = TextSecondary
+                    color = GlimpseTheme.colors.textSecondary
                 )
             }
         }
@@ -948,10 +951,10 @@ private fun MemberAvatarStack(
                     )
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(Color.White)
+                    .background(GlimpseTheme.colors.surface)
                     .border(
                         width = 2.dp,
-                        color = Color.White,
+                        color = GlimpseTheme.colors.surface,
                         shape = CircleShape
                     )
             ) {
@@ -968,7 +971,7 @@ private fun MemberAvatarStack(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color(0xFFE1F0FA)),
+                                .background(GlimpseTheme.colors.accentSoft),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -988,7 +991,7 @@ private fun MemberAvatarStack(
                         .padding(start = 2.dp)
                         .size(38.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFEAF3F8)),
+                        .background(GlimpseTheme.colors.canvas),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
@@ -1011,7 +1014,7 @@ private fun MemberAvatarStack(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(17.dp))
-                .background(Color.White)
+                .background(GlimpseTheme.colors.surface)
                 .border(
                     width = 1.dp,
                     color = CardBorder,
@@ -1037,7 +1040,7 @@ private fun MemberAvatarStack(
                     modifier = Modifier
                         .size(50.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFE1F0FA)),
+                        .background(GlimpseTheme.colors.accentSoft),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -1062,7 +1065,7 @@ private fun MemberAvatarStack(
                     },
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = TextPrimary
+                    color = GlimpseTheme.colors.textPrimary
                 )
 
                 Spacer(
@@ -1079,7 +1082,7 @@ private fun MemberAvatarStack(
                     color = if (isCreator) {
                         GlimpseBlue
                     } else {
-                        TextSecondary
+                        GlimpseTheme.colors.textSecondary
                     }
                 )
             }
@@ -1088,7 +1091,7 @@ private fun MemberAvatarStack(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFE5F2FC))
+                        .background(GlimpseTheme.colors.accentSoft)
                         .padding(
                             horizontal = 8.dp,
                             vertical = 5.dp

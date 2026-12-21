@@ -1,5 +1,6 @@
 package com.example.glimpse.journey
 
+import com.example.glimpse.firebase.ServerClock
 import android.content.Context
 import android.location.Location
 import com.example.glimpse.Location.LocationSharingService
@@ -56,7 +57,7 @@ object JourneyEngine {
                 overdueReported = p.getBoolean("overdue", false)
             )
             // A journey older than a day past its deadline is abandoned, not resumed.
-            if (System.currentTimeMillis() - j.expectedBy > 24 * 3_600_000L) {
+            if (ServerClock.now() - j.expectedBy > 24 * 3_600_000L) {
                 clear(context)
                 return
             }
@@ -84,7 +85,7 @@ object JourneyEngine {
             finish(context, "arrived")
             return
         }
-        if (!journey.overdueReported && System.currentTimeMillis() > journey.expectedBy) {
+        if (!journey.overdueReported && ServerClock.now() > journey.expectedBy) {
             synchronized(this) {
                 val current = _active.value ?: return
                 if (current.overdueReported) return

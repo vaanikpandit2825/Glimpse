@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,13 +51,19 @@ import com.example.glimpse.places.PlaceSearchResult
 import kotlin.math.roundToInt
 import com.example.glimpse.model.SavedPlace
 
-private val GlimpseNavy = Color(0xFF14202B)
-private val GlimpseBlue = Color(0xFF0077BE)
-private val GlimpseBlueLight = Color(0xFFE8F4FB)
-private val GlimpseTextGray = Color(0xFF718096)
-private val GlimpseBackground = Color(0xFFFAFBFD)
-private val GlimpseBorder = Color(0xFFE6EDF1)
+private val GlimpseNavy: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+private val GlimpseBlue: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val GlimpseBlueLight: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surfaceSunken
+private val GlimpseTextGray: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val GlimpseBackground: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val GlimpseBorder: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.hairline
 @Composable
 fun PlaceDetailsScreen(
     place: PlaceSearchResult,
@@ -142,7 +150,7 @@ fun PlaceDetailsScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                color = Color.White
+                color = GlimpseTheme.colors.surface
             ) {
 
                 Row(
@@ -219,8 +227,8 @@ fun PlaceDetailsScreen(
                 singleLine = true,
                 shape = RoundedCornerShape(14.dp),
                 colors = TextFieldDefaults.colors(
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White,
+                    focusedContainerColor = GlimpseTheme.colors.surface,
+                    unfocusedContainerColor = GlimpseTheme.colors.surface,
                     focusedIndicatorColor = Color.Transparent,
                     unfocusedIndicatorColor = Color.Transparent
                 )
@@ -386,7 +394,7 @@ fun PlaceDetailsScreen(
                 Icon(
                     imageVector = Icons.Outlined.Check,
                     contentDescription = null,
-                    tint = Color.White,
+                    tint = GlimpseTheme.colors.onAccent,
                     modifier = Modifier.size(20.dp)
                 )
 
@@ -398,7 +406,7 @@ fun PlaceDetailsScreen(
                     text = if(existingPlace==null)"Save Place" else "Update Place",
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color.White
+                    color = GlimpseTheme.colors.onAccent
                 )
             }
         }
@@ -423,7 +431,7 @@ private fun CategoryItem(
         color = if (selected) {
             GlimpseBlueLight
         } else {
-            Color.White
+            GlimpseTheme.colors.surface
         }
     ) {
 

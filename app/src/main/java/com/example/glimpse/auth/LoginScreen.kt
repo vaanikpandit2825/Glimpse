@@ -1,5 +1,7 @@
 package com.example.glimpse.auth
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -56,20 +58,34 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 
-private val Primary = Color(0xFF005E97)
-private val PrimaryContainer = Color(0xFF0077BE)
-private val SecondaryContainer = Color(0xFF81C1FF)
-private val Background = Color(0xFFF7F9FF)
-private val Surface = Color(0xFFF7F9FF)
-private val SurfaceLowest = Color(0xFFFFFFFF)
-private val OnBackground = Color(0xFF151C24)
-private val Tertiary = Color(0xFF495B70)
-private val TertiaryDim = Color(0xFFB5C8E0)
+private val Primary: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val PrimaryContainer: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val SecondaryContainer: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val Background: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val Surface: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surface
+private val SurfaceLowest: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surface
+private val OnBackground: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+private val Tertiary: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val TertiaryDim: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
 @Composable
 fun LoginScreen(
     navController: NavController
 ) {
+    val c_OnBackground = OnBackground
+    val c_PrimaryContainer = PrimaryContainer
+    val c_SecondaryContainer = SecondaryContainer
+    val c_SurfaceLowest = SurfaceLowest
+    val c_Tertiary = Tertiary
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -150,21 +166,21 @@ fun LoginScreen(
                     )
 
                     drawCircle(
-                        color = PrimaryContainer.copy(alpha = 0.18f),
+                        color = c_PrimaryContainer.copy(alpha = 0.18f),
                         radius = 160.dp.toPx(),
                         center = center,
                         style = Stroke(width = 1.25.dp.toPx())
                     )
 
                     drawCircle(
-                        color = PrimaryContainer.copy(alpha = 0.10f),
+                        color = c_PrimaryContainer.copy(alpha = 0.10f),
                         radius = 110.dp.toPx(),
                         center = center,
                         style = Stroke(width = 1.dp.toPx())
                     )
 
                     drawCircle(
-                        color = PrimaryContainer.copy(alpha = 0.07f),
+                        color = c_PrimaryContainer.copy(alpha = 0.07f),
                         radius = 58.dp.toPx(),
                         center = center,
                         style = Stroke(width = 0.75.dp.toPx())
@@ -176,19 +192,19 @@ fun LoginScreen(
                     )
 
                     drawCircle(
-                        color = SecondaryContainer.copy(alpha = pingAlpha),
+                        color = c_SecondaryContainer.copy(alpha = pingAlpha),
                         radius = pingRadius.dp.toPx(),
                         center = alphaCenter
                     )
 
                     drawCircle(
-                        color = PrimaryContainer,
+                        color = c_PrimaryContainer,
                         radius = 6.dp.toPx(),
                         center = alphaCenter
                     )
 
                     drawCircle(
-                        color = Tertiary.copy(alpha = 0.72f),
+                        color = c_Tertiary.copy(alpha = 0.72f),
                         radius = 3.5.dp.toPx(),
                         center = Offset(
                             x = 184.dp.toPx(),
@@ -202,13 +218,13 @@ fun LoginScreen(
                     )
 
                     drawCircle(
-                        color = SurfaceLowest,
+                        color = c_SurfaceLowest,
                         radius = 5.dp.toPx(),
                         center = betaCenter
                     )
 
                     drawCircle(
-                        color = OnBackground,
+                        color = c_OnBackground,
                         radius = 2.5.dp.toPx(),
                         center = betaCenter
                     )
@@ -411,7 +427,7 @@ fun LoginScreen(
 
                             Text(
                                 text = errorMessage,
-                                color = Color(0xFFBA1A1A),
+                                color = GlimpseTheme.colors.safety,
                                 fontSize = 11.sp
                             )
                         }
@@ -480,7 +496,7 @@ fun LoginScreen(
                         ) {
                             Text(
                                 text = "Sign in  →",
-                                color = Color.White,
+                                color = GlimpseTheme.colors.onAccent,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )

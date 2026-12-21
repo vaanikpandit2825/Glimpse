@@ -1,5 +1,7 @@
 package com.example.glimpse.auth
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -66,18 +68,30 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 
 private object GlimpseColors {
-    val Background = Color(0xFFF7F9FF)
-    val OnBackground = Color(0xFF151C24)
-    val OnSurface = Color(0xFF151C24)
-    val Tertiary = Color(0xFF495B70)
-    val PrimaryContainer = Color(0xFF0077BE)
-    val Primary = Color(0xFF005E97)
-    val OutlineVariant = Color(0xFFC0C7D2)
-    val SurfaceContainerLowest = Color(0xFFFFFFFF)
-    val SurfaceContainerLow = Color(0xFFEDF4FF)
-    val SurfaceContainer = Color(0xFFE8EEF9)
-    val OnPrimary = Color.White
-    val Error = Color(0xFFBA1A1A)
+    val Background
+        @Composable get() = GlimpseTheme.colors.canvas
+    val OnBackground
+        @Composable get() = GlimpseTheme.colors.textPrimary
+    val OnSurface
+        @Composable get() = GlimpseTheme.colors.textPrimary
+    val Tertiary
+        @Composable get() = GlimpseTheme.colors.accent
+    val PrimaryContainer
+        @Composable get() = GlimpseTheme.colors.accent
+    val Primary
+        @Composable get() = GlimpseTheme.colors.accent
+    val OutlineVariant
+        @Composable get() = GlimpseTheme.colors.hairlineStrong
+    val SurfaceContainerLowest
+        @Composable get() = GlimpseTheme.colors.surface
+    val SurfaceContainerLow
+        @Composable get() = GlimpseTheme.colors.surface
+    val SurfaceContainer
+        @Composable get() = GlimpseTheme.colors.surface
+    val OnPrimary
+        @Composable get() = GlimpseTheme.colors.surface
+    val Error
+        @Composable get() = GlimpseTheme.colors.safety
 }
 
 private val EpilogueFamily = FontFamily.Default
@@ -591,6 +605,11 @@ private fun GlimpseTextField(
 private fun LensBackgroundArt(
     modifier: Modifier = Modifier
 ) {
+    val c_GlimpseTheme_colors_surface = GlimpseTheme.colors.surface
+    val c_GlimpseColors_OnBackground = GlimpseColors.OnBackground
+    val c_GlimpseColors_Primary = GlimpseColors.Primary
+    val c_GlimpseColors_PrimaryContainer = GlimpseColors.PrimaryContainer
+    val c_GlimpseColors_Tertiary = GlimpseColors.Tertiary
     Box(modifier = modifier) {
 
         Box(
@@ -618,7 +637,7 @@ private fun LensBackgroundArt(
         ) {
 
             drawCircle(
-                color = GlimpseColors.PrimaryContainer.copy(
+                color = c_GlimpseColors_PrimaryContainer.copy(
                     alpha = 0.12f
                 ),
                 radius = 160.dp.toPx(),
@@ -632,7 +651,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.PrimaryContainer.copy(
+                color = c_GlimpseColors_PrimaryContainer.copy(
                     alpha = 0.16f
                 ),
                 radius = 115.dp.toPx(),
@@ -646,7 +665,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.PrimaryContainer.copy(
+                color = c_GlimpseColors_PrimaryContainer.copy(
                     alpha = 0.18f
                 ),
                 radius = 70.dp.toPx(),
@@ -667,7 +686,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.Tertiary.copy(
+                color = c_GlimpseColors_Tertiary.copy(
                     alpha = 0.45f
                 ),
                 radius = 4.5.dp.toPx(),
@@ -678,7 +697,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.Primary.copy(
+                color = c_GlimpseColors_Primary.copy(
                     alpha = 0.06f
                 ),
                 radius = 14.dp.toPx(),
@@ -689,7 +708,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.OnBackground,
+                color = c_GlimpseColors_OnBackground,
                 radius = 6.dp.toPx(),
                 center = Offset(
                     160.dp.toPx(),
@@ -698,7 +717,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = Color.White,
+                color = c_GlimpseTheme_colors_surface,
                 radius = 2.5.dp.toPx(),
                 center = Offset(
                     160.dp.toPx(),
@@ -707,7 +726,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.PrimaryContainer.copy(
+                color = c_GlimpseColors_PrimaryContainer.copy(
                     alpha = 0.12f
                 ),
                 radius = 18.dp.toPx(),
@@ -718,7 +737,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.PrimaryContainer,
+                color = c_GlimpseColors_PrimaryContainer,
                 radius = 8.dp.toPx(),
                 center = Offset(
                     245.dp.toPx(),
@@ -727,7 +746,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = Color.White,
+                color = c_GlimpseTheme_colors_surface,
                 radius = 3.dp.toPx(),
                 center = Offset(
                     245.dp.toPx(),
@@ -736,7 +755,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.Primary.copy(
+                color = c_GlimpseColors_Primary.copy(
                     alpha = 0.08f
                 ),
                 radius = 12.dp.toPx(),
@@ -747,7 +766,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.OnBackground.copy(
+                color = c_GlimpseColors_OnBackground.copy(
                     alpha = 0.85f
                 ),
                 radius = 5.dp.toPx(),

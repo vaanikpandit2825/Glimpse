@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.components
 
+import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -45,12 +46,12 @@ fun FriendRow(
             modifier = Modifier
                 .size(48.dp)
                 .clip(CircleShape)
-                .background(OceanBlue.copy(alpha = 0.15f)),
+                .background(GlimpseTheme.colors.accent.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 text = friend.name.first().toString(),
-                color = OceanBlue,
+                color = GlimpseTheme.colors.accent,
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -69,13 +70,13 @@ fun FriendRow(
             Text(
                 text = "Last seen ${friend.lastSeen} • ${friend.location}",
                 style = MaterialTheme.typography.bodySmall,
-                color = Color.Gray
+                color = GlimpseTheme.colors.textSecondary
             )
         }
         Icon(
             imageVector = Icons.Rounded.ChevronRight,
             contentDescription = null,
-            tint = OceanBlue
+            tint = GlimpseTheme.colors.accent
         )
     }
 }

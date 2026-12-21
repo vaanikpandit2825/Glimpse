@@ -159,6 +159,25 @@ async function run() {
     await check("others cannot clear my deadline", assertFails((async () => { await env.withSecurityRulesDisabled(async c => c.database(url).ref("activeJourneys/alice_j6").set(dl)); await db("mallory").ref("activeJourneys/alice_j6").remove(); })()));
 
     await seed();
+    const sv = { ".sv": "timestamp" };
+    const reqBody = createdAt => ({ status: "pending", createdAt, senderSharing: { location: true, profile: true, locationHistory: false } });
+    await check("connection request stamped by the SERVER clock is accepted", assertSucceeds(db("alice").ref("connectionRequests/carol/alice").set(reqBody(sv))));
+    await check("request stamped by a phone clock 10 minutes slow is rejected (root cause of phone-only failures)", assertFails(db("alice").ref("connectionRequests/dave/alice").set(reqBody(Date.now() - 600000))));
+    await check("request stamped by a phone clock 2 minutes fast is rejected (root cause of phone-only failures)", assertFails(db("alice").ref("connectionRequests/erin/alice").set(reqBody(Date.now() + 120000))));
+    await check("location stamped by the SERVER clock is accepted", assertSucceeds(db("alice").ref("locations/alice").set({ latitude: 10, longitude: 20, timestamp: sv })));
+    await check("location stamped by a phone clock 2 minutes fast is rejected", assertFails(db("alice").ref("locations/alice").set({ latitude: 10, longitude: 20, timestamp: Date.now() + 120000 })));
+    await check("profile and GLIMPSE ID can be created for a repaired account", assertSucceeds((async () => {
+      await db("frank").ref("glimpseIds/ABCD2345").set("frank");
+      await db("frank").ref("profiles/frank").update({ name: "Frank", profilePhotoUrl: "" });
+      await db("frank").ref("profiles/frank/glimpseId").set("ABCD2345");
+    })()));
+    await check("a second ID cannot replace an existing one", assertFails((async () => {
+      await db("frank").ref("glimpseIds/WXYZ2345").set("frank");
+      await db("frank").ref("profiles/frank/glimpseId").set("WXYZ2345");
+    })()));
+    await check("one user cannot claim an ID for someone else", assertFails(db("mallory").ref("glimpseIds/QRST2345").set("frank")));
+
+    await seed();
     await check("user can file a report", assertSucceeds(db("bob").ref("reports/bob/r1").set({ reportedUid: "mallory", reason: "spam", createdAt: Date.now() })));
     await check("report cannot be read back by others", assertFails(db("mallory").ref("reports/bob/r1").get()));
     await check("report cannot be overwritten", assertFails(db("bob").ref("reports/bob/r1").set({ reportedUid: "x", reason: "y", createdAt: Date.now() })));

@@ -1,5 +1,8 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.Composable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -55,9 +58,8 @@ fun AddPersonScreen(
     val textColor = MaterialTheme.colorScheme.onSurface
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
     val outlineVariant = MaterialTheme.colorScheme.outline
-    val qrBackground = Color(0xFFE8EEF5)
-    val primaryContainer = Color(0xFF0077BE)
-
+    val qrBackground = GlimpseTheme.colors.canvas
+    val primaryContainer = GlimpseTheme.colors.accent
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -446,7 +448,7 @@ fun AddPersonScreen(
             onDismissRequest = {
                 showCodeSheet = false
             },
-            containerColor = Color.White,
+            containerColor = GlimpseTheme.colors.surface,
             shape = RoundedCornerShape(
                 topStart = 24.dp,
                 topEnd = 24.dp
@@ -458,7 +460,7 @@ fun AddPersonScreen(
                         .width(40.dp)
                         .height(4.dp)
                         .clip(RoundedCornerShape(50))
-                        .background(Color(0xFFD9DDE2))
+                        .background(GlimpseTheme.colors.surfaceSunken)
                 )
             }
         ) {
@@ -494,7 +496,7 @@ fun AddPersonScreen(
                         Text(
                             text = "×",
                             fontSize = 28.sp,
-                            color = Color(0xFF59636D)
+                            color = GlimpseTheme.colors.textSecondary
                         )
                     }
                 }
@@ -525,7 +527,7 @@ fun AddPersonScreen(
                     placeholder = {
                         Text(
                             text = "AB12CD34",
-                            color = Color(0xFF7C8792),
+                            color = GlimpseTheme.colors.textSecondary,
                             fontWeight = FontWeight.Medium
                         )
                     },
@@ -533,7 +535,7 @@ fun AddPersonScreen(
                         Text(
                             text = "${glimpseCode.length}/8",
                             fontSize = 11.sp,
-                            color = Color(0xFF7C8792)
+                            color = GlimpseTheme.colors.textSecondary
                         )
                     },
                     keyboardOptions = KeyboardOptions(
@@ -541,10 +543,10 @@ fun AddPersonScreen(
                     ),
                     shape = RoundedCornerShape(8.dp),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = OceanBlue,
-                        unfocusedBorderColor = Color(0xFF90CAF9),
-                        focusedContainerColor = Color.White,
-                        unfocusedContainerColor = Color.White
+                        focusedBorderColor = GlimpseTheme.colors.accent,
+                        unfocusedBorderColor = GlimpseTheme.colors.accent,
+                        focusedContainerColor = GlimpseTheme.colors.surface,
+                        unfocusedContainerColor = GlimpseTheme.colors.surface
                     )
                 )
 

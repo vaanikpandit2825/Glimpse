@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,8 +57,7 @@ fun SharingPermissionsScreen(
     senderSharing: SharingPermissions
 ) {
     val viewModel: ConnectionRequestViewModel = viewModel()
-    val primary = Color(0xFF0077BE)
-
+    val primary = GlimpseTheme.colors.accent
     var name by remember { mutableStateOf("") }
     var profilePhotoUrl by remember { mutableStateOf("") }
     var location by remember { mutableStateOf(false) }
@@ -137,7 +138,7 @@ fun SharingPermissionsScreen(
                         modifier = Modifier
                             .size(62.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFE1F0FA)),
+                            .background(GlimpseTheme.colors.accentSoft),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
@@ -466,7 +467,7 @@ private fun PermissionSwitchRow(
             onCheckedChange = onCheckedChange,
             modifier = Modifier.size(width = 44.dp, height = 28.dp),
             colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
+                checkedThumbColor = GlimpseTheme.colors.onAccent,
                 checkedTrackColor = primary
             )
         )

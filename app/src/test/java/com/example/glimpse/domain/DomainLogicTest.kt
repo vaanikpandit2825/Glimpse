@@ -154,4 +154,30 @@ class DomainLogicTest {
         )
         assertTrue(TimelineBuilder.build(pts, emptyList()).isEmpty())
     }
+
+    @Test fun serverClockAppliesOffsetBothWays() {
+        // Phone clock 10 minutes slow: the server is ahead, so the offset is positive.
+        assertEquals(1_600_000L, com.example.glimpse.firebase.ServerClock.applyOffset(1_000_000L, 600_000L))
+        // Phone clock 2 minutes fast: negative offset brings it back.
+        assertEquals(880_000L, com.example.glimpse.firebase.ServerClock.applyOffset(1_000_000L, -120_000L))
+    }
+
+    @Test fun freshnessBuckets() {
+        assertEquals(Freshness.UNKNOWN, Freshness.of(null))
+        assertEquals(Freshness.UNKNOWN, Freshness.of(-5))
+        assertEquals(Freshness.LIVE, Freshness.of(90_000))
+        assertEquals(Freshness.RECENT, Freshness.of(10 * 60_000L))
+        assertEquals(Freshness.STALE, Freshness.of(40 * 60_000L))
+        assertEquals("Live", Freshness.label(30_000))
+        assertEquals("10 min ago", Freshness.label(10 * 60_000L))
+        assertEquals("3 h ago", Freshness.label(3 * 3_600_000L))
+        assertEquals("2 d ago", Freshness.label(2 * 86_400_000L))
+        assertEquals("No location", Freshness.label(null))
+    }
+
+    @Test fun initialsFallbacks() {
+        assertEquals("AS", com.example.glimpse.ui.designsystem.initialsOf("asha  sharma kumar"))
+        assertEquals("V", com.example.glimpse.ui.designsystem.initialsOf("vaanik"))
+        assertEquals("?", com.example.glimpse.ui.designsystem.initialsOf("   "))
+    }
 }

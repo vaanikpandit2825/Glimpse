@@ -1,72 +1,80 @@
 package com.example.glimpse.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 
-private val DarkColorScheme = darkColorScheme(
-    primary = OceanBlue,
-    secondary = OceanBlueDark,
-    tertiary = Error,
+private fun GlimpseColors.toMaterial(): ColorScheme {
+    val base = if (isDark) darkColorScheme() else lightColorScheme()
+    return base.copy(
+        primary = accent,
+        onPrimary = onAccent,
+        primaryContainer = accentSoft,
+        onPrimaryContainer = onAccentSoft,
+        secondary = accent,
+        onSecondary = onAccent,
+        secondaryContainer = surfaceSunken,
+        onSecondaryContainer = textPrimary,
+        tertiary = safety,
+        onTertiary = onSafety,
+        tertiaryContainer = safetySoft,
+        onTertiaryContainer = onSafetySoft,
+        error = safety,
+        onError = onSafety,
+        errorContainer = safetySoft,
+        onErrorContainer = onSafetySoft,
+        background = canvas,
+        onBackground = textPrimary,
+        surface = surface,
+        onSurface = textPrimary,
+        surfaceVariant = surfaceSunken,
+        onSurfaceVariant = textSecondary,
+        surfaceTint = Color.Transparent,
+        outline = hairlineStrong,
+        outlineVariant = hairline,
+        scrim = Color.Black,
+        inverseSurface = textPrimary,
+        inverseOnSurface = canvas,
+        inversePrimary = accent,
+        surfaceBright = surface,
+        surfaceDim = canvas,
+        surfaceContainerLowest = surface,
+        surfaceContainerLow = surface,
+        surfaceContainer = surface,
+        surfaceContainerHigh = surfaceOverlay,
+        surfaceContainerHighest = surfaceOverlay,
+    )
+}
 
-    background = Color(0xFF121212),
-    surface = Color(0xFF1E1E1E),
-
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-
-    onBackground = Color.White,
-    onSurface = Color.White
-)
-
-private val LightColorScheme = lightColorScheme(
-    primary = OceanBlue,
-    secondary = OceanBlueDark,
-    tertiary = Error,
-
-    background = Background,
-    surface = Surface,
-
-    onPrimary = Color.White,
-    onSecondary = Color.White,
-    onTertiary = Color.White,
-
-    onBackground = TextPrimary,
-    onSurface = TextPrimary
-)
-
+/** Entry point for the app theme, plus [GlimpseTheme.colors] for the semantic palette. */
 @Composable
 fun GlimpseTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false, // Disable dynamic colors for consistent branding
+    @Suppress("UNUSED_PARAMETER") dynamicColor: Boolean = false, // always off: consistent brand
     content: @Composable () -> Unit
 ) {
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-            val context = LocalContext.current
-            if (darkTheme) {
-                dynamicDarkColorScheme(context)
-            } else {
-                dynamicLightColorScheme(context)
-            }
-        }
-
-        darkTheme -> DarkColorScheme
-        else -> LightColorScheme
+    val glimpseColors = if (darkTheme) DarkGlimpseColors else LightGlimpseColors
+    val scheme = remember(glimpseColors) { glimpseColors.toMaterial() }
+    CompositionLocalProvider(LocalGlimpseColors provides glimpseColors) {
+        MaterialTheme(
+            colorScheme = scheme,
+            typography = Typography,
+            shapes = Shapes,
+            content = content
+        )
     }
+}
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        shapes = Shapes,
-        content = content
-    )
+object GlimpseTheme {
+    val colors: GlimpseColors
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalGlimpseColors.current
 }

@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import android.graphics.Camera
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,12 +53,17 @@ import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
 
-private val GlimpseNavy = Color(0xFF14202B)
-private val GlimpseBlue = Color(0xFF0077BE)
-private val GlimpseBlueLight = Color(0xFFE8F4FB)
-private val GlimpseTextGray = Color(0xFF718096)
-private val GlimpseBackground = Color(0xFFFAFBFD)
+private val GlimpseNavy: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+private val GlimpseBlue: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val GlimpseBlueLight: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surfaceSunken
+private val GlimpseTextGray: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val GlimpseBackground: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
 @Composable
 fun ConfirmPlaceScreen(
     place: PlaceSearchResult,
@@ -112,7 +119,7 @@ fun ConfirmPlaceScreen(
                 )
                 .fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            color= Color.White.copy(alpha = 0.96f),
+            color= GlimpseTheme.colors.surface.copy(alpha = 0.96f),
             shadowElevation = 4.dp
         ) {
             Row(
@@ -163,7 +170,7 @@ fun ConfirmPlaceScreen(
                 .align(Alignment.CenterEnd)
                 .padding(end = 16.dp),
             shape = CircleShape,
-            color = Color.White,
+            color = GlimpseTheme.colors.surface,
             shadowElevation = 5.dp
         ) {
 
@@ -218,7 +225,7 @@ fun ConfirmPlaceScreen(
                             .height(4.dp)
                             .clip(CircleShape)
                             .background(
-                                Color(0xFFD2D9DE)
+                                GlimpseTheme.colors.surfaceSunken
                             )
                     )
 
@@ -299,7 +306,7 @@ fun ConfirmPlaceScreen(
                                 text = "Use this location  →",
                                 fontSize = 15.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White
+                                color = GlimpseTheme.colors.onAccent
                             )
                         }
                     }

@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.Composable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -82,9 +84,9 @@ fun SosCallScreen(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xFF1D1830),
-                            Color(0xFF10121D),
-                            Color(0xFF10121D)
+                            GlimpseTheme.colors.textPrimary,
+                            GlimpseTheme.colors.textPrimary,
+                            GlimpseTheme.colors.textPrimary
                         )
                     )
                 )
@@ -94,7 +96,7 @@ fun SosCallScreen(
         ) {
             Text(
                 text = "GLIMPSE EMERGENCY",
-                color = Color(0xFFF87171),
+                color = GlimpseTheme.colors.safety,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp
@@ -102,7 +104,7 @@ fun SosCallScreen(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Secure in-app voice call",
-                color = Color(0xFFB8B6C9),
+                color = GlimpseTheme.colors.hairlineStrong,
                 fontSize = 13.sp
             )
             Spacer(Modifier.weight(1f))
@@ -110,7 +112,7 @@ fun SosCallScreen(
                 modifier = Modifier
                     .size(148.dp)
                     .background(
-                        Color(0xFF8B5CF6).copy(alpha = 0.10f),
+                        GlimpseTheme.colors.accent.copy(alpha = 0.10f),
                         CircleShape
                     ),
                 contentAlignment = Alignment.Center
@@ -119,7 +121,7 @@ fun SosCallScreen(
                     modifier = Modifier
                         .size(120.dp)
                         .background(
-                            Color(0xFF8B5CF6).copy(alpha = 0.18f),
+                            GlimpseTheme.colors.accent.copy(alpha = 0.18f),
                             CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -127,7 +129,7 @@ fun SosCallScreen(
                     Icon(
                         imageVector = Icons.Default.Person,
                         contentDescription = "Emergency contact",
-                        tint = Color(0xFFC4B5FD),
+                        tint = GlimpseTheme.colors.accentSoft,
                         modifier = Modifier.size(64.dp)
                     )
                 }
@@ -135,7 +137,7 @@ fun SosCallScreen(
             Spacer(Modifier.height(24.dp))
             Text(
                 text = contactName.ifBlank { "Emergency contact" },
-                color = Color.White,
+                color = GlimpseTheme.colors.onAccent,
                 fontSize = 27.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
@@ -144,9 +146,9 @@ fun SosCallScreen(
             Text(
                 text = statusText,
                 color = if (callState == SosCallUiState.CONNECTED) {
-                    Color(0xFF4ADE80)
+                    GlimpseTheme.colors.live
                 } else {
-                    Color(0xFFC4B5FD)
+                    GlimpseTheme.colors.accentSoft
                 },
                 fontSize = 17.sp,
                 textAlign = TextAlign.Center
@@ -161,13 +163,13 @@ fun SosCallScreen(
                     modifier = Modifier
                         .width(180.dp)
                         .height(4.dp),
-                    color = Color(0xFFF87171),
-                    trackColor = Color(0xFF343044)
+                    color = GlimpseTheme.colors.safety,
+                    trackColor = GlimpseTheme.colors.textPrimary
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "$ringSeconds seconds remaining",
-                    color = Color(0xFFB8B6C9),
+                    color = GlimpseTheme.colors.hairlineStrong,
                     fontSize = 12.sp
                 )
             }
@@ -178,7 +180,7 @@ fun SosCallScreen(
                 Spacer(Modifier.height(20.dp))
                 CircularProgressIndicator(
                     modifier = Modifier.size(26.dp),
-                    color = Color(0xFFC4B5FD),
+                    color = GlimpseTheme.colors.accentSoft,
                     strokeWidth = 2.dp
                 )
             }
@@ -204,9 +206,9 @@ fun SosCallScreen(
                         },
                         contentDescription = null,
                         tint = if (acknowledged) {
-                            Color(0xFF4ADE80)
+                            GlimpseTheme.colors.live
                         } else {
-                            Color(0xFFF87171)
+                            GlimpseTheme.colors.safety
                         },
                         modifier = Modifier.size(25.dp)
                     )
@@ -217,7 +219,7 @@ fun SosCallScreen(
                         } else {
                             "Active SOS emergency"
                         },
-                        color = Color.White,
+                        color = GlimpseTheme.colors.onAccent,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.sp
                     )
@@ -228,7 +230,7 @@ fun SosCallScreen(
                         } else {
                             "Answering a call does not acknowledge the SOS."
                         },
-                        color = Color(0xFFB8B6C9),
+                        color = GlimpseTheme.colors.hairlineStrong,
                         textAlign = TextAlign.Center,
                         fontSize = 12.sp
                     )
@@ -243,8 +245,8 @@ fun SosCallScreen(
                             enabled = !actionPending,
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = Color(0xFF15803D),
-                                contentColor = Color.White
+                                containerColor = GlimpseTheme.colors.live,
+                                contentColor = GlimpseTheme.colors.onAccent
                             )
                         ) {
                             Icon(
@@ -268,14 +270,14 @@ fun SosCallScreen(
                         SosCallAction(
                             icon = Icons.Default.CallEnd,
                             label = "Decline",
-                            background = Color(0xFFDC2626),
+                            background = GlimpseTheme.colors.safety,
                             enabled = !actionPending,
                             onClick = onDecline
                         )
                         SosCallAction(
                             icon = Icons.Default.Call,
                             label = "Answer",
-                            background = Color(0xFF16A34A),
+                            background = GlimpseTheme.colors.live,
                             enabled = !actionPending && ringSeconds > 0,
                             onClick = onAnswer
                         )
@@ -286,7 +288,7 @@ fun SosCallScreen(
                     SosCallAction(
                         icon = Icons.Default.CallEnd,
                         label = "Close",
-                        background = Color(0xFFDC2626),
+                        background = GlimpseTheme.colors.safety,
                         enabled = !actionPending,
                         onClick = onEndCall
                     )
@@ -304,9 +306,9 @@ fun SosCallScreen(
                             },
                             label = if (muted) "Unmute" else "Mute",
                             background = if (muted) {
-                                Color(0xFF7C3AED)
+                                GlimpseTheme.colors.accent
                             } else {
-                                Color(0xFF343044)
+                                GlimpseTheme.colors.textPrimary
                             },
                             enabled = !actionPending,
                             onClick = onToggleMute
@@ -319,9 +321,9 @@ fun SosCallScreen(
                             },
                             label = "Speaker",
                             background = if (speakerEnabled) {
-                                Color(0xFF7C3AED)
+                                GlimpseTheme.colors.accent
                             } else {
-                                Color(0xFF343044)
+                                GlimpseTheme.colors.textPrimary
                             },
                             enabled = !actionPending,
                             onClick = onToggleSpeaker
@@ -329,7 +331,7 @@ fun SosCallScreen(
                         SosCallAction(
                             icon = Icons.Default.CallEnd,
                             label = "End call",
-                            background = Color(0xFFDC2626),
+                            background = GlimpseTheme.colors.safety,
                             enabled = !actionPending,
                             onClick = onEndCall
                         )
@@ -342,8 +344,8 @@ fun SosCallScreen(
                             .fillMaxWidth()
                             .height(52.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFF7C3AED),
-                            contentColor = Color.White
+                            containerColor = GlimpseTheme.colors.accent,
+                            contentColor = GlimpseTheme.colors.onAccent
                         ),
                         shape = RoundedCornerShape(16.dp)
                     ) {
@@ -354,7 +356,7 @@ fun SosCallScreen(
             Spacer(Modifier.height(24.dp))
             Text(
                 text = "GLIMPSE Safety",
-                color = Color(0xFF777386),
+                color = GlimpseTheme.colors.textSecondary,
                 fontSize = 12.sp
             )
         }
@@ -379,9 +381,9 @@ private fun SosCallAction(
             shape = CircleShape,
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = background,
-                contentColor = Color.White,
-                disabledContainerColor = Color(0xFF343044),
-                disabledContentColor = Color(0xFF777386)
+                contentColor = GlimpseTheme.colors.onAccent,
+                disabledContainerColor = GlimpseTheme.colors.textPrimary,
+                disabledContentColor = GlimpseTheme.colors.textSecondary
             )
         ) {
             Icon(
@@ -393,7 +395,7 @@ private fun SosCallAction(
         Spacer(Modifier.height(10.dp))
         Text(
             text = label,
-            color = Color.White,
+            color = GlimpseTheme.colors.onAccent,
             fontSize = 12.sp
         )
     }

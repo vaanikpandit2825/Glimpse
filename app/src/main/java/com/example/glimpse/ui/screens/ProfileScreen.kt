@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
 import android.net.Uri
 import android.util.Log
 import androidx.activity.result.PickVisualMediaRequest
@@ -146,7 +147,7 @@ fun ProfileScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFFF8F7FA))
+            .background(GlimpseTheme.colors.canvas)
     ) {
 
         Column(
@@ -215,7 +216,7 @@ fun ProfileScreen(
                         modifier = Modifier
                             .size(110.dp)
                             .clip(CircleShape)
-                            .background(Color(0xFFE8EEF5))
+                            .background(GlimpseTheme.colors.surfaceSunken)
                             .clickable {
                                 photoPickerLauncher.launch(
                                     PickVisualMediaRequest(
@@ -238,7 +239,7 @@ fun ProfileScreen(
                 Text(
                     text = "● Sharing location",
                     fontSize = 13.sp,
-                    color = Color(0xFF4CAF50)
+                    color = GlimpseTheme.colors.live
                 )
 
                 Spacer(modifier = Modifier.height(16.dp))
@@ -252,7 +253,7 @@ fun ProfileScreen(
 
                     Text(
                         text = "Edit Profile",
-                        color = OceanBlue
+                        color = GlimpseTheme.colors.accent
                     )
                 }
 
@@ -266,7 +267,7 @@ fun ProfileScreen(
                 ) {
                     Text(
                         text="Your Glimpse Code",
-                        color=OceanBlue
+                        color=GlimpseTheme.colors.accent
                     )
                 }
                 Spacer(modifier = Modifier.height(28.dp))
@@ -285,7 +286,7 @@ fun ProfileScreen(
                     Text(
                         text = "Who can currently see your location",
                         fontSize = 13.sp,
-                        color = Color.Gray
+                        color = GlimpseTheme.colors.textSecondary
                     )
 
                     Spacer(modifier = Modifier.height(16.dp))
@@ -293,7 +294,7 @@ fun ProfileScreen(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(24.dp),
-                        color = OceanBlue.copy(alpha = 0.08f)
+                        color = GlimpseTheme.colors.accent.copy(alpha = 0.08f)
                     ) {
 
                         Column(
@@ -313,7 +314,7 @@ fun ProfileScreen(
                             Text(
                                 text = "Nobody can see your location until you choose to share it.",
                                 fontSize = 13.sp,
-                                color = Color.Gray
+                                color = GlimpseTheme.colors.textSecondary
                             )
 
                             Spacer(modifier = Modifier.height(20.dp))
@@ -324,7 +325,7 @@ fun ProfileScreen(
 
                                 Text(
                                     text = "Manage sharing →",
-                                    color = OceanBlue
+                                    color = GlimpseTheme.colors.accent
                                 )
                             }
                         }
@@ -342,7 +343,7 @@ fun ProfileScreen(
                     Text(
                         text = "People you've approved as trusted connections",
                         fontSize = 13.sp,
-                        color = Color.Gray
+                        color = GlimpseTheme.colors.textSecondary
                     )
 
                     Spacer(modifier = Modifier.height(14.dp))
@@ -350,7 +351,7 @@ fun ProfileScreen(
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(18.dp),
-                        color = Color.White
+                        color = GlimpseTheme.colors.surface
                     ) {
 
                         Row(
@@ -364,14 +365,14 @@ fun ProfileScreen(
                                 modifier = Modifier
                                     .size(48.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFE8EEF5)),
+                                    .background(GlimpseTheme.colors.surfaceSunken),
                                 contentAlignment = Alignment.Center
                             ) {
 
                                 Text(
                                     text = "+",
                                     fontSize = 24.sp,
-                                    color = OceanBlue
+                                    color = GlimpseTheme.colors.accent
                                 )
                             }
 
@@ -391,7 +392,7 @@ fun ProfileScreen(
                                 Text(
                                     text = "Add someone you trust to start sharing.",
                                     fontSize = 12.sp,
-                                    color = Color.Gray
+                                    color = GlimpseTheme.colors.textSecondary
                                 )
                             }
 
@@ -403,7 +404,7 @@ fun ProfileScreen(
 
                                 Text(
                                     text = "Add",
-                                    color = OceanBlue
+                                    color = GlimpseTheme.colors.accent
                                 )
                             }
                         }
@@ -426,7 +427,7 @@ fun ProfileScreen(
                             .fillMaxWidth()
                             .clickable { navController.navigate("privacyControls") },
                         shape = RoundedCornerShape(18.dp),
-                        color = Color.White
+                        color = GlimpseTheme.colors.surface
                     ) {
 
                         Row(
@@ -440,14 +441,14 @@ fun ProfileScreen(
                                 modifier = Modifier
                                     .size(46.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFE8EEF5)),
+                                    .background(GlimpseTheme.colors.surfaceSunken),
                                 contentAlignment = Alignment.Center
                             ) {
 
                                 Icon(
                                     imageVector = Icons.Rounded.Security,
                                     contentDescription = "Privacy and Security",
-                                    tint = OceanBlue,
+                                    tint = GlimpseTheme.colors.accent,
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
@@ -468,14 +469,14 @@ fun ProfileScreen(
                                 Text(
                                     text = "Control who can access your Glimpse",
                                     fontSize = 12.sp,
-                                    color = Color.Gray
+                                    color = GlimpseTheme.colors.textSecondary
                                 )
                             }
 
                             Text(
                                 text = "›",
                                 fontSize = 24.sp,
-                                color = Color.Gray
+                                color = GlimpseTheme.colors.textSecondary
                             )
                         }
                     }

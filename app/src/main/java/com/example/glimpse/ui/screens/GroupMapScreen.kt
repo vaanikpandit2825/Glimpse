@@ -1,5 +1,8 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
+import com.example.glimpse.firebase.ServerClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,10 +65,10 @@ import kotlinx.coroutines.delay
 import androidx.compose.foundation.clickable
 import com.example.glimpse.model.SharingPermissions
 import com.example.glimpse.util.LocationPlaceUtils
-private val GlimpseBlue = Color(0xFF0077BE)
-
+private val GlimpseBlue: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
 private fun getLocationStatus(timestamp: Long,refreshTick: Int):String{
-    val age = System.currentTimeMillis() - timestamp
+    val age = ServerClock.now() - timestamp
 
     return when {
         age < 2 * 60 * 1000 -> "Live"
@@ -309,7 +312,7 @@ fun GroupMapScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color.White)
+            .background(GlimpseTheme.colors.surface)
     ) {
 
         MaplibreMap(
@@ -338,17 +341,17 @@ fun GroupMapScreen(
                     source = source,
                     color = const(
                         if (
-                            System.currentTimeMillis() - item.location.timestamp <
+                            ServerClock.now() - item.location.timestamp <
                             2 * 60 * 1000
                         ) {
                             GlimpseBlue
                         } else if (
-                            System.currentTimeMillis() - item.location.timestamp <
+                            ServerClock.now() - item.location.timestamp <
                             10 * 60 * 1000
                         ) {
-                            Color.Gray
+                            GlimpseTheme.colors.surfaceSunken
                         } else {
-                            Color.LightGray
+                            GlimpseTheme.colors.surfaceSunken
                         }
                     )
                 )
@@ -370,7 +373,7 @@ fun GroupMapScreen(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(Color.White),
+                    .background(GlimpseTheme.colors.surface),
                 contentAlignment = Alignment.Center
             ) {
 
@@ -380,7 +383,7 @@ fun GroupMapScreen(
                     Icon(
                         imageVector = Icons.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = Color.Black
+                        tint = GlimpseTheme.colors.textPrimary
                     )
                 }
             }
@@ -394,7 +397,7 @@ fun GroupMapScreen(
                     .clip(
                         RoundedCornerShape(16.dp)
                     )
-                    .background(Color.White)
+                    .background(GlimpseTheme.colors.surface)
                     .padding(
                         horizontal = 16.dp,
                         vertical = 10.dp
@@ -404,7 +407,7 @@ fun GroupMapScreen(
                 Text(
                     text = group?.name ?: "Group Map",
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color.Black
+                    color = GlimpseTheme.colors.textPrimary
                 )
             }
         }
@@ -418,7 +421,7 @@ fun GroupMapScreen(
                 )
                 .size(50.dp)
                 .clip(CircleShape)
-                .background(Color.White),
+                .background(GlimpseTheme.colors.surface),
             contentAlignment = Alignment.Center
         ) {
 
@@ -478,7 +481,7 @@ fun GroupMapScreen(
                     .clip(
                         RoundedCornerShape(24.dp)
                     )
-                    .background(Color.White)
+                    .background(GlimpseTheme.colors.surface)
                     .padding(20.dp)
             ) {
 
@@ -490,7 +493,7 @@ fun GroupMapScreen(
                     Icon(
                         imageVector = Icons.Rounded.LocationOff,
                         contentDescription = null,
-                        tint = Color.Gray,
+                        tint = GlimpseTheme.colors.textSecondary,
                         modifier = Modifier.size(28.dp)
                     )
 
@@ -510,7 +513,7 @@ fun GroupMapScreen(
                     Text(
                         text = "No group member is currently sharing their location with you.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = Color.Gray
+                        color = GlimpseTheme.colors.textSecondary
                     )
                 }
             }
@@ -546,14 +549,14 @@ fun GroupMapScreen(
                     .clip(
                         RoundedCornerShape(24.dp)
                     )
-                    .background(Color.White)
+                    .background(GlimpseTheme.colors.surface)
                     .padding(16.dp)
             ) {
 
                 Text(
                     text = "${visibleLocations.size} sharing location",
                     style = MaterialTheme.typography.titleMedium,
-                    color = Color.Black
+                    color = GlimpseTheme.colors.textPrimary
                 )
 
                 Spacer(
@@ -607,12 +610,12 @@ fun GroupMapScreen(
                                 text = getLocationStatus(item.location.timestamp,freshnessTick),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (
-                                    System.currentTimeMillis() - item.location.timestamp <
+                                    ServerClock.now() - item.location.timestamp <
                                     2 * 60 * 1000
                                 ) {
                                     GlimpseBlue
                                 } else {
-                                    Color.Gray
+                                    GlimpseTheme.colors.textSecondary
                                 }
                             )
                         }

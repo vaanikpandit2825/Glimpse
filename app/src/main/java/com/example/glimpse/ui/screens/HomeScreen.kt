@@ -1,5 +1,9 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.Composable
+import com.example.glimpse.firebase.ServerClock
 import android.content.BroadcastReceiver
 import android.content.Intent
 import android.content.IntentFilter
@@ -90,30 +94,48 @@ import android.os.Vibrator
 import android.os.VibratorManager
 import com.example.glimpse.network.SosBackend
 
-private val GlimpseBlue = Color(0xFF4F46E5)
-private val GlimpseBlueLight = Color(0xFF6C7BFF)
-private val GlimpseViolet = Color(0xFF8B5CF6)
-private val GlimpseBlueSoft = Color(0xFFEDEBFF)
-private val GlimpseActionBlueBg = Color(0xFFEEF0FF)
-private val GlimpseSheet = Color(0xFFFBFBFF)
-private val GlimpseNavTint = Color(0xFFF5F5FC)
-private val GlimpseNavy = Color(0xFF111827)
-private val GlimpseTextGray = Color(0xFF6B7280)
-private val GlimpseHandle = Color(0xFFD9DCE6)
-private val GlimpseWhite = Color.White
-private val GlimpseGreen = Color(0xFF20B878)
-private val GlimpseAmber = Color(0xFFF5A623)
-private val GlimpseRed = Color(0xFFFF4D5E)
-private val GlimpseRedSoft = Color(0xFFFFEAEE)
-private val GlimpseBackground = Color(0xFFF8F9FC)
+private val GlimpseBlue: Color
 
-private val LogoBrush = Brush.linearGradient(listOf(GlimpseBlueLight, GlimpseViolet))
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val GlimpseBlueLight: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val GlimpseViolet: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val GlimpseBlueSoft: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accentSoft
+private val GlimpseActionBlueBg: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val GlimpseSheet: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surface
+private val GlimpseNavTint: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val GlimpseNavy: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+private val GlimpseTextGray: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textSecondary
+private val GlimpseHandle: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surfaceSunken
+private val GlimpseWhite
+    @Composable get() = GlimpseTheme.colors.surface
+private val GlimpseGreen: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.live
+private val GlimpseAmber: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.recent
+private val GlimpseRed: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safety
+private val GlimpseRedSoft: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safetySoft
+private val GlimpseBackground: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val LogoBrush
+    @Composable get() = Brush.linearGradient(listOf(GlimpseBlueLight, GlimpseViolet))
 
 private val ScreenMargin = 16.dp
 private val RowSpacing = 10.dp
 private val CardGap = 8.dp
 private val CardShape = RoundedCornerShape(16.dp)
-private val CardBorder = BorderStroke(1.dp, GlimpseHandle.copy(alpha = 0.55f))
+private val CardBorder
+    @Composable get() = BorderStroke(1.dp, GlimpseHandle.copy(alpha = 0.55f))
 private val SheetCorner = 28.dp
 
 private val SheetPeekHeight = 250.dp
@@ -447,15 +469,15 @@ fun HomeScreen(
                             id = "home-my-location-halo",
                             source = source,
                             radius = const(58.dp),
-                            color = const(Color(0xFF1976F3)),
+                            color = const(GlimpseTheme.colors.accent),
                             opacity = const(0.14f)
                         )
                         CircleLayer(
                             id = "home-my-location",
                             source = source,
                             radius = const(9.dp),
-                            color = const(Color(0xFF1976F3)),
-                            strokeColor = const(Color.White),
+                            color = const(GlimpseTheme.colors.accent),
+                            strokeColor = const(GlimpseTheme.colors.surface),
                             strokeWidth = const(3.dp)
                         )
                     }
@@ -472,7 +494,7 @@ fun HomeScreen(
                                 source = friendSource,
                                 radius = const(8.dp),
                                 color = const(GlimpseViolet),
-                                strokeColor = const(Color.White),
+                                strokeColor = const(GlimpseTheme.colors.surface),
                                 strokeWidth = const(3.dp)
                             )
                         }
@@ -887,7 +909,7 @@ private fun HomeBottomSheet(
             }
             friends.take(5).forEach { friend ->
                 val location = userLocations.find { it.uid == friend.senderUid }
-                val age = location?.timestamp?.let { (System.currentTimeMillis() - it).coerceAtLeast(0L) / 60_000L }
+                val age = location?.timestamp?.let { (ServerClock.now() - it).coerceAtLeast(0L) / 60_000L }
                 val status = when {
                     !friend.senderSharing.location -> "Private"
                     location == null -> "Unavailable"
@@ -933,7 +955,7 @@ private fun HomeBottomSheet(
                             Box(
                                 modifier = Modifier.align(Alignment.BottomEnd).size(13.dp).clip(CircleShape)
                                     .background(if (age != null && age < 5L) GlimpseGreen else GlimpseAmber)
-                                    .padding(2.dp).background(Color.White, CircleShape)
+                                    .padding(2.dp).background(GlimpseTheme.colors.surface, CircleShape)
                             )
                         }
                     }
@@ -985,7 +1007,7 @@ private fun HomeShortcut(
     Surface(
         modifier = modifier.clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        color = Color.White,
+        color = GlimpseTheme.colors.surface,
         border = BorderStroke(1.dp, GlimpseHandle.copy(alpha = 0.55f))
     ) {
         Column(
@@ -1038,8 +1060,8 @@ private fun HomeBottomNavigation(
                 .fillMaxWidth()
                 .height(72.dp),
             shape = RoundedCornerShape(28.dp),
-            color = Color.White.copy(alpha = 0.98f),
-            border = BorderStroke(1.dp, Color(0xFFE8E8F2)),
+            color = GlimpseTheme.colors.surface.copy(alpha = 0.98f),
+            border = BorderStroke(1.dp, GlimpseTheme.colors.surfaceSunken),
             shadowElevation = 8.dp
         ) {
             Row(
@@ -1077,15 +1099,15 @@ private fun HomeBottomNavigation(
                     onLongClick = onLongPressEmergencySos
                 ),
             shape = CircleShape,
-            color = Color(0xFFFF515F),
-            border = BorderStroke(5.dp, Color.White),
+            color = GlimpseTheme.colors.safety,
+            border = BorderStroke(5.dp, GlimpseTheme.colors.surface),
             shadowElevation = 12.dp
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = Icons.Rounded.GppMaybe,
                     contentDescription = "Emergency SOS. Tap to open Safety; press and hold to trigger SOS.",
-                    tint = Color.White,
+                    tint = GlimpseTheme.colors.onAccent,
                     modifier = Modifier.size(40.dp)
                 )
             }
@@ -1262,7 +1284,7 @@ private fun ActionCard(
                 Icon(
                     imageVector = icon,
                     contentDescription = null,
-                    tint = Color.White
+                    tint = GlimpseTheme.colors.onAccent
                 )
             }
             Spacer(Modifier.width(8.dp))

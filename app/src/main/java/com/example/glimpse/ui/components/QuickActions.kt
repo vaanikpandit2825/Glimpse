@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.components
 
+import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,22 +34,22 @@ fun QuickActions(
         QuickActionChip(
             text = "Check In",
             icon = Icons.Rounded.Place,
-            contentColor = OceanBlue,
+            contentColor = GlimpseTheme.colors.accent,
             onClick = onCheckInClick
         )
 
         QuickActionChip(
             text = "SOS",
             icon = Icons.Rounded.Warning,
-            containerColor = Color(0xFFFFEAEA),
-            contentColor = Color(0xFFD32F2F),
+            containerColor = GlimpseTheme.colors.safetySoft,
+            contentColor = GlimpseTheme.colors.safety,
             onClick = onSOSClick
         )
 
         QuickActionChip(
             text = "Driving",
             icon = Icons.Rounded.DirectionsCar,
-            contentColor = OceanBlue,
+            contentColor = GlimpseTheme.colors.accent,
             onClick = onDrivingClick
         )
     }

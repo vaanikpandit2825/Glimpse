@@ -1,5 +1,6 @@
 package com.example.glimpse.journey
 
+import com.example.glimpse.firebase.ServerClock
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import com.example.glimpse.Location.LocationSharingService
@@ -70,7 +71,7 @@ class JourneyViewModel : ViewModel() {
         }
         place ?: return
         _state.update { it.copy(starting = true) }
-        val expectedBy = System.currentTimeMillis() + s.minutes * 60_000L
+        val expectedBy = ServerClock.now() + s.minutes * 60_000L
         repository.start(
             NewJourney(place.name, place.latitude, place.longtitude, place.radius.coerceIn(100.0, 2000.0), expectedBy, s.selectedContacts)
         ) { id, error ->

@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -55,13 +57,19 @@ import kotlinx.coroutines.delay
 import com.example.glimpse.Location.LocationRepository
 import androidx.compose.ui.platform.LocalContext
 
-private val GlimpseNavy = Color(0xFF14202B)
-private val GlimpseBlue = Color(0xFF0077BE)
-private val GlimpseBlueLight = Color(0xFFE8F4FB)
-private val GlimpseTextGray = Color(0xFF718096)
-private val GlimpseBackground = Color(0xFFFAFBFD)
-private val GlimpseBorder = Color(0xFFE6EDF1)
+private val GlimpseNavy: Color
 
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+private val GlimpseBlue: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val GlimpseBlueLight: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surfaceSunken
+private val GlimpseTextGray: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val GlimpseBackground: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val GlimpseBorder: Color
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.hairline
 data class PlaceSearchItem(
     val name: String,
     val address: String
@@ -416,7 +424,7 @@ private fun QuickAction(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White)
+            .background(GlimpseTheme.colors.surface)
             .border(
                 width = 1.dp,
                 color = GlimpseBorder,

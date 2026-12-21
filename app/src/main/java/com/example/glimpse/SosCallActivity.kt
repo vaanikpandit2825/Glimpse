@@ -1,5 +1,6 @@
 package com.example.glimpse
 
+import com.example.glimpse.ui.theme.GlimpseTheme
 import android.Manifest
 import android.content.pm.PackageManager
 import android.media.AudioAttributes
@@ -199,11 +200,11 @@ class SosCallActivity : ComponentActivity() {
                             verticalArrangement = Arrangement.Center
                         ) {
                             CircularProgressIndicator(
-                                color = Color(0xFFC4B5FD)
+                                color = GlimpseTheme.colors.accentSoft
                             )
                             Text(
                                 text = "Checking emergency call...",
-                                color = Color.White
+                                color = GlimpseTheme.colors.onAccent
                             )
                             TextButton(onClick = { finish() }) {
                                 Text("Close")

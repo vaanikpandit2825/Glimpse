@@ -1,5 +1,8 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.theme.GlimpseTheme
+import androidx.compose.runtime.ReadOnlyComposable
+import com.example.glimpse.firebase.ServerClock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -41,7 +44,9 @@ import com.example.glimpse.model.GroupMember
 import com.example.glimpse.model.SharingPermissions
 import com.example.glimpse.model.UserLocation
 
-private val GlimpseBlue = Color(0xFF0077BE)
+private val GlimpseBlue: Color
+
+    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MemberLocationSheet(
@@ -57,14 +62,14 @@ fun MemberLocationSheet(
     )
 
     val isLive =
-        System.currentTimeMillis() - location.timestamp <
+        ServerClock.now() - location.timestamp <
                 2 * 60 * 1000
 
     val locationStatus = remember(location.timestamp) {
         if (isLive) {
             "Live"
         } else {
-            val age = System.currentTimeMillis() - location.timestamp
+            val age = ServerClock.now() - location.timestamp
 
             when {
                 age < 60 * 60 * 1000 ->
@@ -79,7 +84,7 @@ fun MemberLocationSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color.White,
+        containerColor = GlimpseTheme.colors.surface,
         shape = RoundedCornerShape(
             topStart = 28.dp,
             topEnd = 28.dp
@@ -93,7 +98,7 @@ fun MemberLocationSheet(
                         height = 4.dp
                     )
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color.LightGray)
+                    .background(GlimpseTheme.colors.surfaceSunken)
             )
         }
     ) {
@@ -165,7 +170,7 @@ fun MemberLocationSheet(
                                     if (isLive) {
                                         GlimpseBlue
                                     } else {
-                                        Color.Gray
+                                        GlimpseTheme.colors.surfaceSunken
                                     }
                                 )
                         )
@@ -180,7 +185,7 @@ fun MemberLocationSheet(
                             color = if (isLive) {
                                 GlimpseBlue
                             } else {
-                                Color.Gray
+                                GlimpseTheme.colors.textSecondary
                             }
                         )
                     }
@@ -192,7 +197,7 @@ fun MemberLocationSheet(
                     Icon(
                         imageVector = Icons.Rounded.Close,
                         contentDescription = "Close",
-                        tint = Color.Gray
+                        tint = GlimpseTheme.colors.textSecondary
                     )
                 }
             }
@@ -257,7 +262,7 @@ fun MemberLocationSheet(
                             "Last updated $locationStatus"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = Color.Gray
+                        color = GlimpseTheme.colors.textSecondary
                     )
                 }
             }
@@ -267,7 +272,7 @@ fun MemberLocationSheet(
             )
 
             Divider(
-                color = Color(0xFFEAEAEA)
+                color = GlimpseTheme.colors.surfaceSunken
             )
 
             Spacer(
@@ -361,7 +366,7 @@ private fun SharingRow(
                     if (enabled) {
                         GlimpseBlue
                     } else {
-                        Color.LightGray
+                        GlimpseTheme.colors.surfaceSunken
                     }
                 )
         )
@@ -382,7 +387,7 @@ private fun SharingRow(
             color = if (enabled) {
                 GlimpseBlue
             } else {
-                Color.Gray
+                GlimpseTheme.colors.textSecondary
             }
         )
     }

@@ -16,8 +16,13 @@ class GlimpseApplication : Application() {
 
         // App Check lets the backend reject calls from apps/devices that are not the genuine app.
         // Enforcement is switched on in the Firebase console, after the release build is registered.
-        FirebaseAppCheck.getInstance()
-            .installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
+        // Play Integrity only works for apps installed from Google Play, so it is skipped for
+        // debug and staging builds (sideloaded on a phone it would only fail to get a token).
+        // Keep App Check enforcement OFF for the staging project while testing.
+        if (!BuildConfig.DEBUG) {
+            FirebaseAppCheck.getInstance()
+                .installAppCheckProviderFactory(PlayIntegrityAppCheckProviderFactory.getInstance())
+        }
 
         if (BuildConfig.USE_FIREBASE_EMULATOR) {
             FirebaseAuth.getInstance().useEmulator("127.0.0.1", 9099)
