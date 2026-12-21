@@ -62,9 +62,7 @@ fun ConnectionsRequestScreen(
         mutableStateOf("")
     }
 
-    val primary: Color
-
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    val primary = GlimpseTheme.colors.accent
     LaunchedEffect(Unit) {
         viewModel.getIncomingConnectionRequests(
             onResult = { result ->

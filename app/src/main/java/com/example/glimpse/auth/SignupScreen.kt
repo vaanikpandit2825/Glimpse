@@ -605,6 +605,7 @@ private fun GlimpseTextField(
 private fun LensBackgroundArt(
     modifier: Modifier = Modifier
 ) {
+    val c_GlimpseTheme_colors_surface = GlimpseTheme.colors.surface
     val c_GlimpseColors_OnBackground = GlimpseColors.OnBackground
     val c_GlimpseColors_Primary = GlimpseColors.Primary
     val c_GlimpseColors_PrimaryContainer = GlimpseColors.PrimaryContainer
@@ -716,7 +717,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseTheme.colors.surface,
+                color = c_GlimpseTheme_colors_surface,
                 radius = 2.5.dp.toPx(),
                 center = Offset(
                     160.dp.toPx(),
@@ -745,7 +746,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseTheme.colors.surface,
+                color = c_GlimpseTheme_colors_surface,
                 radius = 3.dp.toPx(),
                 center = Offset(
                     245.dp.toPx(),
