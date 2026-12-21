@@ -1,31 +1,33 @@
 package com.example.glimpse.ui.screens
 
-import com.example.glimpse.ui.theme.GlimpseTheme
 import android.net.Uri
-import android.util.Log
-import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,461 +35,213 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import coil.compose.AsyncImage
 import com.example.glimpse.cloudinary.CloudinaryRepository
 import com.example.glimpse.firebase.FirebaseRepository
-import com.example.glimpse.ui.theme.OceanBlue
+import com.example.glimpse.firebase.ServerClock
+import com.example.glimpse.privacy.PrivacyViewModel
+import com.example.glimpse.ui.designsystem.GlimpseAvatar
+import com.example.glimpse.ui.designsystem.GlimpseButton
+import com.example.glimpse.ui.designsystem.GlimpseButtonStyle
+import com.example.glimpse.ui.designsystem.GlimpseChip
+import com.example.glimpse.ui.designsystem.GlimpseTone
+import com.example.glimpse.ui.designsystem.GroupedCard
+import com.example.glimpse.ui.designsystem.HubRow
+import com.example.glimpse.ui.designsystem.InlineBanner
+import com.example.glimpse.ui.designsystem.SectionHeader
+import com.example.glimpse.ui.theme.GlimpseTheme
 import com.google.firebase.auth.FirebaseAuth
+import java.text.DateFormat
+import java.util.Date
 
+/** Me tab: identity, visibility status (from real privacy state), and account. */
 @Composable
-fun ProfileScreen(
-    navController: NavController
-) {
+fun ProfileScreen(navController: NavController) {
+    val c = GlimpseTheme.colors
+    val firebaseRepository = remember { FirebaseRepository() }
+    val cloudinaryRepository = remember { CloudinaryRepository() }
+    val privacyViewModel: PrivacyViewModel = viewModel()
+    val privacy by privacyViewModel.state.collectAsState()
+    val uid = FirebaseAuth.getInstance().currentUser?.uid
 
     var userName by remember { mutableStateOf("") }
     var profilePhotoUrl by remember { mutableStateOf("") }
+    var uploading by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf<String?>(null) }
 
-    val firebaseRepository = remember { FirebaseRepository() }
-    val cloudinaryRepository = remember { CloudinaryRepository() }
-    val currentUser = FirebaseAuth.getInstance().currentUser
-
-    val photoPickerLauncher = rememberLauncherForActivityResult(
+    val photoPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.PickVisualMedia()
     ) { uri: Uri? ->
-
         if (uri != null) {
-
+            uploading = true
+            message = null
             cloudinaryRepository.uploadProfilePhoto(
                 imageUri = uri,
-
                 onSuccess = { secureUrl ->
-
-                    Log.d(
-                        "CLOUDINARY",
-                        "Upload successful: $secureUrl"
-                    )
-
-                    val uid = currentUser?.uid
-
-                    if (uid != null) {
-
+                    if (uid == null) {
+                        uploading = false
+                        message = "You are signed out. Log in again to change your photo."
+                    } else {
                         firebaseRepository.updateProfilePhoto(
                             uid = uid,
                             photoUrl = secureUrl,
-
                             onSuccess = {
-                                Log.d(
-                                    "PROFILE",
-                                    "Profile photo URL saved to Firebase"
-                                )
-
                                 profilePhotoUrl = secureUrl
+                                uploading = false
                             },
-
-                            onFailure = { error ->
-                                Log.e(
-                                    "PROFILE",
-                                    "Failed to save profile photo URL",
-                                    error
-                                )
+                            onFailure = {
+                                uploading = false
+                                message = "The photo uploaded but could not be saved. Try again."
                             }
-                        )
-
-                    } else {
-
-                        Log.e(
-                            "PROFILE",
-                            "Current user UID is null"
                         )
                     }
                 },
-
-                onFailure = { error ->
-
-                    Log.e(
-                        "CLOUDINARY",
-                        "Image upload failed: $error"
-                    )
+                onFailure = {
+                    uploading = false
+                    message = "Photo upload failed. Check your connection and try again."
                 }
             )
         }
     }
 
     LaunchedEffect(Unit) {
-
         firebaseRepository.getCurrentUserProfile(
-
             onResult = { name, photoUrl ->
-
                 userName = name
                 profilePhotoUrl = photoUrl
-
-                Log.d(
-                    "PROFILE",
-                    "Name: $name, photo url: $photoUrl"
-                )
             },
-
-            onFailure = { error ->
-
-                Log.e(
-                    "PROFILE",
-                    "Failed to load profile",
-                    error
-                )
-            }
+            onFailure = { message = "Could not load your profile. Pull back to this tab to retry." }
         )
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(GlimpseTheme.colors.canvas)
+    val shareUntil = privacy.shareUntil
+    val sharingEndsAt = if (shareUntil != null && shareUntil > ServerClock.now()) shareUntil else null
+    val statusText = when {
+        privacy.invisible -> "Invisible"
+        sharingEndsAt != null ->
+            "Sharing until " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(sharingEndsAt))
+        else -> "Visible to your connections"
+    }
+    val statusTone = if (privacy.invisible) GlimpseTone.Safety else GlimpseTone.Success
+
+    androidx.compose.foundation.lazy.LazyColumn(
+        modifier = Modifier.fillMaxWidth().background(c.canvas),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 32.dp)
     ) {
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-        ) {
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = 12.dp,
-                        end = 12.dp,
-                        top = 12.dp
-                    ),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                IconButton(
-                    onClick = {
-                        navController.popBackStack()
-                    }
-                ) {
-
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowBack,
-                        contentDescription = "Back"
-                    )
-                }
-                Spacer(
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Spacer(modifier = Modifier.height(24.dp))
-
+        item {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                modifier = Modifier.fillMaxWidth().padding(top = 32.dp, start = 20.dp, end = 20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-
-                if (profilePhotoUrl.isNotEmpty()) {
-
-                    AsyncImage(
-                        model = profilePhotoUrl,
-                        contentDescription = "Profile photo",
-                        modifier = Modifier
-                            .size(110.dp)
-                            .clip(CircleShape)
-                            .clickable {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(
-                                        ActivityResultContracts.PickVisualMedia.ImageOnly
-                                    )
-                                )
-                            },
-                        contentScale = ContentScale.Crop
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button) {
+                            photoPicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                            )
+                        }
+                        .semantics { contentDescription = "Change profile photo" }
+                ) {
+                    GlimpseAvatar(
+                        name = userName.ifBlank { "You" },
+                        photoUrl = profilePhotoUrl.ifBlank { null },
+                        size = 104.dp
                     )
-
-                } else {
-
                     Box(
                         modifier = Modifier
-                            .size(110.dp)
+                            .align(Alignment.BottomEnd)
+                            .size(32.dp)
                             .clip(CircleShape)
-                            .background(GlimpseTheme.colors.surfaceSunken)
-                            .clickable {
-                                photoPickerLauncher.launch(
-                                    PickVisualMediaRequest(
-                                        ActivityResultContracts.PickVisualMedia.ImageOnly
-                                    )
-                                )
-                            }
-                    )
+                            .background(c.accent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (uploading) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(16.dp),
+                                strokeWidth = 2.dp,
+                                color = c.onAccent
+                            )
+                        } else {
+                            Icon(Icons.Rounded.CameraAlt, null, tint = c.onAccent, modifier = Modifier.size(16.dp))
+                        }
+                    }
                 }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
+                Spacer(Modifier.height(14.dp))
                 Text(
-                    text = userName,
-                    fontSize = 24.sp
+                    text = userName.ifBlank { "Your profile" },
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = c.textPrimary
                 )
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                Text(
-                    text = "● Sharing location",
-                    fontSize = 13.sp,
-                    color = GlimpseTheme.colors.live
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                OutlinedButton(
-                    onClick = {
-                        navController.navigate("editProfile")
-                    },
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-
-                    Text(
-                        text = "Edit Profile",
-                        color = GlimpseTheme.colors.accent
+                Spacer(Modifier.height(8.dp))
+                GlimpseChip(statusText, tone = statusTone)
+                Spacer(Modifier.height(20.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    GlimpseButton(
+                        text = "Edit profile",
+                        onClick = { navController.navigate("editProfile") },
+                        style = GlimpseButtonStyle.Secondary
                     )
-                }
-
-                Spacer(modifier=Modifier.height(10.dp))
-
-                OutlinedButton(
-                    onClick={
-                        navController.navigate("glimpseCode")
-                    },
-                    shape= RoundedCornerShape(12.dp)
-                ) {
-                    Text(
-                        text="Your Glimpse Code",
-                        color=GlimpseTheme.colors.accent
+                    GlimpseButton(
+                        text = "My code",
+                        onClick = { navController.navigate("glimpseCode") },
+                        style = GlimpseButtonStyle.Tonal
                     )
-                }
-                Spacer(modifier = Modifier.height(28.dp))
-
-                Column(
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-
-                    Text(
-                        text = "Your Glimpse",
-                        fontSize = 20.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = "Who can currently see your location",
-                        fontSize = 13.sp,
-                        color = GlimpseTheme.colors.textSecondary
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(24.dp),
-                        color = GlimpseTheme.colors.accent.copy(alpha = 0.08f)
-                    ) {
-
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-
-                            Text(
-                                text = "Your location is private",
-                                fontSize = 18.sp
-                            )
-
-                            Spacer(modifier = Modifier.height(6.dp))
-
-                            Text(
-                                text = "Nobody can see your location until you choose to share it.",
-                                fontSize = 13.sp,
-                                color = GlimpseTheme.colors.textSecondary
-                            )
-
-                            Spacer(modifier = Modifier.height(20.dp))
-
-                            TextButton(
-                                onClick = { navController.navigate("privacyControls") }
-                            ) {
-
-                                Text(
-                                    text = "Manage sharing →",
-                                    color = GlimpseTheme.colors.accent
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    Text(
-                        text = "People You Trust",
-                        fontSize = 20.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    Text(
-                        text = "People you've approved as trusted connections",
-                        fontSize = 13.sp,
-                        color = GlimpseTheme.colors.textSecondary
-                    )
-
-                    Spacer(modifier = Modifier.height(14.dp))
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(18.dp),
-                        color = GlimpseTheme.colors.surface
-                    ) {
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(GlimpseTheme.colors.surfaceSunken),
-                                contentAlignment = Alignment.Center
-                            ) {
-
-                                Text(
-                                    text = "+",
-                                    fontSize = 24.sp,
-                                    color = GlimpseTheme.colors.accent
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(14.dp))
-
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-
-                                Text(
-                                    text = "No trusted people yet",
-                                    fontSize = 15.sp
-                                )
-
-                                Spacer(modifier = Modifier.height(3.dp))
-
-                                Text(
-                                    text = "Add someone you trust to start sharing.",
-                                    fontSize = 12.sp,
-                                    color = GlimpseTheme.colors.textSecondary
-                                )
-                            }
-
-                            TextButton(
-                                onClick = {
-                                    navController.navigate("addperson")
-                                }
-                            ) {
-
-                                Text(
-                                    text = "Add",
-                                    color = GlimpseTheme.colors.accent
-                                )
-                            }
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(28.dp))
-
-                    EmergencyPhoneSettingsCard()
-                    Spacer(modifier=Modifier.height(28.dp))
-
-                    Text(
-                        text = "Privacy",
-                        fontSize = 20.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { navController.navigate("privacyControls") },
-                        shape = RoundedCornerShape(18.dp),
-                        color = GlimpseTheme.colors.surface
-                    ) {
-
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-
-                            Box(
-                                modifier = Modifier
-                                    .size(46.dp)
-                                    .clip(CircleShape)
-                                    .background(GlimpseTheme.colors.surfaceSunken),
-                                contentAlignment = Alignment.Center
-                            ) {
-
-                                Icon(
-                                    imageVector = Icons.Rounded.Security,
-                                    contentDescription = "Privacy and Security",
-                                    tint = GlimpseTheme.colors.accent,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(14.dp))
-
-                            Column(
-                                modifier = Modifier.weight(1f)
-                            ) {
-
-                                Text(
-                                    text = "Privacy & Security",
-                                    fontSize = 15.sp
-                                )
-
-                                Spacer(modifier = Modifier.height(3.dp))
-
-                                Text(
-                                    text = "Control who can access your Glimpse",
-                                    fontSize = 12.sp,
-                                    color = GlimpseTheme.colors.textSecondary
-                                )
-                            }
-
-                            Text(
-                                text = "›",
-                                fontSize = 24.sp,
-                                color = GlimpseTheme.colors.textSecondary
-                            )
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(24.dp))
-
-                    AccountSection(navController)
-
-                    Spacer(modifier = Modifier.height(32.dp))
                 }
             }
+        }
+        if (message != null) {
+            item {
+                InlineBanner(
+                    text = message ?: "",
+                    tone = GlimpseTone.Warning,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp)
+                )
+            }
+        }
+        item { SectionHeader("Visibility") }
+        item {
+            GroupedCard {
+                HubRow(
+                    icon = Icons.Rounded.Security,
+                    title = "Privacy and sharing",
+                    subtitle = if (privacy.invisible) {
+                        "Invisible Mode is on. Nobody can see your location"
+                    } else {
+                        "Invisible Mode, timers, quiet hours, blocked people"
+                    },
+                    onClick = { navController.navigate("privacyControls") }
+                )
+                HubRow(
+                    icon = Icons.Rounded.Add,
+                    title = "Add someone you trust",
+                    subtitle = "Share only with people you choose",
+                    onClick = { navController.navigate("addperson") }
+                )
+                HubRow(
+                    icon = Icons.Rounded.History,
+                    title = "Activity",
+                    subtitle = "Recent alerts, journeys and meet-ups",
+                    onClick = { navController.navigate("activity") },
+                    showDivider = false
+                )
+            }
+        }
+        // Phone-call SOS uses paid voice functions; only shown in debug and staging builds.
+        if (com.example.glimpse.BuildConfig.DEBUG) {
+            item {
+                Spacer(Modifier.height(24.dp))
+                Column(Modifier.padding(horizontal = 16.dp)) { EmergencyPhoneSettingsCard() }
+            }
+        }
+        item { SectionHeader("Account") }
+        item {
+            Column(Modifier.padding(horizontal = 16.dp)) { AccountSection(navController) }
         }
     }
 }

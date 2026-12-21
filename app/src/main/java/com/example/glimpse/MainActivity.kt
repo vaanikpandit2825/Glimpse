@@ -9,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -66,6 +67,49 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             GlimpseTheme {
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    AppNavigation(
+                        incomingSenderUid = incomingSos?.first,
+                        incomingEventId = incomingSos?.second,
+                        incomingRequestId = incomingRequestId,
+                        onIncomingSosConsumed = { requestId ->
+                            if (requestId == incomingRequestId) {
+                                incomingSos = null
+                                intent?.removeExtra("senderUid")
+                                intent?.removeExtra("eventId")
+                            }
+                        }
+                    )
+                    // Overlay so the banner never shifts layout or doubles the status-bar padding.
+                    androidx.compose.foundation.layout.Box(
+                        androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter)
+                    ) {
+                        com.example.glimpse.ui.components.OfflineBanner()
+                    }
+                }
+            }
+        }
+        if (savedInstanceState == null) {
+            handleIncomingSos(intent)
+        } else {
+            val senderUid = savedInstanceState.getString("pendingSenderUid")
+            val eventId = savedInstanceState.getString("pendingEventId")
+            incomingRequestId = savedInstanceState.getLong("incomingRequestId", 0L)
+            if (
+                senderUid != null &&
+                eventId != null &&
+                isValidKey(senderUid) &&
+                isValidKey(eventId)
+            ) {
+                incomingSos = senderUid to eventId
+            }
+        }
+        enableEdgeToEdge()
+        setContent {
+            GlimpseTheme {
+              androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
+                com.example.glimpse.ui.components.OfflineBanner()
+                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
                 AppNavigation(
                     incomingSenderUid = incomingSos?.first,
                     incomingEventId = incomingSos?.second,
@@ -78,6 +122,8 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 )
+                }
+              }
             }
         }
         if (savedInstanceState == null) {

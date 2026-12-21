@@ -106,4 +106,59 @@ object SosBackend {
             Result.failure(error)
         }
     }
+
+    data class AckResult(val acknowledgedBy: String, val firstResponder: Boolean)
+
+    /** Creates the SOS event on the Worker. Returns the event ID. */
+    suspend fun createSos(requestId: String): Result<String> {
+        val json = post("/sos/create", JSONObject().put("requestId", requestId))
+            .getOrElse { return Result.failure(it) }
+        val eventId = json.optString("eventId", "")
+        return if (json.optBoolean("success", false) && eventId.isNotBlank()) Result.success(eventId)
+        else Result.failure(IllegalStateException("Unable to confirm emergency creation."))
+    }
+
+    suspend fun acknowledgeSos(senderUid: String, eventId: String): Result<AckResult> {
+        val json = post("/sos/acknowledge", JSONObject().put("senderUid", senderUid).put("eventId", eventId))
+            .getOrElse { return Result.failure(it) }
+        val by = json.optString("acknowledgedBy", "")
+        return if (json.optBoolean("acknowledged", false) && by.isNotBlank())
+            Result.success(AckResult(by, json.optBoolean("firstResponder", false)))
+        else Result.failure(IllegalStateException("Unable to confirm emergency acknowledgment."))
+    }
+
+    /** POST with the user's ID token. Failure messages come from the server's "error" field. */
+    private suspend fun post(path: String, body: JSONObject): Result<JSONObject> {
+        return try {
+            val user = FirebaseAuth.getInstance().currentUser
+                ?: return Result.failure(IllegalStateException("Please log in first."))
+            val token = user.getIdToken(false).await().token
+                ?: return Result.failure(IllegalStateException("Could not obtain Firebase ID token."))
+            val request = Request.Builder()
+                .url("$BASE_URL$path")
+                .header("Authorization", "Bearer $token")
+                .post(body.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
+            withContext(Dispatchers.IO) {
+                client.newCall(request).execute().use { response ->
+                    val text = response.body?.string().orEmpty()
+                    val json = runCatching { JSONObject(text) }.getOrNull()
+                    if (!response.isSuccessful) {
+                        Result.failure(
+                            IllegalStateException(
+                                json?.optString("error")?.takeIf { it.isNotBlank() }
+                                    ?: "Emergency service unavailable (HTTP ${response.code})."
+                            )
+                        )
+                    } else if (json == null) {
+                        Result.failure(IllegalStateException("Unexpected response from emergency service."))
+                    } else {
+                        Result.success(json)
+                    }
+                }
+            }
+        } catch (error: Exception) {
+            Result.failure(error)
+        }
+    }
 }

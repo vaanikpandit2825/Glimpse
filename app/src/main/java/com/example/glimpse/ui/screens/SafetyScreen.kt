@@ -668,12 +668,14 @@ fun SafetyScreen(
                                 acknowledged = acknowledgedBy != null,
                                 acknowledgmentAvailable = acknowledgmentAvailable
                             )
-                            SosOutgoingCallCard(
-                                senderUid = event.userUid,
-                                eventId = event.id,
-                                connected = connected,
-                                acknowledged = acknowledgedBy != null
-                            )
+                            if (com.example.glimpse.BuildConfig.DEBUG) {
+                                SosOutgoingCallCard(
+                                    senderUid = event.userUid,
+                                    eventId = event.id,
+                                    connected = connected,
+                                    acknowledged = acknowledgedBy != null
+                                )
+                            }
                             if (activeEventCount > 1) {
                                 SenderStatusCard(
                                     title = "Multiple active emergencies",

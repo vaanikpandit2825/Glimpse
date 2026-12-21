@@ -17,3 +17,7 @@
 
 Not yet audited: git history for committed secrets (clone was shallow), Worker request validation line by line, WebRTC signaling rules, FCM token cleanup on logout.
 Required verification before any claim of "secure": run rules tests plus new tests for S1-S3 in the Firebase emulator.
+
+## Cloudinary uploads
+The old flow used an unsigned upload preset (`glimpse_profile`): anyone who knows the preset name can upload unlimited files to your Cloudinary account. A signed flow now exists: the app asks the Worker (`/photo/sign`, login required, one request per 30 s) for a signature valid for one fixed slot (`glimpse/profiles/<uid>`, overwrite, jpg/png/webp only), and the app rejects files over 5 MB. The API secret stays in the Worker.
+To switch it on: `npx wrangler secret put CLOUDINARY_API_KEY` and `npx wrangler secret put CLOUDINARY_API_SECRET`, deploy, upload a photo from a phone, then DISABLE the unsigned preset in the Cloudinary console. Until the secrets exist the app falls back to the unsigned preset (the Worker answers 503), so the hole stays open until you do this. Not device-tested.
