@@ -115,7 +115,8 @@ private val GlimpseTextGray: Color
     @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textSecondary
 private val GlimpseHandle: Color
     @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surfaceSunken
-private val GlimpseWhite = GlimpseTheme.colors.surface
+private val GlimpseWhite
+    @Composable get() = GlimpseTheme.colors.surface
 private val GlimpseGreen: Color
     @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.live
 private val GlimpseAmber: Color
@@ -126,13 +127,15 @@ private val GlimpseRedSoft: Color
     @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safetySoft
 private val GlimpseBackground: Color
     @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
-private val LogoBrush = Brush.linearGradient(listOf(GlimpseBlueLight, GlimpseViolet))
+private val LogoBrush
+    @Composable get() = Brush.linearGradient(listOf(GlimpseBlueLight, GlimpseViolet))
 
 private val ScreenMargin = 16.dp
 private val RowSpacing = 10.dp
 private val CardGap = 8.dp
 private val CardShape = RoundedCornerShape(16.dp)
-private val CardBorder = BorderStroke(1.dp, GlimpseHandle.copy(alpha = 0.55f))
+private val CardBorder
+    @Composable get() = BorderStroke(1.dp, GlimpseHandle.copy(alpha = 0.55f))
 private val SheetCorner = 28.dp
 
 private val SheetPeekHeight = 250.dp

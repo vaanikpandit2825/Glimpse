@@ -81,6 +81,11 @@ private val TertiaryDim: Color
 fun LoginScreen(
     navController: NavController
 ) {
+    val c_OnBackground = OnBackground
+    val c_PrimaryContainer = PrimaryContainer
+    val c_SecondaryContainer = SecondaryContainer
+    val c_SurfaceLowest = SurfaceLowest
+    val c_Tertiary = Tertiary
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -161,21 +166,21 @@ fun LoginScreen(
                     )
 
                     drawCircle(
-                        color = PrimaryContainer.copy(alpha = 0.18f),
+                        color = c_PrimaryContainer.copy(alpha = 0.18f),
                         radius = 160.dp.toPx(),
                         center = center,
                         style = Stroke(width = 1.25.dp.toPx())
                     )
 
                     drawCircle(
-                        color = PrimaryContainer.copy(alpha = 0.10f),
+                        color = c_PrimaryContainer.copy(alpha = 0.10f),
                         radius = 110.dp.toPx(),
                         center = center,
                         style = Stroke(width = 1.dp.toPx())
                     )
 
                     drawCircle(
-                        color = PrimaryContainer.copy(alpha = 0.07f),
+                        color = c_PrimaryContainer.copy(alpha = 0.07f),
                         radius = 58.dp.toPx(),
                         center = center,
                         style = Stroke(width = 0.75.dp.toPx())
@@ -187,19 +192,19 @@ fun LoginScreen(
                     )
 
                     drawCircle(
-                        color = SecondaryContainer.copy(alpha = pingAlpha),
+                        color = c_SecondaryContainer.copy(alpha = pingAlpha),
                         radius = pingRadius.dp.toPx(),
                         center = alphaCenter
                     )
 
                     drawCircle(
-                        color = PrimaryContainer,
+                        color = c_PrimaryContainer,
                         radius = 6.dp.toPx(),
                         center = alphaCenter
                     )
 
                     drawCircle(
-                        color = Tertiary.copy(alpha = 0.72f),
+                        color = c_Tertiary.copy(alpha = 0.72f),
                         radius = 3.5.dp.toPx(),
                         center = Offset(
                             x = 184.dp.toPx(),
@@ -213,13 +218,13 @@ fun LoginScreen(
                     )
 
                     drawCircle(
-                        color = SurfaceLowest,
+                        color = c_SurfaceLowest,
                         radius = 5.dp.toPx(),
                         center = betaCenter
                     )
 
                     drawCircle(
-                        color = OnBackground,
+                        color = c_OnBackground,
                         radius = 2.5.dp.toPx(),
                         center = betaCenter
                     )

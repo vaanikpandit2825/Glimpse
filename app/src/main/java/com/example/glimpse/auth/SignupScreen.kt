@@ -68,29 +68,30 @@ import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
 
 private object GlimpseColors {
-    val Background: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
-    val OnBackground: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
-    val OnSurface: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
-    val Tertiary: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
-    val PrimaryContainer: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
-    val Primary: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
-    val OutlineVariant: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.hairlineStrong
-    val SurfaceContainerLowest: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surface
-    val SurfaceContainerLow: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surface
-    val SurfaceContainer: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surface
-    val OnPrimary = GlimpseTheme.colors.surface
-    val Error: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safety
+    val Background
+        @Composable get() = GlimpseTheme.colors.canvas
+    val OnBackground
+        @Composable get() = GlimpseTheme.colors.textPrimary
+    val OnSurface
+        @Composable get() = GlimpseTheme.colors.textPrimary
+    val Tertiary
+        @Composable get() = GlimpseTheme.colors.accent
+    val PrimaryContainer
+        @Composable get() = GlimpseTheme.colors.accent
+    val Primary
+        @Composable get() = GlimpseTheme.colors.accent
+    val OutlineVariant
+        @Composable get() = GlimpseTheme.colors.hairlineStrong
+    val SurfaceContainerLowest
+        @Composable get() = GlimpseTheme.colors.surface
+    val SurfaceContainerLow
+        @Composable get() = GlimpseTheme.colors.surface
+    val SurfaceContainer
+        @Composable get() = GlimpseTheme.colors.surface
+    val OnPrimary
+        @Composable get() = GlimpseTheme.colors.surface
+    val Error
+        @Composable get() = GlimpseTheme.colors.safety
 }
 
 private val EpilogueFamily = FontFamily.Default
@@ -604,6 +605,10 @@ private fun GlimpseTextField(
 private fun LensBackgroundArt(
     modifier: Modifier = Modifier
 ) {
+    val c_GlimpseColors_OnBackground = GlimpseColors.OnBackground
+    val c_GlimpseColors_Primary = GlimpseColors.Primary
+    val c_GlimpseColors_PrimaryContainer = GlimpseColors.PrimaryContainer
+    val c_GlimpseColors_Tertiary = GlimpseColors.Tertiary
     Box(modifier = modifier) {
 
         Box(
@@ -631,7 +636,7 @@ private fun LensBackgroundArt(
         ) {
 
             drawCircle(
-                color = GlimpseColors.PrimaryContainer.copy(
+                color = c_GlimpseColors_PrimaryContainer.copy(
                     alpha = 0.12f
                 ),
                 radius = 160.dp.toPx(),
@@ -645,7 +650,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.PrimaryContainer.copy(
+                color = c_GlimpseColors_PrimaryContainer.copy(
                     alpha = 0.16f
                 ),
                 radius = 115.dp.toPx(),
@@ -659,7 +664,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.PrimaryContainer.copy(
+                color = c_GlimpseColors_PrimaryContainer.copy(
                     alpha = 0.18f
                 ),
                 radius = 70.dp.toPx(),
@@ -680,7 +685,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.Tertiary.copy(
+                color = c_GlimpseColors_Tertiary.copy(
                     alpha = 0.45f
                 ),
                 radius = 4.5.dp.toPx(),
@@ -691,7 +696,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.Primary.copy(
+                color = c_GlimpseColors_Primary.copy(
                     alpha = 0.06f
                 ),
                 radius = 14.dp.toPx(),
@@ -702,7 +707,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.OnBackground,
+                color = c_GlimpseColors_OnBackground,
                 radius = 6.dp.toPx(),
                 center = Offset(
                     160.dp.toPx(),
@@ -720,7 +725,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.PrimaryContainer.copy(
+                color = c_GlimpseColors_PrimaryContainer.copy(
                     alpha = 0.12f
                 ),
                 radius = 18.dp.toPx(),
@@ -731,7 +736,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.PrimaryContainer,
+                color = c_GlimpseColors_PrimaryContainer,
                 radius = 8.dp.toPx(),
                 center = Offset(
                     245.dp.toPx(),
@@ -749,7 +754,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.Primary.copy(
+                color = c_GlimpseColors_Primary.copy(
                     alpha = 0.08f
                 ),
                 radius = 12.dp.toPx(),
@@ -760,7 +765,7 @@ private fun LensBackgroundArt(
             )
 
             drawCircle(
-                color = GlimpseColors.OnBackground.copy(
+                color = c_GlimpseColors_OnBackground.copy(
                     alpha = 0.85f
                 ),
                 radius = 5.dp.toPx(),

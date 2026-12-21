@@ -57,8 +57,7 @@ fun SharingPermissionsScreen(
     senderSharing: SharingPermissions
 ) {
     val viewModel: ConnectionRequestViewModel = viewModel()
-    val primary: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    val primary = GlimpseTheme.colors.accent
     var name by remember { mutableStateOf("") }
     var profilePhotoUrl by remember { mutableStateOf("") }
     var location by remember { mutableStateOf(false) }

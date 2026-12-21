@@ -47,10 +47,8 @@ fun ConnectionRequestScreen(
     val surface = GlimpseTheme.colors.surface
     val textColor = MaterialTheme.colorScheme.onSurface
     val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-    val primary: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
-    val primaryContainer: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    val primary = GlimpseTheme.colors.accent
+    val primaryContainer = GlimpseTheme.colors.accent
     val outline = MaterialTheme.colorScheme.outline
 
     val viewModel: ConnectionRequestViewModel = viewModel()

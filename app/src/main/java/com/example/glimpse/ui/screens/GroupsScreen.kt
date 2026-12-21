@@ -72,10 +72,6 @@ private val GlimpseBlue: Color
     @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
 private val Background: Color
     @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
-private val GlimpseTheme.colors.textPrimary: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
-private val GlimpseTheme.colors.textSecondary: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textSecondary
 @Composable
 fun GroupsScreen(
     onBack: () -> Unit = {},

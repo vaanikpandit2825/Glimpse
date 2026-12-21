@@ -106,14 +106,10 @@ fun SosEscalationStatusCard(
             }
         }
     }
-    val purple: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
-    val green: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.live
-    val red: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safety
-    val muted: Color
-        @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textSecondary
+    val purple = GlimpseTheme.colors.accent
+    val green = GlimpseTheme.colors.live
+    val red = GlimpseTheme.colors.safety
+    val muted = GlimpseTheme.colors.textSecondary
     val status = when {
         !connected || !acknowledgmentAvailable ->
             "Latest emergency response is unconfirmed"
