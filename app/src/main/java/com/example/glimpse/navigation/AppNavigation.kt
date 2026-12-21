@@ -1,6 +1,23 @@
 package com.example.glimpse.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.example.glimpse.ui.designsystem.GlimpseBottomBar
+import com.example.glimpse.ui.designsystem.MainTab
+import com.example.glimpse.ui.screens.PeopleHubScreen
+import com.example.glimpse.ui.screens.PlacesHubScreen
+import com.example.glimpse.ui.screens.SafetyHubScreen
+import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -231,10 +248,46 @@ fun AppNavigation(
             "login"
         }
     }
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+    // The map owns its own bottom bar (it needs the long-press SOS) and its own insets.
+    val isMapRoute = currentRoute == MainTab.Map.route || currentRoute?.startsWith("groupMap") == true
+    val showShellBar = currentRoute != null &&
+        currentRoute != MainTab.Map.route &&
+        currentRoute in MainTab.rootRoutes
+    val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+    Scaffold(
+        containerColor = GlimpseTheme.colors.canvas,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (showShellBar && !keyboardOpen) {
+                GlimpseBottomBar(
+                    selectedRoute = currentRoute,
+                    onSelect = { navController.navigateToTab(it) },
+                    onSosLongPress = { navController.navigateToTab(MainTab.Safety) }
+                )
+            }
+        }
+    ) { shellPadding ->
     NavHost(
         navController = navController,
-        startDestination = initialDestination
+        startDestination = initialDestination,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = shellPadding.calculateBottomPadding())
+            .then(
+                if (isMapRoute) Modifier
+                else Modifier
+                    .statusBarsPadding()
+                    .then(if (showShellBar) Modifier else Modifier.navigationBarsPadding())
+                    .imePadding()
+            )
     ) {
+
+        composable("people") { PeopleHubScreen(navController) }
+        composable("places") { PlacesHubScreen(navController) }
+        composable("safetyHub") { SafetyHubScreen(navController) }
 
         composable("signup") {
             SignupScreen(navController)
@@ -828,5 +881,6 @@ fun AppNavigation(
                 eventId = eventId
             )
         }
+    }
     }
 }

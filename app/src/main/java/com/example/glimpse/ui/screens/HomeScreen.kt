@@ -3,6 +3,7 @@ package com.example.glimpse.ui.screens
 import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Composable
+import com.example.glimpse.navigation.navigateToTab
 import com.example.glimpse.firebase.ServerClock
 import android.content.BroadcastReceiver
 import android.content.Intent
@@ -399,21 +400,15 @@ fun HomeScreen(
         containerColor = GlimpseSheet,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(GlimpseSheet)
-                    .navigationBarsPadding()
-                    .padding(start = ScreenMargin, end = ScreenMargin, bottom = 8.dp)
-            ) {
-                HomeBottomNavigation(
-                    modifier = Modifier.fillMaxWidth(),
-                    onHome = {},
-                    onGroups = { navController.navigate("groups") },
-                    onEmergencySos = { navController.navigate("safety") },
-                    onLongPressEmergencySos = { beginHomeSos() }
-                )
-            }
+            com.example.glimpse.ui.designsystem.GlimpseBottomBar(
+                selectedRoute = "home",
+                onSelect = { tab ->
+                    if (tab != com.example.glimpse.ui.designsystem.MainTab.Map) {
+                        navController.navigateToTab(tab)
+                    }
+                },
+                onSosLongPress = { beginHomeSos() }
+            )
         }
     ) { barPadding ->
 
