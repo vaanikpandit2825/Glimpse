@@ -248,8 +248,6 @@ fun AppNavigation(
             "login"
         }
     }
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route
     // The map owns its own bottom bar (it needs the long-press SOS) and its own insets.
     val isMapRoute = currentRoute == MainTab.Map.route || currentRoute?.startsWith("groupMap") == true
     val showShellBar = currentRoute != null &&
