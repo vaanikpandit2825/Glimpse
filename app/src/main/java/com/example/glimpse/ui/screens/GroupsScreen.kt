@@ -1,9 +1,11 @@
 package com.example.glimpse.ui.screens
 
-import androidx.compose.material.icons.rounded.Add as RAdd
-import androidx.compose.material.icons.rounded.Groups as RGroups
-import androidx.compose.material.icons.rounded.ChevronRight as RChevron
-import androidx.compose.material.icons.rounded.LocationOn as RPin
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.LocationOn
 import com.example.glimpse.ui.designsystem.EmptyState
 import com.example.glimpse.ui.designsystem.ErrorState
 import com.example.glimpse.ui.designsystem.GlimpseAvatar
@@ -231,7 +233,7 @@ fun GroupsScreen(
         onBack = onBack,
         actions = {
             androidx.compose.material3.IconButton(onClick = onCreateGroup) {
-                androidx.compose.material3.Icon(RAdd, contentDescription = "Create group", tint = GlimpseTheme.colors.accent)
+                androidx.compose.material3.Icon(Icons.Rounded.Add, contentDescription = "Create group", tint = GlimpseTheme.colors.accent)
             }
         }
     ) { padding ->
@@ -243,7 +245,7 @@ fun GroupsScreen(
                 modifier = Modifier.padding(padding)
             )
             groupList.isEmpty() -> EmptyState(
-                icon = RGroups,
+                icon = Icons.Rounded.Groups,
                 title = "No groups yet",
                 message = "Make a group for family, friends or a trip. Everyone chooses what they share with it.",
                 modifier = Modifier.padding(padding),
@@ -296,7 +298,7 @@ private fun GroupCard(
                     color = c.textSecondary
                 )
             }
-            androidx.compose.material3.Icon(RChevron, contentDescription = null, tint = c.textDisabled)
+            androidx.compose.material3.Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.textDisabled)
         }
         if (members.isNotEmpty() || !locationName.isNullOrBlank()) {
             Spacer(Modifier.height(12.dp))
