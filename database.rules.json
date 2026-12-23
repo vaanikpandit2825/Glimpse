@@ -122,7 +122,8 @@
             ".validate": "newData.hasChildren(['location','profile','locationHistory'])",
             "$other": {
               ".validate": false
-            }
+            },
+            ".write": "auth != null && auth.uid === $partnerUid && data.parent().child('status').val() === 'connected' && newData.parent().child('status').val() === 'connected'"
           },
           "$other": {
             ".validate": false

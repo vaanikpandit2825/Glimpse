@@ -123,4 +123,31 @@ class ConnectionRequestViewModel : ViewModel() {
             onFailure=onFailure
         )
     }
+
+    fun updateMySharing(
+        partnerUid: String,
+        sharing: SharingPermissions,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (uid == null) {
+            onFailure(Exception("User not logged in"))
+            return
+        }
+        repository.updateMySharing(uid, partnerUid, sharing, onSuccess, onFailure)
+    }
+
+    fun removeConnection(
+        partnerUid: String,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (uid == null) {
+            onFailure(Exception("User not logged in"))
+            return
+        }
+        repository.removeConnection(uid, partnerUid, onSuccess, onFailure)
+    }
 }

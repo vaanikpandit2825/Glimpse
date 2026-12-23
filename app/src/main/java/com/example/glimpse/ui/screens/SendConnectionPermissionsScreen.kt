@@ -274,12 +274,26 @@ fun SendConnectionPermissionsScreen(
                     permissions = permissions,
                     onSuccess = {
                         isLoading = false
-                        navController.popBackStack()
+                        android.widget.Toast.makeText(
+                            navController.context,
+                            "Request sent. They'll see it in their People tab.",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
+                        if (!navController.popBackStack("addperson", true)) {
+                            navController.popBackStack()
+                        }
                     },
                     onFailure = { error ->
                         isLoading = false
-                        errorMessage =
-                            error.message ?: "Failed to send connection request"
+                        val known = setOf(
+                            "Connection request already sent",
+                            "You cannot connect with yourself"
+                        )
+                        errorMessage = if (error.message in known) {
+                            error.message ?: ""
+                        } else {
+                            com.example.glimpse.firebase.Diag.friendly(error)
+                        }
                     }
                 )
             },

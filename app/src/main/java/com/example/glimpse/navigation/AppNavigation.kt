@@ -14,6 +14,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.glimpse.ui.designsystem.GlimpseBottomBar
 import com.example.glimpse.ui.designsystem.MainTab
+import com.example.glimpse.ui.screens.ConnectionDetailScreen
 import com.example.glimpse.ui.screens.PeopleHubScreen
 import com.example.glimpse.ui.screens.PlacesHubScreen
 import com.example.glimpse.ui.screens.SafetyHubScreen
@@ -461,6 +462,11 @@ fun AppNavigation(
 
         composable("connections") {
             ConnectionsScreen(navController)
+        }
+
+        composable("connection/{uid}") { backStackEntry ->
+            val uid = backStackEntry.arguments?.getString("uid") ?: ""
+            ConnectionDetailScreen(navController, uid)
         }
 
         composable("savedPlaces") {
