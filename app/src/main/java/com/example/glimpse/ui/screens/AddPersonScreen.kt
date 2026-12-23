@@ -1,594 +1,196 @@
 package com.example.glimpse.ui.screens
 
-import com.example.glimpse.ui.theme.GlimpseTheme
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.Composable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Keyboard
-import androidx.compose.material.icons.outlined.Lock
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material.icons.rounded.ChevronRight
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.navigation.NavController
-import com.example.glimpse.ui.theme.OceanBlue
+import androidx.compose.material.icons.rounded.Keyboard
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.navigation.NavController
+import com.example.glimpse.domain.GlimpseCode
+import com.example.glimpse.firebase.Diag
 import com.example.glimpse.firebase.FirebaseRepository
-import android.util.Log
+import com.example.glimpse.ui.designsystem.GlimpseButton
+import com.example.glimpse.ui.designsystem.GlimpseCard
+import com.example.glimpse.ui.designsystem.GlimpseField
+import com.example.glimpse.ui.designsystem.GlimpseIconBadge
+import com.example.glimpse.ui.designsystem.GlimpseListRow
+import com.example.glimpse.ui.designsystem.GlimpseModalSheet
+import com.example.glimpse.ui.designsystem.GlimpseScaffold
+import com.example.glimpse.ui.designsystem.GlimpseTone
+import com.example.glimpse.ui.designsystem.InlineBanner
+import com.example.glimpse.ui.theme.GlimpseTheme
+import com.google.android.gms.tasks.Task
+import com.google.firebase.auth.FirebaseAuth
+import com.google.mlkit.vision.barcode.common.Barcode
+import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
+import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Add a person by scanning their QR code or typing their 8-character GLIMPSE code.
+ * Every outcome (not found, your own code, offline, scanner unavailable) shows a message.
+ */
 @Composable
-fun AddPersonScreen(
-    navController: NavController
-) {
+fun AddPersonScreen(navController: NavController) {
+    val c = GlimpseTheme.colors
+    val context = LocalContext.current
+    val repository = remember { FirebaseRepository() }
+    val myUid = FirebaseAuth.getInstance().currentUser?.uid
 
-    var showCodeSheet by remember {
-        mutableStateOf(false)
-    }
+    var showCodeSheet by remember { mutableStateOf(false) }
+    var code by remember { mutableStateOf("") }
+    var looking by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
 
-    var glimpseCode by remember {
-        mutableStateOf("")
-    }
-    val firebaseRepository =  remember { FirebaseRepository() }
-
-    val background = MaterialTheme.colorScheme.background
-    val surface = MaterialTheme.colorScheme.surface
-    val textColor = MaterialTheme.colorScheme.onSurface
-    val secondary = MaterialTheme.colorScheme.onSurfaceVariant
-    val outlineVariant = MaterialTheme.colorScheme.outline
-    val qrBackground = GlimpseTheme.colors.canvas
-    val primaryContainer = GlimpseTheme.colors.accent
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(background)
-    ) {
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            IconButton(
-                onClick = {
-                    navController.popBackStack()
-                },
-                modifier = Modifier.size(40.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.ArrowBack,
-                    contentDescription = "Go back",
-                    tint = primaryContainer
-                )
-            }
-
-            Text(
-                text = "Add Person",
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Medium,
-                color = textColor
-            )
-
-            Spacer(
-                modifier = Modifier.size(40.dp)
-            )
+    fun lookup(raw: String) {
+        val normalized = GlimpseCode.normalize(raw)
+        if (normalized == null) {
+            error = "That doesn't look like a GLIMPSE code. Codes have 8 letters and numbers."
+            return
         }
+        looking = true
+        error = null
+        repository.findUidByGlimpseId(
+            glimpseId = normalized,
+            onSuccess = { uid ->
+                looking = false
+                when {
+                    uid == null -> error = "No one has that code. Check it and try again."
+                    uid == myUid -> error = "That's your own code. Share it with someone else instead."
+                    else -> {
+                        showCodeSheet = false
+                        navController.navigate("connectionRequest/$uid")
+                    }
+                }
+            },
+            onFailure = {
+                looking = false
+                error = Diag.friendly(it)
+            }
+        )
+    }
 
+    fun scan() {
+        error = null
+        val options = GmsBarcodeScannerOptions.Builder()
+            .setBarcodeFormats(Barcode.FORMAT_QR_CODE)
+            .enableAutoZoom()
+            .build()
+        val task: Task<Barcode> = GmsBarcodeScanning.getClient(context, options).startScan()
+        task.addOnSuccessListener { barcode -> lookup(barcode.rawValue.orEmpty()) }
+        task.addOnFailureListener {
+            // Cancelled scans also arrive here; only explain when the scanner truly cannot run.
+            val cancelled = it.message?.contains("cancel", ignoreCase = true) == true
+            if (!cancelled) {
+                error = "Scanning isn't available on this device. Enter the code instead."
+                showCodeSheet = true
+            }
+        }
+    }
+
+    GlimpseScaffold(title = "Add person", onBack = { navController.popBackStack() }) { padding ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp)
-                .padding(
-                    top = 8.dp,
-                    bottom = 32.dp
-                )
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-
-                Text(
-                    text = "Add someone to your circle",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    fontSize = 24.sp,
-                    lineHeight = 32.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = textColor
-                )
-
-                Spacer(
-                    modifier = Modifier.height(8.dp)
-                )
-
-                Text(
-                    text = "Connect with someone you trust using their Glimpse Code or QR code.",
-                    modifier = Modifier.fillMaxWidth(),
-                    textAlign = TextAlign.Center,
-                    fontSize = 15.sp,
-                    lineHeight = 24.sp,
-                    fontWeight = FontWeight.Normal,
-                    color = secondary
+            Text(
+                text = "Connect with someone you trust. They will get a request and choose whether to accept.",
+                style = MaterialTheme.typography.bodyLarge,
+                color = c.textSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+            )
+            if (error != null && !showCodeSheet) {
+                InlineBanner(text = error ?: "", tone = GlimpseTone.Safety)
+            }
+            GlimpseCard(onClick = { scan() }, contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
+                GlimpseListRow(
+                    title = "Scan a QR code",
+                    subtitle = "Fastest. Ask them to open Me, then My code",
+                    leading = { GlimpseIconBadge(Icons.Rounded.QrCodeScanner) }
                 )
             }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(surface)
-                    .padding(24.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+            GlimpseCard(
+                onClick = { error = null; showCodeSheet = true },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
             ) {
-
-                Box(
-                    modifier = Modifier
-                        .size(192.dp)
-                        .clip(RoundedCornerShape(32.dp))
-                        .background(qrBackground),
-                    contentAlignment = Alignment.Center
-                ) {
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(24.dp)
-                    ) {
-
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopStart)
-                                .size(32.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .width(3.dp)
-                                    .fillMaxHeight()
-                                    .background(primaryContainer)
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(3.dp)
-                                    .background(primaryContainer)
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .size(32.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .width(3.dp)
-                                    .fillMaxHeight()
-                                    .background(primaryContainer)
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopEnd)
-                                    .fillMaxWidth()
-                                    .height(3.dp)
-                                    .background(primaryContainer)
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .size(32.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .width(3.dp)
-                                    .fillMaxHeight()
-                                    .background(primaryContainer)
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomStart)
-                                    .fillMaxWidth()
-                                    .height(3.dp)
-                                    .background(primaryContainer)
-                            )
-                        }
-
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomEnd)
-                                .size(32.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .width(3.dp)
-                                    .fillMaxHeight()
-                                    .background(primaryContainer)
-                            )
-
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomEnd)
-                                    .fillMaxWidth()
-                                    .height(3.dp)
-                                    .background(primaryContainer)
-                            )
-                        }
-
-                        Icon(
-                            imageVector = Icons.Outlined.QrCode2,
-                            contentDescription = null,
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .size(64.dp),
-                            tint = primaryContainer
-                        )
-
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.Center)
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp)
-                                .height(2.dp)
-                                .background(primaryContainer)
-                        )
-                    }
-                }
-
-                Spacer(
-                    modifier = Modifier.height(24.dp)
-                )
-
-                Text(
-                    text = "Scan QR Code",
-                    fontSize = 22.sp,
-                    lineHeight = 27.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = textColor
-                )
-
-                Spacer(
-                    modifier = Modifier.height(4.dp)
-                )
-
-                Text(
-                    text = "Scan their Glimpse QR to connect instantly.",
-                    fontSize = 12.sp,
-                    lineHeight = 18.sp,
-                    color = secondary,
-                    textAlign = TextAlign.Center
+                GlimpseListRow(
+                    title = "Enter a code",
+                    subtitle = "Type their 8-character GLIMPSE code",
+                    leading = { GlimpseIconBadge(Icons.Rounded.Keyboard) }
                 )
             }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        horizontal = 16.dp,
-                        vertical = 24.dp
-                    ),
-                verticalAlignment = Alignment.CenterVertically
+            GlimpseCard(
+                onClick = { navController.navigate("glimpseCode") },
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)
             ) {
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(1.dp)
-                        .background(outlineVariant)
-                )
-
-                Text(
-                    text = "OR",
-                    modifier = Modifier.padding(horizontal = 16.dp),
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = secondary
-                )
-
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(1.dp)
-                        .background(outlineVariant)
+                GlimpseListRow(
+                    title = "Share your code",
+                    subtitle = "Show your QR or send your code",
+                    leading = { GlimpseIconBadge(Icons.Rounded.QrCode2, tone = GlimpseTone.Neutral) }
                 )
             }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(surface)
-                    .height(60.dp)
-                    .clickable {
-                        glimpseCode = ""
-                        showCodeSheet = true
-                    }
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-
-                Box(
-                    modifier = Modifier
-                        .size(48.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(qrBackground),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Keyboard,
-                        contentDescription = null,
-                        modifier = Modifier.size(24.dp),
-                        tint = primaryContainer
-                    )
-                }
-
-                Spacer(
-                    modifier = Modifier.width(16.dp)
-                )
-
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-
-                    Text(
-                        text = "Enter Glimpse Code",
-                        fontSize = 16.sp,
-                        lineHeight = 28.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = textColor
-                    )
-
-                    Text(
-                        text = "Enter their unique code manually.",
-                        fontSize = 13.sp,
-                        lineHeight = 20.sp,
-                        color = secondary
-                    )
-                }
-
-                Icon(
-                    imageVector = Icons.Rounded.ChevronRight,
-                    contentDescription = null,
-                    modifier = Modifier.size(24.dp),
-                    tint = outlineVariant
-                )
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        top = 32.dp,
-                        bottom = 16.dp
-                    ),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    Icon(
-                        imageVector = Icons.Outlined.Lock,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = secondary
-                    )
-
-                    Spacer(
-                        modifier = Modifier.width(15.dp)
-                    )
-
-                    Text(
-                        text = "Private by design",
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = secondary
-                    )
-                }
-
-                Spacer(
-                    modifier = Modifier.height(6.dp)
-                )
-
-                Text(
-                    text = "People can only connect with you using your Glimpse Code or QR code.",
-                    modifier = Modifier.widthIn(max = 280.dp),
-                    textAlign = TextAlign.Center,
-                    fontSize = 12.sp,
-                    lineHeight = 20.sp,
-                    color = secondary
-                )
-            }
+            Text(
+                text = "People can only connect with you using your code or QR. Nobody can search for you.",
+                style = MaterialTheme.typography.bodySmall,
+                color = c.textSecondary,
+                modifier = Modifier.padding(horizontal = 4.dp, vertical = 8.dp)
+            )
         }
     }
 
     if (showCodeSheet) {
-
-        ModalBottomSheet(
-            onDismissRequest = {
-                showCodeSheet = false
-            },
-            containerColor = GlimpseTheme.colors.surface,
-            shape = RoundedCornerShape(
-                topStart = 24.dp,
-                topEnd = 24.dp
-            ),
-            dragHandle = {
-                Box(
-                    modifier = Modifier
-                        .padding(top = 8.dp)
-                        .width(40.dp)
-                        .height(4.dp)
-                        .clip(RoundedCornerShape(50))
-                        .background(GlimpseTheme.colors.surfaceSunken)
-                )
-            }
-        ) {
-
+        GlimpseModalSheet(onDismiss = { if (!looking) showCodeSheet = false }, skipPartiallyExpanded = true) {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(
-                        start = 24.dp,
-                        end = 24.dp,
-                        bottom = 28.dp
-                    )
+                modifier = Modifier.padding(horizontal = 20.dp).padding(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
-                    Text(
-                        text = "Enter Glimpse Code",
-                        modifier = Modifier.weight(1f),
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = textColor
-                    )
-
-                    IconButton(
-                        onClick = {
-                            showCodeSheet = false
-                        }
-                    ) {
-                        Text(
-                            text = "×",
-                            fontSize = 28.sp,
-                            color = GlimpseTheme.colors.textSecondary
-                        )
-                    }
-                }
-
+                Text("Enter their code", style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
                 Text(
-                    text = "Enter the 8-character code shared with\nyou to find your connection.",
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    color = secondary
+                    "It's the 8 letters and numbers under their QR code.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = c.textSecondary
                 )
-
-                Spacer(
-                    modifier = Modifier.height(14.dp)
-                )
-
-                OutlinedTextField(
-                    value = glimpseCode,
-                    onValueChange = { value ->
-                        glimpseCode = value
-                            .uppercase()
-                            .filter {
-                                it.isLetterOrDigit()
-                            }
-                            .take(8)
-                    },
+                GlimpseField(
+                    value = code,
+                    onValueChange = { code = GlimpseCode.clean(it); error = null },
+                    label = "GLIMPSE code",
+                    helperText = "${code.length}/${GlimpseCode.LENGTH}",
+                    errorText = error,
                     modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    placeholder = {
-                        Text(
-                            text = "AB12CD34",
-                            color = GlimpseTheme.colors.textSecondary,
-                            fontWeight = FontWeight.Medium
-                        )
-                    },
-                    trailingIcon = {
-                        Text(
-                            text = "${glimpseCode.length}/8",
-                            fontSize = 11.sp,
-                            color = GlimpseTheme.colors.textSecondary
-                        )
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Ascii
-                    ),
-                    shape = RoundedCornerShape(8.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = GlimpseTheme.colors.accent,
-                        unfocusedBorderColor = GlimpseTheme.colors.accent,
-                        focusedContainerColor = GlimpseTheme.colors.surface,
-                        unfocusedContainerColor = GlimpseTheme.colors.surface
-                    )
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii, imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { if (code.length == GlimpseCode.LENGTH) lookup(code) })
                 )
-
-                Spacer(
-                    modifier = Modifier.height(16.dp)
+                Spacer(Modifier.height(4.dp))
+                GlimpseButton(
+                    text = "Continue",
+                    onClick = { lookup(code) },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = code.length == GlimpseCode.LENGTH,
+                    loading = looking
                 )
-
-                Button(
-                    onClick = {
-                        firebaseRepository.findUidByGlimpseId(
-                            glimpseId=glimpseCode,
-                            onSuccess = { receiverUid ->
-
-                                Log.d("GLIMPSE_UID", "receiverUid = $receiverUid")
-
-                                if (receiverUid == null) {
-                                    return@findUidByGlimpseId
-                                }
-
-                                showCodeSheet = false
-
-                                navController.navigate(
-                                    "connectionRequest/$receiverUid"
-                                )
-                            },
-                            onFailure = {
-
-                            }
-                        )
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    enabled = glimpseCode.length == 8,
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = "Continue",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
             }
         }
     }

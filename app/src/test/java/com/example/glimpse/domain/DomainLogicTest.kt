@@ -214,4 +214,12 @@ class DomainLogicTest {
         assertEquals("No connection. Check your internet and try again.", e.signup(null, true))
         assertEquals("Couldn't create your account. Try again in a moment.", e.signup("ERROR_SOMETHING", false))
     }
+
+    @Test fun glimpseCodeCleaningAndValidation() {
+        assertEquals("AB12CD34", GlimpseCode.clean("ab12-cd34 zz"))
+        assertEquals("AB12CD34", GlimpseCode.normalize(" ab12cd34 "))
+        assertEquals(null, GlimpseCode.normalize("AB12CD3"))
+        assertEquals(null, GlimpseCode.normalize("AB12CD3!"))
+        assertEquals(null, GlimpseCode.normalize("https://evil.example/AB12CD34"))
+    }
 }
