@@ -844,6 +844,7 @@ fun AppNavigation(
         }
         composable("emergencyContacts") {
             EmergencyContactsScreen(
+                navController = navController,
                 onBack = {
                     navController.popBackStack()
                 },
