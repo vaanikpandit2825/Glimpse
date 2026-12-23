@@ -18,6 +18,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import com.example.glimpse.ui.theme.GlimpseTheme
+import com.example.glimpse.ui.theme.rememberGlimpseHaptics
 
 /** The one switch. Track and thumb come from theme roles so it is equally readable in light and dark. */
 @Composable
@@ -64,7 +65,7 @@ fun GlimpseToggleRow(
 
 /** Small selectable pill for choosing one value from a few (durations, time windows). */
 @Composable
-fun GlimpseChoicePill(text: String, selected: Boolean, onClick: () -> Unit, enabled: Boolean = true) {
+fun GlimpseChoicePill(text: String, selected: Boolean, enabled: Boolean = true, onClick: () -> Unit) {
     val c = GlimpseTheme.colors
     val haptics = rememberGlimpseHaptics()
     val shape = RoundedCornerShape(50)
