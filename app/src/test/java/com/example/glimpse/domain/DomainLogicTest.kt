@@ -196,4 +196,22 @@ class DomainLogicTest {
         assertEquals("Speed alert: 91 km/h", feed[2].title)
         assertEquals(2, ActivityFeed.merge(listOf(feed), limit = 2).size)
     }
+
+    @Test fun authErrorsAreHumanReadable() {
+        val e = com.example.glimpse.auth.AuthErrors
+        assertEquals("No connection. Check your internet and try again.", e.login("ERROR_INVALID_CREDENTIAL", true))
+        assertEquals(e.login("ERROR_INVALID_CREDENTIAL", false), e.login("ERROR_WRONG_PASSWORD", false))
+        assertEquals(e.login("ERROR_INVALID_CREDENTIAL", false), e.login("ERROR_INVALID_LOGIN_CREDENTIALS", false))
+        assertEquals("That email address doesn't look right.", e.login("ERROR_INVALID_EMAIL", false))
+        assertEquals("Couldn't sign in. Try again in a moment.", e.login(null, false))
+        assertEquals("Couldn't send the reset email. Try again in a moment.", e.reset("ERROR_USER_NOT_FOUND", false))
+    }
+
+    @Test fun signupErrorsAreHumanReadable() {
+        val e = com.example.glimpse.auth.AuthErrors
+        assertEquals("An account with this email already exists. Try signing in instead.", e.signup("ERROR_EMAIL_ALREADY_IN_USE", false))
+        assertEquals("Choose a stronger password (at least 6 characters).", e.signup("ERROR_WEAK_PASSWORD", false))
+        assertEquals("No connection. Check your internet and try again.", e.signup(null, true))
+        assertEquals("Couldn't create your account. Try again in a moment.", e.signup("ERROR_SOMETHING", false))
+    }
 }
