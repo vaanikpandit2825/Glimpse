@@ -66,7 +66,6 @@ import com.example.glimpse.ui.screens.TimelineScreen
 import com.example.glimpse.ui.screens.ActivityScreen
 import com.example.glimpse.ui.screens.ReviewSharingScreen
 import com.example.glimpse.ui.screens.SavedPlacesScreen
-import com.example.glimpse.ui.screens.SendConnectionPermissionsScreen
 import com.example.glimpse.ui.screens.SharingPermissionsScreen
 import com.google.firebase.auth.FirebaseAuth
 import com.example.glimpse.ui.screens.GroupSharingPermissionsScreen
@@ -453,7 +452,7 @@ fun AppNavigation(
                 backStackEntry.arguments?.getString("receiverUid")
 
             if (receiverUid != null) {
-                SendConnectionPermissionsScreen(
+                ConnectionRequestScreen(
                     navController = navController,
                     receiverUid = receiverUid
                 )
