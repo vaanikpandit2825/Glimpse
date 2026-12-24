@@ -2,47 +2,46 @@ package com.example.glimpse.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.example.glimpse.model.SharingPermissions
+import com.example.glimpse.firebase.Diag
 import com.example.glimpse.groups.GroupsViewModel
+import com.example.glimpse.model.SharingPermissions
+import com.example.glimpse.ui.designsystem.ErrorState
+import com.example.glimpse.ui.designsystem.GlimpseButton
+import com.example.glimpse.ui.designsystem.GlimpseScaffold
+import com.example.glimpse.ui.designsystem.GlimpseToggleRow
+import com.example.glimpse.ui.designsystem.GlimpseTone
+import com.example.glimpse.ui.designsystem.GroupedCard
+import com.example.glimpse.ui.designsystem.InlineBanner
+import com.example.glimpse.ui.designsystem.SkeletonList
+import com.example.glimpse.ui.theme.GlimpseTheme
 import com.google.firebase.auth.FirebaseAuth
-import androidx.compose.material3.ExperimentalMaterial3Api
 
-@androidx.compose.runtime.Composable
-@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 fun GroupSharingPermissionsScreen(
     groupId: String,
     onBack: () -> Unit,
     groupsViewModel: GroupsViewModel = viewModel()
 ) {
+    val c = GlimpseTheme.colors
     val currentUid = FirebaseAuth.getInstance().currentUser?.uid
 
     var location by remember { mutableStateOf(false) }
@@ -50,16 +49,19 @@ fun GroupSharingPermissionsScreen(
     var locationHistory by remember { mutableStateOf(false) }
 
     var isLoading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableStateOf(0) }
     var isSaving by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf<String?>(null) }
+    var saveError by remember { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(groupId, currentUid) {
+    LaunchedEffect(groupId, currentUid, attempt) {
+        isLoading = true
+        loadError = null
         if (currentUid == null) {
-            errorMessage = "Unable to identify your account."
+            loadError = "You're signed out. Log in again to change sharing."
             isLoading = false
             return@LaunchedEffect
         }
-
         groupsViewModel.getGroupSharingPermissions(
             groupId = groupId,
             uid = currentUid,
@@ -70,118 +72,75 @@ fun GroupSharingPermissionsScreen(
                 isLoading = false
             },
             onFailure = {
-                errorMessage = it.message ?: "Failed to load sharing permissions."
+                Diag.fail("group.sharing.load", it)
+                loadError = Diag.friendly(it)
                 isLoading = false
             }
         )
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = "Sharing Permissions",
-                        fontWeight = FontWeight.SemiBold
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(
-                            imageVector = Icons.Rounded.ArrowBack,
-                            contentDescription = "Back"
-                        )
-                    }
-                }
+    GlimpseScaffold(title = "What I share here", onBack = onBack) { padding ->
+        when {
+            isLoading -> SkeletonList(count = 3, modifier = Modifier.padding(padding))
+            loadError != null -> ErrorState(
+                message = loadError.orEmpty(),
+                onRetry = { attempt++ },
+                modifier = Modifier.padding(padding)
             )
-        }
-    ) { paddingValues ->
-
-        if (isLoading) {
-            Column(
+            else -> Column(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                CircularProgressIndicator()
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(paddingValues)
+                    .padding(padding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .padding(vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-
                 Text(
-                    text = "What you share with this group",
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "Choose what members of this group can access.",
+                    "Choose what members of this group can see. This applies only to this group.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    color = c.textSecondary,
+                    modifier = Modifier.padding(horizontal = 20.dp)
                 )
-
-                Spacer(modifier = Modifier.height(28.dp))
-
-                SharingPermissionItem(
-                    title = "Current location",
-                    description = "Allow this group to see your current location.",
-                    checked = location,
-                    onCheckedChange = { location = it }
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                SharingPermissionItem(
-                    title = "Name & profile photo",
-                    description = "Allow this group to see your name and profile photo.",
-                    checked = profile,
-                    onCheckedChange = { profile = it }
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                SharingPermissionItem(
-                    title = "Previous locations",
-                    description = "Allow this group to access your location history.",
-                    checked = locationHistory,
-                    onCheckedChange = { locationHistory = it }
-                )
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                errorMessage?.let {
-                    Text(
-                        text = it,
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodyMedium
+                GroupedCard {
+                    GlimpseToggleRow(
+                        title = "Live location",
+                        subtitle = "Members see where you are right now.",
+                        icon = Icons.Rounded.LocationOn,
+                        checked = location,
+                        onCheckedChange = { location = it; saveError = null }
                     )
-
-                    Spacer(modifier = Modifier.height(12.dp))
+                    GlimpseToggleRow(
+                        title = "Profile",
+                        subtitle = "Your name and photo.",
+                        icon = Icons.Rounded.Person,
+                        checked = profile,
+                        onCheckedChange = { profile = it; saveError = null }
+                    )
+                    GlimpseToggleRow(
+                        title = "Location history",
+                        subtitle = "Where you've been recently.",
+                        icon = Icons.Rounded.History,
+                        checked = locationHistory,
+                        onCheckedChange = { locationHistory = it; saveError = null }
+                    )
                 }
-
-                Button(
+                saveError?.let {
+                    InlineBanner(
+                        text = it,
+                        tone = GlimpseTone.Safety,
+                        modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()
+                    )
+                }
+                GlimpseButton(
+                    text = "Save changes",
+                    loading = isSaving,
+                    modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth(),
                     onClick = {
-                        if (currentUid == null) {
-                            errorMessage = "Unable to identify your account."
-                            return@Button
-                        }
-
+                        val uid = currentUid ?: return@GlimpseButton
                         isSaving = true
-                        errorMessage = null
-
+                        saveError = null
                         groupsViewModel.updateGroupSharingPermissions(
                             groupId = groupId,
-                            uid = currentUid,
+                            uid = uid,
                             permissions = SharingPermissions(
                                 location = location,
                                 profile = profile,
@@ -192,61 +151,14 @@ fun GroupSharingPermissionsScreen(
                                 onBack()
                             },
                             onFailure = {
+                                Diag.fail("group.sharing.save", it)
                                 isSaving = false
-                                errorMessage =
-                                    it.message ?: "Failed to save sharing permissions."
+                                saveError = Diag.friendly(it)
                             }
                         )
-                    },
-                    modifier = Modifier.fillMaxWidth(),
-                    enabled = !isSaving
-                ) {
-                    if (isSaving) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.height(20.dp),
-                            strokeWidth = 2.dp
-                        )
-                    } else {
-                        Text("Save changes")
                     }
-                }
+                )
             }
         }
-    }
-}
-
-@androidx.compose.runtime.Composable
-private fun SharingPermissionItem(
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(
-            modifier = Modifier.weight(1f)
-        ) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = description,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange
-        )
     }
 }
