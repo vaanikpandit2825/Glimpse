@@ -208,6 +208,7 @@ fun HomeScreen(
     }
     var userLocations by remember { mutableStateOf(emptyList<UserLocation>()) }
     var connections by remember { mutableStateOf(emptyList<ConnectionRequest>()) }
+    var pendingRequests by remember { mutableIntStateOf(0) }
     var placeName by remember { mutableStateOf<String?>(null) }
     var weather by remember { mutableStateOf<WeatherData?>(null) }
 
@@ -245,6 +246,15 @@ fun HomeScreen(
             userLocations = locations
         }
     }
+    LaunchedEffect(currentUid) {
+        val uid = currentUid ?: return@LaunchedEffect
+        firebaseRepository.getIncomingConnectionRequests(
+            receiverUid = uid,
+            onResult = { pendingRequests = it.size },
+            onFailure = { pendingRequests = 0 }
+        )
+    }
+
     LaunchedEffect(currentUid) {
         val uid = currentUid ?: return@LaunchedEffect
         firebaseRepository.getConnections(
@@ -508,7 +518,8 @@ fun HomeScreen(
                     userName = userName,
                     profilePhotoUrl = profilePhotoUrl,
                     onNotifications = { navController.navigate("connectionRequests") },
-                    onProfile = { navController.navigate("profile") }
+                    onProfile = { navController.navigate("profile") },
+                    hasUnreadNotifications = pendingRequests > 0
                 )
 
                 AnimatedVisibility(
@@ -638,7 +649,7 @@ private fun BoxScope.HomeHeader(
     profilePhotoUrl: String,
     onNotifications: () -> Unit,
     onProfile: () -> Unit,
-    hasUnreadNotifications: Boolean = true
+    hasUnreadNotifications: Boolean
 ) {
     Column(
         modifier = Modifier
@@ -646,9 +657,9 @@ private fun BoxScope.HomeHeader(
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    0f to GlimpseWhite.copy(alpha = 0.92f),
-                    0.55f to GlimpseWhite.copy(alpha = 0.70f),
-                    1f to GlimpseWhite.copy(alpha = 0f)
+                    0f to GlimpseTheme.colors.canvas.copy(alpha = 0.94f),
+                    0.55f to GlimpseTheme.colors.canvas.copy(alpha = 0.72f),
+                    1f to GlimpseTheme.colors.canvas.copy(alpha = 0f)
                 )
             )
             .statusBarsPadding()
@@ -668,11 +679,8 @@ private fun BoxScope.HomeHeader(
 
             Text(
                 text = "GLIMPSE",
-                style = TextStyle(
-                    brush = LogoBrush,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
-                )
+                style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
+                color = GlimpseTheme.colors.accent
             )
 
             Row(
@@ -691,20 +699,9 @@ private fun BoxScope.HomeHeader(
         }
 
         Text(
-            text = userName,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = GlimpseNavy,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(modifier = Modifier.height(2.dp))
-
-        Text(
-            text = "\u201CSame place, new memories.\u201D",
-            fontSize = 12.sp,
-            color = GlimpseTextGray.copy(alpha = 0.85f),
+            text = getGreeting() + " " + userName.substringBefore(" "),
+            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+            color = GlimpseTheme.colors.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -904,14 +901,20 @@ private fun HomeBottomSheet(
             }
             friends.take(5).forEach { friend ->
                 val location = userLocations.find { it.uid == friend.senderUid }
-                val age = location?.timestamp?.let { (ServerClock.now() - it).coerceAtLeast(0L) / 60_000L }
+                val ageMs = location?.timestamp?.let { (ServerClock.now() - it).coerceAtLeast(0L) }
+                val fresh = com.example.glimpse.domain.Freshness.of(ageMs)
                 val status = when {
                     !friend.senderSharing.location -> "Private"
-                    location == null -> "Unavailable"
-                    age == 0L -> "Just now"
-                    age != null && age < 60L -> "${age}m ago"
-                    age != null -> "${age / 60L}h ago"
-                    else -> "Unavailable"
+                    location == null -> "No location"
+                    else -> com.example.glimpse.domain.Freshness.label(ageMs)
+                }
+                val ringColor = when {
+                    !friend.senderSharing.location -> GlimpseTheme.colors.hairlineStrong
+                    else -> when (fresh) {
+                        com.example.glimpse.domain.Freshness.LIVE -> GlimpseTheme.colors.live
+                        com.example.glimpse.domain.Freshness.RECENT -> GlimpseTheme.colors.recent
+                        else -> GlimpseTheme.colors.offline
+                    }
                 }
                 Column(modifier = Modifier.width(64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box {
@@ -921,11 +924,7 @@ private fun HomeBottomSheet(
                             color = GlimpseBlueSoft,
                             border = BorderStroke(
                                 2.dp,
-                                when {
-                                    !friend.senderSharing.location -> GlimpseHandle
-                                    location != null && age != null && age < 5L -> GlimpseGreen
-                                    else -> GlimpseAmber
-                                }
+                                ringColor
                             )
                         ) {
                             if (friend.profilePhotoUrl.isNotBlank()) {
@@ -949,7 +948,7 @@ private fun HomeBottomSheet(
                         if (friend.senderSharing.location && location != null) {
                             Box(
                                 modifier = Modifier.align(Alignment.BottomEnd).size(13.dp).clip(CircleShape)
-                                    .background(if (age != null && age < 5L) GlimpseGreen else GlimpseAmber)
+                                    .background(ringColor)
                                     .padding(2.dp).background(GlimpseTheme.colors.surface, CircleShape)
                             )
                         }
