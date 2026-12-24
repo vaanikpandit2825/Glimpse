@@ -64,7 +64,6 @@ import com.example.glimpse.ui.screens.SpeedAlertsScreen
 import com.example.glimpse.ui.screens.MeetupsScreen
 import com.example.glimpse.ui.screens.TimelineScreen
 import com.example.glimpse.ui.screens.ActivityScreen
-import com.example.glimpse.ui.screens.ReviewSharingScreen
 import com.example.glimpse.ui.screens.SavedPlacesScreen
 import com.example.glimpse.ui.screens.SharingPermissionsScreen
 import com.google.firebase.auth.FirebaseAuth
@@ -401,39 +400,6 @@ fun AppNavigation(
                     ?.toBoolean() ?: false
 
             SharingPermissionsScreen(
-                navController = navController,
-                senderUid = senderUid,
-                senderSharing = SharingPermissions(
-                    location = location,
-                    profile = profile,
-                    locationHistory = locationHistory
-                )
-            )
-        }
-
-        composable(
-            route = "reviewSharing/{senderUid}?location={location}&profile={profile}&locationHistory={locationHistory}"
-        ) { backStackEntry ->
-
-            val senderUid =
-                backStackEntry.arguments?.getString("senderUid") ?: ""
-
-            val location =
-                backStackEntry.arguments
-                    ?.getString("location")
-                    ?.toBoolean() ?: false
-
-            val profile =
-                backStackEntry.arguments
-                    ?.getString("profile")
-                    ?.toBoolean() ?: false
-
-            val locationHistory =
-                backStackEntry.arguments
-                    ?.getString("locationHistory")
-                    ?.toBoolean() ?: false
-
-            ReviewSharingScreen(
                 navController = navController,
                 senderUid = senderUid,
                 senderSharing = SharingPermissions(

@@ -1,33 +1,19 @@
 package com.example.glimpse.ui.screens
 
-import com.example.glimpse.ui.theme.GlimpseTheme
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -37,19 +23,19 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import coil.compose.AsyncImage
 import com.example.glimpse.connection.ConnectionRequestViewModel
+import com.example.glimpse.firebase.Diag
 import com.example.glimpse.model.SharingPermissions
+import com.example.glimpse.ui.designsystem.*
+import com.example.glimpse.ui.theme.GlimpseTheme
 
+/**
+ * Answer a connection request in one place: what they offered, what you will share back, Accept or Decline.
+ * Nothing is shared with them until you accept, and every switch can be changed later.
+ */
 @Composable
 fun SharingPermissionsScreen(
     navController: NavController,
@@ -57,419 +43,142 @@ fun SharingPermissionsScreen(
     senderSharing: SharingPermissions
 ) {
     val viewModel: ConnectionRequestViewModel = viewModel()
-    val primary = GlimpseTheme.colors.accent
+    val c = GlimpseTheme.colors
+
     var name by remember { mutableStateOf("") }
-    var profilePhotoUrl by remember { mutableStateOf("") }
+    var photoUrl by remember { mutableStateOf("") }
+    var loaded by remember { mutableStateOf(false) }
     var location by remember { mutableStateOf(false) }
     var profile by remember { mutableStateOf(true) }
-    var locationHistory by remember { mutableStateOf(false) }
-    var errorMessage by remember { mutableStateOf("") }
+    var history by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(senderUid) {
         viewModel.getUserProfile(
             uid = senderUid,
-            onResult = { userName, photoUrl ->
-                name = userName
-                profilePhotoUrl = photoUrl
-            },
-            onFailure = { error ->
-                errorMessage = error.message ?: "Failed to load profile"
-            }
+            onResult = { n, p -> name = n; photoUrl = p; loaded = true },
+            onFailure = { error = Diag.friendly(it); loaded = true }
         )
     }
+    val shown = name.ifBlank { "They" }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(58.dp)
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(
-                onClick = {
-                    navController.popBackStack()
-                },
-                modifier = Modifier.size(42.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.ArrowBack,
-                    contentDescription = "Back",
-                    tint = primary,
-                    modifier = Modifier.size(22.dp)
-                )
-            }
-
-            Text(
-                text = "Choose what to share",
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+    fun leaveToConnections() {
+        navController.navigate("connections") {
+            popUpTo("connectionRequests") { inclusive = true }
+            launchSingleTop = true
         }
+    }
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .padding(horizontal = 20.dp)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 10.dp, bottom = 20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                if (profilePhotoUrl.isNotEmpty()) {
-                    AsyncImage(
-                        model = profilePhotoUrl,
-                        contentDescription = "Profile photo",
-                        modifier = Modifier
-                            .size(62.dp)
-                            .clip(CircleShape),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Column(
-                        modifier = Modifier
-                            .size(62.dp)
-                            .clip(CircleShape)
-                            .background(GlimpseTheme.colors.accentSoft),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.Person,
-                            contentDescription = null,
-                            modifier = Modifier.size(32.dp),
-                            tint = primary
+    GlimpseScaffold(
+        title = "Connection request",
+        onBack = { navController.popBackStack() },
+        bottomBar = {
+            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
+                GlimpseButton(
+                    text = "Accept",
+                    loading = busy,
+                    enabled = !busy && loaded,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        busy = true
+                        error = null
+                        viewModel.acceptConnectionRequest(
+                            senderUid = senderUid,
+                            permissions = SharingPermissions(location = location, profile = profile, locationHistory = history),
+                            onSuccess = { busy = false; leaveToConnections() },
+                            onFailure = { busy = false; error = Diag.friendly(it) }
                         )
                     }
+                )
+                GlimpseButton(
+                    text = "Decline",
+                    style = GlimpseButtonStyle.Text,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth(),
+                    onClick = {
+                        busy = true
+                        error = null
+                        viewModel.declineConnectionRequest(
+                            senderUid = senderUid,
+                            onSuccess = { busy = false; navController.popBackStack() },
+                            onFailure = { busy = false; error = Diag.friendly(it) }
+                        )
+                    }
+                )
+            }
+        }
+    ) { padding ->
+        Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp)) {
+            Column(
+                Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (!loaded) {
+                    SkeletonBox(width = 88.dp, height = 88.dp, circle = true)
+                    Spacer(Modifier.height(12.dp))
+                    SkeletonBox(width = 140.dp, height = 20.dp)
+                } else {
+                    GlimpseAvatar(name = name.ifBlank { "?" }, photoUrl = photoUrl.ifBlank { null }, size = 88.dp)
+                    Spacer(Modifier.height(12.dp))
+                    Text(name.ifBlank { "GLIMPSE member" }, style = MaterialTheme.typography.headlineSmall, color = c.textPrimary)
+                    Text("wants to connect with you", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
                 }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = name.ifEmpty { "Unknown user" },
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-
-                Spacer(modifier = Modifier.height(3.dp))
-
-                Text(
-                    text = "Wants to connect with you",
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            }
+            if (error != null) {
+                InlineBanner(text = error ?: "", tone = GlimpseTone.Safety, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
             }
 
-            Text(
-                text = "WHAT ${name.ifEmpty { "THEY" }.uppercase()} SHARES WITH YOU",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "${name.ifEmpty { "They" }} has chosen to share:",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-            ) {
-                SharedPermissionRow(
-                    icon = Icons.Rounded.LocationOn,
-                    title = "Current location",
-                    enabled = senderSharing.location,
-                    primary = primary
-                )
-
-                SharedPermissionRow(
-                    icon = Icons.Rounded.Person,
-                    title = "Name and profile photo",
-                    enabled = senderSharing.profile,
-                    primary = primary
-                )
-
-                SharedPermissionRow(
-                    icon = Icons.Rounded.History,
-                    title = "Previous locations",
-                    enabled = senderSharing.locationHistory,
-                    primary = primary
-                )
+            SectionHeader("What $shown shares with you")
+            GroupedCard {
+                TheirShareRow(Icons.Rounded.LocationOn, "Live location", senderSharing.location)
+                GlimpseDivider()
+                TheirShareRow(Icons.Rounded.Person, "Name and photo", senderSharing.profile)
+                GlimpseDivider()
+                TheirShareRow(Icons.Rounded.History, "Location history", senderSharing.locationHistory)
             }
 
-            Spacer(modifier = Modifier.height(20.dp))
-
-            Text(
-                text = "WHAT YOU SHARE WITH ${name.ifEmpty { "THEM" }.uppercase()}",
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(4.dp))
-
-            Text(
-                text = "Choose what ${name.ifEmpty { "they" }} can see:",
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-
-            Spacer(modifier = Modifier.height(8.dp))
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surface)
-            ) {
-                PermissionSwitchRow(
-                    icon = Icons.Rounded.LocationOn,
-                    title = "Current location",
-                    description = "Your real-time location while active",
+            SectionHeader("What you share with $shown")
+            GroupedCard {
+                GlimpseToggleRow(
+                    title = "Live location",
+                    subtitle = "Where you are, while sharing is on",
                     checked = location,
-                    onCheckedChange = {
-                        location = it
-                    },
-                    primary = primary
+                    icon = Icons.Rounded.LocationOn,
+                    onCheckedChange = { location = it }
                 )
-
-                PermissionSwitchRow(
-                    icon = Icons.Rounded.Person,
-                    title = "Name and profile photo",
-                    description = "Your public identity details",
+                GlimpseDivider()
+                GlimpseToggleRow(
+                    title = "Name and photo",
+                    subtitle = "Your profile details",
                     checked = profile,
-                    onCheckedChange = {
-                        profile = it
-                    },
-                    primary = primary
+                    icon = Icons.Rounded.Person,
+                    onCheckedChange = { profile = it }
                 )
-
-                PermissionSwitchRow(
+                GlimpseDivider()
+                GlimpseToggleRow(
+                    title = "Location history",
+                    subtitle = "Places you have been recently",
+                    checked = history,
                     icon = Icons.Rounded.History,
-                    title = "Previous locations",
-                    description = "Your location history",
-                    checked = locationHistory,
-                    onCheckedChange = {
-                        locationHistory = it
-                    },
-                    primary = primary
+                    onCheckedChange = { history = it }
                 )
             }
-
-            Spacer(modifier = Modifier.height(18.dp))
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Lock,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = primary
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Column {
-                    Text(
-                        text = "You're in control",
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = MaterialTheme.colorScheme.onBackground
-                    )
-
-                    Text(
-                        text = "You can change these permissions anytime.",
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            if (errorMessage.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = errorMessage,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.error
-                )
-            }
-        }
-
-        Button(
-            onClick = {
-                navController.currentBackStackEntry
-                    ?.savedStateHandle
-                    ?.set("sharing_location", location)
-
-                navController.currentBackStackEntry
-                    ?.savedStateHandle
-                    ?.set("sharing_profile", profile)
-
-                navController.currentBackStackEntry
-                    ?.savedStateHandle
-                    ?.set("sharing_location_history", locationHistory)
-
-                navController.navigate(
-                    "reviewSharing/$senderUid" +
-                            "?location=$location" +
-                            "&profile=$profile" +
-                            "&locationHistory=$locationHistory"
-                )
-            },
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(
-                    horizontal = 20.dp,
-                    vertical = 14.dp
-                )
-                .height(50.dp),
-            shape = RoundedCornerShape(13.dp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = primary
-            )
-        ) {
-            Text(
-                text = "Review sharing",
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
+            GlimpseListRow(
+                title = "You stay in control",
+                subtitle = "$shown only receives what is switched on above. You can change it or remove them at any time.",
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp),
+                leading = { GlimpseIconBadge(Icons.Rounded.Lock) }
             )
         }
     }
 }
 
 @Composable
-private fun SharedPermissionRow(
-    icon: ImageVector,
-    title: String,
-    enabled: Boolean,
-    primary: Color
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                horizontal = 12.dp,
-                vertical = 11.dp
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = if (enabled) {
-                primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-        )
-
-        Spacer(modifier = Modifier.width(10.dp))
-
-        Text(
-            text = title,
-            modifier = Modifier.weight(1f),
-            fontSize = 12.sp,
-            color = if (enabled) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            }
-        )
-
-        if (enabled) {
-            Text(
-                text = "✓",
-                fontSize = 15.sp,
-                fontWeight = FontWeight.Bold,
-                color = primary
-            )
-        } else {
-            Text(
-                text = "—",
-                fontSize = 15.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-private fun PermissionSwitchRow(
-    icon: ImageVector,
-    title: String,
-    description: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    primary: Color
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                horizontal = 12.dp,
-                vertical = 9.dp
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            modifier = Modifier.size(18.dp),
-            tint = primary
-        )
-
-        Spacer(modifier = Modifier.width(10.dp))
-
-        Column(
-            modifier = Modifier.weight(1f)
-        ) {
-            Text(
-                text = title,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-
-            Text(
-                text = description,
-                fontSize = 10.sp,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        Spacer(modifier = Modifier.width(8.dp))
-
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            modifier = Modifier.size(width = 44.dp, height = 28.dp),
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = GlimpseTheme.colors.onAccent,
-                checkedTrackColor = primary
-            )
-        )
-    }
+private fun TheirShareRow(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, on: Boolean) {
+    GlimpseListRow(
+        title = title,
+        leading = { GlimpseIconBadge(icon, tone = if (on) GlimpseTone.Accent else GlimpseTone.Neutral) },
+        trailing = { GlimpseChip(if (on) "Shared" else "Not shared", tone = if (on) GlimpseTone.Success else GlimpseTone.Neutral) }
+    )
 }
