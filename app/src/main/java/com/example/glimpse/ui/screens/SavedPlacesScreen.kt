@@ -55,6 +55,16 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.unit.dp
+import com.example.glimpse.ui.designsystem.*
 import com.example.glimpse.BuildConfig
 import com.example.glimpse.model.SavedPlace
 import com.example.glimpse.places.SavedPlaceViewModel
@@ -211,495 +221,133 @@ fun SavedPlacesScreen(
             }
         }
 
-        Column(
+        val c = GlimpseTheme.colors
+        var confirmDelete by remember { mutableStateOf<SavedPlace?>(null) }
+
+        // Floating header over the map.
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .statusBarsPadding()
-                .padding(
-                    start = 24.dp,
-                    end = 24.dp,
-                    top = 6.dp
-                )
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = c.surface,
+                shadowElevation = 4.dp
             ) {
-
-                Column(
-                    modifier = Modifier.weight(1f)
-                ) {
-
-                    Text(
-                        text = "GLIMPSE",
-                        color = GlimpseNavy,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 3.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(20.dp))
-
-                    Text(
-                        text = "Your Places",
-                        color = GlimpseNavy,
-                        fontSize = 36.sp,
-                        fontWeight = FontWeight.Medium,
-                        letterSpacing = (-1.2).sp
-                    )
-
-                    Spacer(modifier = Modifier.height(5.dp))
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "${places.size} saved",
-                            color = GlimpseTextGray,
-                            fontSize = 15.sp
+                androidx.compose.material3.IconButton(onClick = onBack) {
+                    androidx.compose.material3.Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = c.textPrimary)
+                }
+            }
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.RoundedCornerShape(50),
+                color = c.surface,
+                shadowElevation = 4.dp,
+                modifier = Modifier.weight(1f)
+            ) {
+                Column(Modifier.padding(horizontal = 18.dp, vertical = 8.dp)) {
+                    androidx.compose.material3.Text("Your places", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = c.textPrimary)
+                    if (!isLoading && errorMessage == null) {
+                        androidx.compose.material3.Text(
+                            if (places.size == 1) "1 saved place" else "${places.size} saved places",
+                            style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                            color = c.textSecondary
                         )
+                    }
+                }
+            }
+            androidx.compose.material3.Surface(
+                shape = androidx.compose.foundation.shape.CircleShape,
+                color = c.accent,
+                shadowElevation = 4.dp
+            ) {
+                androidx.compose.material3.IconButton(onClick = onAddPlace) {
+                    androidx.compose.material3.Icon(Icons.Rounded.Add, contentDescription = "Save a place", tint = c.onAccent)
+                }
+            }
+        }
 
-                        val selected = selectedPlace
-                        if (selected != null) {
-                            Text(
-                                text = "  •  ",
-                                color = GlimpseTextGray,
-                                fontSize = 14.sp
-                            )
-
-                            Text(
-                                text = "${selected.name} selected",
-                                color = GlimpseBlue,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+        // Bottom panel: state, place picker and the selected place.
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            val current = selectedPlace
+            when {
+                isLoading -> GlimpseCard {
+                    SkeletonBox(width = 160.dp, height = 18.dp)
+                    Spacer(Modifier.height(10.dp))
+                    SkeletonBox(height = 14.dp)
+                }
+                errorMessage != null -> GlimpseCard {
+                    androidx.compose.material3.Text(
+                        errorMessage ?: "Couldn't load your places",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                        color = c.textPrimary
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    GlimpseButton(text = "Try again", onClick = { loadPlaces() }, modifier = Modifier.fillMaxWidth())
+                }
+                places.isEmpty() -> GlimpseCard {
+                    androidx.compose.material3.Text("No saved places yet", style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = c.textPrimary)
+                    Spacer(Modifier.height(4.dp))
+                    androidx.compose.material3.Text(
+                        "Save Home, College or Work to use arrival alerts, Safe Journey and meet-ups.",
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
+                        color = c.textSecondary
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    GlimpseButton(text = "Save a place", leadingIcon = Icons.Rounded.Add, onClick = onAddPlace, modifier = Modifier.fillMaxWidth())
+                }
+                else -> {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(places, key = { it.id }) { place ->
+                            GlimpseChoicePill(text = place.name.ifBlank { "Place" }, selected = place.id == current?.id) {
+                                selectedPlace = place
+                            }
+                        }
+                    }
+                    if (current != null) {
+                        GlimpseCard {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                GlimpseIconBadge(Icons.Rounded.LocationOn)
+                                Column(Modifier.weight(1f)) {
+                                    androidx.compose.material3.Text(current.name.ifBlank { "Place" }, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, color = c.textPrimary)
+                                    androidx.compose.material3.Text(
+                                        "Alerts within ${current.radius.toInt()} m",
+                                        style = androidx.compose.material3.MaterialTheme.typography.bodySmall,
+                                        color = c.textSecondary
+                                    )
+                                }
+                                if (current.type.isNotBlank()) GlimpseChip(current.type.replaceFirstChar { it.uppercase() }, tone = GlimpseTone.Accent)
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                GlimpseButton(text = "Edit", style = GlimpseButtonStyle.Tonal, onClick = { onEditPlace(current) }, modifier = Modifier.weight(1f))
+                                GlimpseButton(text = "Delete", style = GlimpseButtonStyle.Secondary, onClick = { confirmDelete = current }, modifier = Modifier.weight(1f))
+                            }
                         }
                     }
                 }
-
-                Box(
-                    modifier = Modifier
-                        .size(42.dp)
-                        .clip(CircleShape)
-                        .background(GlimpseTheme.colors.surface)
-                        .border(width = 1.dp, color = GlimpseTheme.colors.surface, shape = CircleShape)
-                        .shadow(elevation = 5.dp, shape = CircleShape)
-                        .clickable(onClick = onBack),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ChevronLeft,
-                        contentDescription = "Back",
-                        tint = GlimpseNavy
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            Row(
-                modifier = Modifier
-                    .align(Alignment.End)
-                    .clip(RoundedCornerShape(50.dp))
-                    .background(GlimpseTheme.colors.surface)
-                    .border(width = 1.dp, color = GlimpseBorder, shape = RoundedCornerShape(50.dp))
-                    .clickable(onClick = onAddPlace)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(GlimpseBlue),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Add,
-                        contentDescription = null,
-                        tint = GlimpseTheme.colors.onAccent,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-
-                Spacer(modifier = Modifier.width(9.dp))
-
-                Text(
-                    text = "Save a place",
-                    color = GlimpseNavy,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-
-            if (places.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(16.dp))
-
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    items(places, key = { it.id }) { place ->
-                        PlaceChip(
-                            place = place,
-                            selected = place.id == selectedPlace?.id,
-                            onClick = { selectedPlace = place }
-                        )
-                    }
-                }
             }
         }
 
-        // Recenter on the currently selected place — real behavior, not decorative.
-        IconButton(
-            onClick = {
-                val place = selectedPlace
-                if (place != null) {
-                    scope.launch {
-                        cameraState.animateTo(
-                            CameraPosition(
-                                target = Position(
-                                    longitude = place.longtitude,
-                                    latitude = place.latitude
-                                ),
-                                zoom = 16.0
-                            )
-                        )
-                    }
-                }
-            },
-            modifier = Modifier
-                .align(Alignment.CenterEnd)
-                .padding(end = 18.dp, bottom = 260.dp)
-                .size(46.dp)
-                .clip(CircleShape)
-                .background(GlimpseTheme.colors.surface)
-                .shadow(elevation = 4.dp, shape = CircleShape)
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.MyLocation,
-                contentDescription = "Recenter",
-                tint = GlimpseNavy,
-                modifier = Modifier.size(20.dp)
+        confirmDelete?.let { place ->
+            GlimpseConfirmDialog(
+                title = "Delete ${place.name.ifBlank { "this place" }}?",
+                message = "Alerts, journeys and meet-ups that use it will stop working until you save it again.",
+                confirmText = "Delete",
+                destructive = true,
+                onDismiss = { confirmDelete = null },
+                onConfirm = { confirmDelete = null; deletePlace(place) }
             )
         }
-
-        when {
-            isLoading -> {
-                Box(
-                    modifier = Modifier.align(Alignment.Center),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator(color = GlimpseBlue)
-                }
-            }
-
-            errorMessage != null -> {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                        .background(GlimpseTheme.colors.surface)
-                        .shadow(elevation = 14.dp, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "Something went wrong",
-                        color = GlimpseNavy,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = errorMessage ?: "",
-                        color = GlimpseTextGray,
-                        fontSize = 14.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(GlimpseNavy)
-                            .clickable { loadPlaces() }
-                            .padding(horizontal = 20.dp, vertical = 12.dp)
-                    ) {
-                        Text(
-                            text = "Try again",
-                            color = GlimpseTheme.colors.onAccent,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-
-            places.isEmpty() -> {
-                Column(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                        .background(GlimpseTheme.colors.surface)
-                        .shadow(elevation = 14.dp, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                        .padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "No saved places yet",
-                        color = GlimpseNavy,
-                        fontSize = 18.sp,
-                        fontWeight = FontWeight.Medium
-                    )
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    Text(
-                        text = "Save a place to make it part of your GLIMPSE.",
-                        color = GlimpseTextGray,
-                        fontSize = 14.sp
-                    )
-
-                    Spacer(modifier = Modifier.height(16.dp))
-
-                    Row(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(GlimpseBlue)
-                            .clickable(onClick = onAddPlace)
-                            .padding(horizontal = 20.dp, vertical = 12.dp)
-                    ) {
-                        Text(
-                            text = "Save a place",
-                            color = GlimpseTheme.colors.onAccent,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                    }
-                }
-            }
-
-            else -> {
-                val selected = selectedPlace
-                if (selected != null) {
-                    SavedPlaceBottomSheet(
-                        modifier = Modifier
-                            .align(Alignment.BottomCenter)
-                            .fillMaxWidth(),
-                        place = selected,
-                        onEdit = { onEditPlace(selected) },
-                        onDelete = { deletePlace(selected) }
-                    )
-                }
-            }
-        }
     }
-}
-
-@Composable
-private fun PlaceChip(
-    place: SavedPlace,
-    selected: Boolean,
-    onClick: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(50.dp))
-            .background(if (selected) GlimpseBlue else GlimpseTheme.colors.surface)
-            .border(
-                width = 1.dp,
-                color = if (selected) GlimpseBlue else GlimpseBorder,
-                shape = RoundedCornerShape(50.dp)
-            )
-            .shadow(elevation = if (selected) 4.dp else 2.dp, shape = RoundedCornerShape(50.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            imageVector = iconForType(place.type),
-            contentDescription = null,
-            tint = if (selected) GlimpseTheme.colors.onAccent else GlimpseNavy,
-            modifier = Modifier.size(16.dp)
-        )
-
-        Spacer(modifier = Modifier.width(7.dp))
-
-        Text(
-            text = place.name,
-            color = if (selected) GlimpseTheme.colors.onAccent else GlimpseNavy,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium
-        )
-    }
-}
-
-@Composable
-private fun SavedPlaceBottomSheet(
-    modifier: Modifier = Modifier,
-    place: SavedPlace,
-    onEdit: () -> Unit,
-    onDelete: () -> Unit
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            .background(GlimpseTheme.colors.surface)
-            .shadow(elevation = 14.dp, shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-            .navigationBarsPadding()
-            .padding(start = 24.dp, end = 24.dp, top = 10.dp, bottom = 20.dp)
-    ) {
-
-        Box(
-            modifier = Modifier
-                .align(Alignment.CenterHorizontally)
-                .width(42.dp)
-                .height(4.dp)
-                .clip(RoundedCornerShape(50))
-                .background(GlimpseBorder)
-        )
-
-        Spacer(modifier = Modifier.height(18.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(CircleShape)
-                    .background(GlimpseBlueLight),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = iconForType(place.type),
-                    contentDescription = null,
-                    tint = GlimpseBlue,
-                    modifier = Modifier.size(27.dp)
-                )
-            }
-
-            Spacer(modifier = Modifier.width(14.dp))
-
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = place.name,
-                    color = GlimpseNavy,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Medium
-                )
-
-                Text(
-                    text = place.type.replaceFirstChar { it.uppercase() },
-                    color = GlimpseTextGray,
-                    fontSize = 14.sp,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            PlaceInfo(title = "Radius", value = "${place.radius.toInt()} m")
-            PlaceInfo(title = "Type", value = place.type.replaceFirstChar { it.uppercase() })
-            PlaceInfo(title = "Saved", value = formatSavedDate(place.createdAt))
-        }
-
-        Spacer(modifier = Modifier.height(22.dp))
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(GlimpseNavy)
-                    .clickable(onClick = onEdit),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Edit,
-                    contentDescription = null,
-                    tint = GlimpseTheme.colors.onAccent,
-                    modifier = Modifier.size(18.dp)
-                )
-
-                Spacer(modifier = Modifier.width(8.dp))
-
-                Text(
-                    text = "Edit place",
-                    color = GlimpseTheme.colors.onAccent,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-
-            Row(
-                modifier = Modifier
-                    .weight(0.75f)
-                    .height(48.dp)
-                    .clip(RoundedCornerShape(13.dp))
-                    .background(GlimpseDeleteBackground)
-                    .border(width = 1.dp, color = GlimpseTheme.colors.safetySoft, shape = RoundedCornerShape(13.dp))
-                    .clickable(onClick = onDelete),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.Delete,
-                    contentDescription = null,
-                    tint = GlimpseDelete,
-                    modifier = Modifier.size(18.dp)
-                )
-
-                Spacer(modifier = Modifier.width(7.dp))
-
-                Text(
-                    text = "Delete",
-                    color = GlimpseDelete,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.Medium
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun PlaceInfo(title: String, value: String) {
-    Column {
-        Text(text = title, color = GlimpseTextGray, fontSize = 11.sp)
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(text = value, color = GlimpseNavy, fontSize = 15.sp, fontWeight = FontWeight.Medium)
-    }
-}
-
-private fun iconForType(type: String): ImageVector {
-    return when (type.lowercase(Locale.ROOT)) {
-        "home" -> Icons.Outlined.Home
-        "work" -> Icons.Outlined.Work
-        "college", "school", "university" -> Icons.Outlined.School
-        "gym" -> Icons.Outlined.People
-        else -> Icons.Outlined.Place
-    }
-}
-
-private fun formatSavedDate(timestamp: Long): String {
-    if (timestamp <= 0L) return "—"
-    val formatter = SimpleDateFormat("MMM d", Locale.getDefault())
-    return formatter.format(Date(timestamp))
 }
