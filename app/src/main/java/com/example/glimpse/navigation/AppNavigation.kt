@@ -225,6 +225,8 @@ fun AppNavigation(
         }
     )
 
+    var placeSaving by remember { mutableStateOf(false) }
+    var placeSaveError by remember { mutableStateOf<String?>(null) }
     var selectedPlace by remember {
         mutableStateOf<PlaceSearchResult?>(null)
     }
@@ -590,11 +592,16 @@ fun AppNavigation(
 
                     existingPlace = existingPlace,
 
+                    saving = placeSaving,
+                    error = placeSaveError,
+
                     onBack = {
                         navController.popBackStack()
                     },
 
                     onSave = { name, type, radius ->
+                        placeSaving = true
+                        placeSaveError = null
 
                         if (existingPlace != null) {
 
@@ -609,6 +616,7 @@ fun AppNavigation(
 
                                 onSuccess = {
 
+                                    placeSaving = false
                                     editingPlace = null
 
                                     navController.navigate("savedPlaces") {
@@ -619,6 +627,8 @@ fun AppNavigation(
                                 },
 
                                 onFailure = {
+                                    placeSaving = false
+                                    placeSaveError = com.example.glimpse.firebase.Diag.friendly(it)
                                 }
                             )
 
@@ -638,6 +648,7 @@ fun AppNavigation(
                                 place = savedPlace,
 
                                 onSuccess = {
+                                    placeSaving = false
 
                                     navController.navigate("savedPlaces") {
                                         popUpTo("addPlace") {
@@ -647,6 +658,8 @@ fun AppNavigation(
                                 },
 
                                 onFailure = {
+                                    placeSaving = false
+                                    placeSaveError = com.example.glimpse.firebase.Diag.friendly(it)
                                 }
                             )
                         }
