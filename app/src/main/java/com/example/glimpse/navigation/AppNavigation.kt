@@ -471,25 +471,26 @@ fun AppNavigation(
                     navController.popBackStack()
                 },
 
-                onUseCurrentLocation = {
-
-                    if (
-                        currentLatitude != null &&
-                        currentLongtitude != null
-                    ) {
-
+                onUseCurrentLocation = { screenLat, screenLng ->
+                    val useLat = screenLat ?: currentLatitude
+                    val useLng = screenLng ?: currentLongtitude
+                    if (useLat != null && useLng != null) {
                         selectedPlace = PlaceSearchResult(
                             id = "current_${System.currentTimeMillis()}",
                             name = "Current location",
                             address = "Your current location",
-                            latitude = currentLatitude!!,
-                            longitude = currentLongtitude!!
+                            latitude = useLat,
+                            longitude = useLng
                         )
-
                         navController.navigate("confirmPlace")
+                    } else {
+                        android.widget.Toast.makeText(
+                            navController.context,
+                            "Still finding your location. Check that location is on and try again.",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
                     }
                 },
-
                 onPickOnMap = {
                     navController.navigate("pickPlaceOnMap")
                 },
