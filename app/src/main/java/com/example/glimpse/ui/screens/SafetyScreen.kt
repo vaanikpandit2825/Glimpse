@@ -553,6 +553,13 @@ fun SafetyScreen(
                                     uid != null &&
                                     !closingEvent &&
                                     !pendingCreation,
+                            disabledReason = when {
+                                !connected -> "You're offline. SOS needs an internet connection."
+                                uid == null -> "You're signed out. Log in to use SOS."
+                                closingEvent -> "Closing the previous emergency…"
+                                pendingCreation -> "Starting your emergency…"
+                                else -> null
+                            },
                             onActivate = {
                                 errorMessage = ""
                                 statusMessage = ""
@@ -733,6 +740,7 @@ fun SafetyScreen(
 @Composable
 private fun SenderReadyContent(
     enabled: Boolean,
+    disabledReason: String?,
     onActivate: () -> Unit,
     onManageContacts: () -> Unit
 ) {
@@ -740,6 +748,7 @@ private fun SenderReadyContent(
         mutableStateOf(false)
     }
     val latestActivate by rememberUpdatedState(onActivate)
+    val haptics = com.example.glimpse.ui.theme.rememberGlimpseHaptics()
     val progress by animateFloatAsState(
         targetValue = if (holding) 1f else 0f,
         animationSpec = tween(
@@ -771,11 +780,13 @@ private fun SenderReadyContent(
                         detectTapGestures(
                             onPress = {
                                 holding = true
+                                haptics.tick()
                                 try {
                                     val released = withTimeoutOrNull(1500L) {
                                         tryAwaitRelease()
                                     }
                                     if (released == null) {
+                                        haptics.press()
                                         latestActivate()
                                     }
                                 } finally {
@@ -809,6 +820,13 @@ private fun SenderReadyContent(
                 )
             }
         }
+    }
+    disabledReason?.let {
+        com.example.glimpse.ui.designsystem.InlineBanner(
+            text = it,
+            tone = com.example.glimpse.ui.designsystem.GlimpseTone.Warning,
+            modifier = Modifier.fillMaxWidth()
+        )
     }
     Text(
         text = "Emergency assistance",
