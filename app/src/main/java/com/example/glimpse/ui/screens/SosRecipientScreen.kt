@@ -1,6 +1,8 @@
 
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.GlimpseButton
+import com.example.glimpse.ui.designsystem.GlimpseButtonStyle
 import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.Composable
@@ -855,8 +857,9 @@ fun SosRecipientScreen(
 
                             if (active && !acknowledged) {
 
-                                Button(
-                                    onClick = {
+                                GlimpseButton(
+ text = "Acknowledge emergency",
+ onClick = {
 
                                         if (
                                             auth.currentUser?.uid != uid ||
@@ -911,46 +914,14 @@ fun SosRecipientScreen(
                                                 )
                                         }
                                     },
-
-                                    enabled =
-                                        !acknowledging &&
+ enabled = !acknowledging &&
                                                 connected &&
                                                 contactAccepted &&
                                                 uid != null,
-
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(56.dp),
-
-                                    shape =
-                                        RoundedCornerShape(16.dp),
-
-                                    colors =
-                                        ButtonDefaults.buttonColors(
-                                            containerColor =
-                                                RecipientRed
-                                        )
-                                ) {
-
-                                    if (acknowledging) {
-
-                                        CircularProgressIndicator(
-                                            modifier =
-                                                Modifier.size(22.dp),
-                                            color = GlimpseTheme.colors.onAccent,
-                                            strokeWidth = 2.dp
-                                        )
-
-                                    } else {
-
-                                        Text(
-                                            text =
-                                                "ACKNOWLEDGE EMERGENCY",
-                                            fontWeight =
-                                                FontWeight.Bold
-                                        )
-                                    }
-                                }
+ loading = acknowledging,
+ modifier = Modifier.fillMaxWidth(),
+ style = GlimpseButtonStyle.Destructive
+ )
 
                                 Text(
                                     text =
@@ -1394,7 +1365,8 @@ private fun EmergencyLocationCard(
                     fontWeight = FontWeight.Medium
                 )
 
-                OutlinedButton(
+                GlimpseButton(
+                    text = "View location on map",
                     onClick = {
 
                         try {
@@ -1417,17 +1389,12 @@ private fun EmergencyLocationCard(
                             )
                         }
                     },
-
                     modifier = Modifier.fillMaxWidth(),
+                    style = GlimpseButtonStyle.Secondary
+                )
 
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = RecipientPurple
-                    )
-                ) {
-                    Text("View location on map")
-                }
-
-                Button(
+                GlimpseButton(
+                    text = "Get directions",
                     onClick = {
 
                         try {
@@ -1450,15 +1417,9 @@ private fun EmergencyLocationCard(
                             )
                         }
                     },
-
                     modifier = Modifier.fillMaxWidth(),
-
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = RecipientPurple
-                    )
-                ) {
-                    Text("Get directions")
-                }
+                    style = GlimpseButtonStyle.Primary
+                )
 
                 Text(
                     text = when {
