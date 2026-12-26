@@ -1,8 +1,12 @@
 package com.example.glimpse.ui.screens
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.location.LocationManager
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,34 +15,41 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Event
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.example.glimpse.domain.TripStats
-import com.example.glimpse.trips.SavedTrip
-import com.example.glimpse.trips.TripsViewModel
+import com.example.glimpse.ui.designsystem.*
+import com.example.glimpse.ui.theme.GlimpseTheme
+import com.google.firebase.auth.FirebaseAuth
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
+import com.example.glimpse.domain.TripStats
+import com.example.glimpse.trips.SavedTrip
+import com.example.glimpse.trips.TripsViewModel
 
 private fun km(meters: Double) = String.format(Locale.getDefault(), "%.2f km", meters / 1000.0)
 private fun kmh(mps: Double) = String.format(Locale.getDefault(), "%.0f km/h", mps * 3.6)
@@ -47,12 +58,15 @@ private fun duration(ms: Long): String {
     return if (m >= 60) "${m / 60}h ${m % 60}m" else "${m}m"
 }
 
+/** Private trip recorder. Nothing here is shared with anyone. */
 @Composable
 fun TripsScreen(navController: NavController) {
     val viewModel: TripsViewModel = viewModel()
     val state by viewModel.state.collectAsState()
     val active by viewModel.active.collectAsState()
     val context = LocalContext.current
+    val c = GlimpseTheme.colors
+    var deleting by remember { mutableStateOf<SavedTrip?>(null) }
 
     LaunchedEffect(state.message) {
         state.message?.let {
@@ -61,64 +75,84 @@ fun TripsScreen(navController: NavController) {
         }
     }
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = { navController.popBackStack() }) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-            }
-            Text("My trips", fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Spacer(Modifier.height(12.dp))
-
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
+    GlimpseScaffold(title = "My trips", onBack = { navController.popBackStack() }) { padding ->
+        LazyColumn(
+            modifier = Modifier.padding(padding).fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            item {
                 val a: TripStats? = active
-                if (a == null) {
-                    Text("No trip in progress", fontSize = 16.sp, fontWeight = FontWeight.Medium)
+                GlimpseCard {
+                    if (a == null) {
+                        Text("No trip in progress", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            "Trip stats stay private on your account. Starting a trip does not share your location with anyone.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = c.textSecondary
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        GlimpseButton(
+                            text = "Start trip",
+                            leadingIcon = Icons.Rounded.Route,
+                            onClick = { viewModel.start(context) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    } else {
+                        GlimpseChip("Recording", tone = GlimpseTone.Success)
+                        Spacer(Modifier.height(8.dp))
+                        Text("${km(a.distanceMeters)}  ·  ${duration(a.durationMs)}", style = MaterialTheme.typography.headlineMedium, color = c.textPrimary)
+                        Text(
+                            "Average ${kmh(a.averageSpeedMps)}  ·  Top ${kmh(a.topSpeedMps)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = c.textSecondary
+                        )
+                        Spacer(Modifier.height(16.dp))
+                        GlimpseButton(
+                            text = "Stop and save",
+                            onClick = { viewModel.stop(context) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
+            item { SectionHeader("History") }
+            when {
+                state.loading && state.history.isEmpty() -> item { SkeletonList(count = 3) }
+                state.history.isEmpty() -> item {
                     Text(
-                        "Trip stats stay private on your account. Starting a trip does not share your location with anyone.",
-                        fontSize = 12.sp
+                        "Saved trips will appear here.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = c.textSecondary,
+                        modifier = Modifier.padding(horizontal = 8.dp)
                     )
-                    Spacer(Modifier.height(10.dp))
-                    Button(onClick = { viewModel.start(context) }) { Text("Start trip") }
-                } else {
-                    Text("Trip in progress", fontSize = 16.sp, fontWeight = FontWeight.Medium)
-                    Spacer(Modifier.height(6.dp))
-                    Text("${km(a.distanceMeters)}  ·  ${duration(a.durationMs)}", fontSize = 20.sp)
-                    Text("Average ${kmh(a.averageSpeedMps)}  ·  Top ${kmh(a.topSpeedMps)}", fontSize = 13.sp)
-                    Spacer(Modifier.height(10.dp))
-                    Button(onClick = { viewModel.stop(context) }) { Text("Stop and save") }
+                }
+            }
+            items(state.history, key = { it.id }) { trip ->
+                GlimpseCard {
+                    GlimpseListRow(
+                        title = "${km(trip.distanceMeters)}  ·  ${duration(trip.durationMs)}",
+                        subtitle = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(trip.startedAt)) +
+                            "\nAvg ${kmh(trip.averageSpeedMps)}  ·  Top ${kmh(trip.topSpeedMps)}",
+                        leading = { GlimpseIconBadge(Icons.Rounded.Route) },
+                        trailing = {
+                            GlimpseButton(text = "Delete", style = GlimpseButtonStyle.Text, onClick = { deleting = trip })
+                        }
+                    )
                 }
             }
         }
-
-        Spacer(Modifier.height(16.dp))
-        Text("History", fontSize = 16.sp, fontWeight = FontWeight.Medium)
-        Spacer(Modifier.height(6.dp))
-
-        if (!state.loading && state.history.isEmpty()) {
-            Text("Saved trips will appear here.", fontSize = 13.sp)
-        }
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(state.history, key = { it.id }) { trip -> TripRow(trip) { viewModel.delete(trip.id) } }
-        }
     }
-}
 
-@Composable
-private fun TripRow(trip: SavedTrip, onDelete: () -> Unit) {
-    Card(Modifier.fillMaxWidth()) {
-        Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(trip.startedAt)),
-                    fontSize = 13.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text("${km(trip.distanceMeters)}  ·  ${duration(trip.durationMs)}", fontSize = 16.sp)
-                Text("Avg ${kmh(trip.averageSpeedMps)}  ·  Top ${kmh(trip.topSpeedMps)}", fontSize = 12.sp)
-            }
-            TextButton(onClick = onDelete) { Text("Delete") }
-        }
+    deleting?.let { trip ->
+        GlimpseConfirmDialog(
+            title = "Delete this trip?",
+            message = "It is removed from your account and cannot be restored.",
+            confirmText = "Delete",
+            destructive = true,
+            onDismiss = { deleting = null },
+            onConfirm = { viewModel.delete(trip.id); deleting = null }
+        )
     }
 }

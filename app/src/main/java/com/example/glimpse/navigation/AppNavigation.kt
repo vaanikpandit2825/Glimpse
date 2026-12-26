@@ -1,6 +1,24 @@
 package com.example.glimpse.navigation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.Scaffold
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.example.glimpse.ui.designsystem.GlimpseBottomBar
+import com.example.glimpse.ui.designsystem.MainTab
+import com.example.glimpse.ui.screens.ConnectionDetailScreen
+import com.example.glimpse.ui.screens.PeopleHubScreen
+import com.example.glimpse.ui.screens.PlacesHubScreen
+import com.example.glimpse.ui.screens.SafetyHubScreen
+import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,9 +63,8 @@ import com.example.glimpse.ui.screens.JourneyScreen
 import com.example.glimpse.ui.screens.SpeedAlertsScreen
 import com.example.glimpse.ui.screens.MeetupsScreen
 import com.example.glimpse.ui.screens.TimelineScreen
-import com.example.glimpse.ui.screens.ReviewSharingScreen
+import com.example.glimpse.ui.screens.ActivityScreen
 import com.example.glimpse.ui.screens.SavedPlacesScreen
-import com.example.glimpse.ui.screens.SendConnectionPermissionsScreen
 import com.example.glimpse.ui.screens.SharingPermissionsScreen
 import com.google.firebase.auth.FirebaseAuth
 import com.example.glimpse.ui.screens.GroupSharingPermissionsScreen
@@ -208,6 +225,8 @@ fun AppNavigation(
         }
     )
 
+    var placeSaving by remember { mutableStateOf(false) }
+    var placeSaveError by remember { mutableStateOf<String?>(null) }
     var selectedPlace by remember {
         mutableStateOf<PlaceSearchResult?>(null)
     }
@@ -231,10 +250,44 @@ fun AppNavigation(
             "login"
         }
     }
+    // The map owns its own bottom bar (it needs the long-press SOS) and its own insets.
+    val isMapRoute = currentRoute == MainTab.Map.route || currentRoute?.startsWith("groupMap") == true
+    val showShellBar = currentRoute != null &&
+        currentRoute != MainTab.Map.route &&
+        currentRoute in MainTab.rootRoutes
+    val keyboardOpen = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+
+    Scaffold(
+        containerColor = GlimpseTheme.colors.canvas,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        bottomBar = {
+            if (showShellBar && !keyboardOpen) {
+                GlimpseBottomBar(
+                    selectedRoute = currentRoute,
+                    onSelect = { navController.navigateToTab(it) },
+                    onSosLongPress = { navController.navigateToTab(MainTab.Safety) }
+                )
+            }
+        }
+    ) { shellPadding ->
     NavHost(
         navController = navController,
-        startDestination = initialDestination
+        startDestination = initialDestination,
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(bottom = shellPadding.calculateBottomPadding())
+            .then(
+                if (isMapRoute) Modifier
+                else Modifier
+                    .statusBarsPadding()
+                    .then(if (showShellBar) Modifier else Modifier.navigationBarsPadding())
+                    .imePadding()
+            )
     ) {
+
+        composable("people") { PeopleHubScreen(navController) }
+        composable("places") { PlacesHubScreen(navController) }
+        composable("safetyHub") { SafetyHubScreen(navController) }
 
         composable("signup") {
             SignupScreen(navController)
@@ -251,6 +304,10 @@ fun AppNavigation(
 
         composable("profile") {
             ProfileScreen(navController)
+        }
+
+        composable("activity") {
+            ActivityScreen(navController)
         }
 
         composable("timeline") {
@@ -356,39 +413,6 @@ fun AppNavigation(
         }
 
         composable(
-            route = "reviewSharing/{senderUid}?location={location}&profile={profile}&locationHistory={locationHistory}"
-        ) { backStackEntry ->
-
-            val senderUid =
-                backStackEntry.arguments?.getString("senderUid") ?: ""
-
-            val location =
-                backStackEntry.arguments
-                    ?.getString("location")
-                    ?.toBoolean() ?: false
-
-            val profile =
-                backStackEntry.arguments
-                    ?.getString("profile")
-                    ?.toBoolean() ?: false
-
-            val locationHistory =
-                backStackEntry.arguments
-                    ?.getString("locationHistory")
-                    ?.toBoolean() ?: false
-
-            ReviewSharingScreen(
-                navController = navController,
-                senderUid = senderUid,
-                senderSharing = SharingPermissions(
-                    location = location,
-                    profile = profile,
-                    locationHistory = locationHistory
-                )
-            )
-        }
-
-        composable(
             route = "sendConnectionPermission/{receiverUid}"
         ) { backStackEntry ->
 
@@ -396,7 +420,7 @@ fun AppNavigation(
                 backStackEntry.arguments?.getString("receiverUid")
 
             if (receiverUid != null) {
-                SendConnectionPermissionsScreen(
+                ConnectionRequestScreen(
                     navController = navController,
                     receiverUid = receiverUid
                 )
@@ -405,6 +429,11 @@ fun AppNavigation(
 
         composable("connections") {
             ConnectionsScreen(navController)
+        }
+
+        composable("connection/{uid}") { backStackEntry ->
+            val uid = backStackEntry.arguments?.getString("uid") ?: ""
+            ConnectionDetailScreen(navController, uid)
         }
 
         composable("savedPlaces") {
@@ -444,25 +473,26 @@ fun AppNavigation(
                     navController.popBackStack()
                 },
 
-                onUseCurrentLocation = {
-
-                    if (
-                        currentLatitude != null &&
-                        currentLongtitude != null
-                    ) {
-
+                onUseCurrentLocation = { screenLat, screenLng ->
+                    val useLat = screenLat ?: currentLatitude
+                    val useLng = screenLng ?: currentLongtitude
+                    if (useLat != null && useLng != null) {
                         selectedPlace = PlaceSearchResult(
                             id = "current_${System.currentTimeMillis()}",
                             name = "Current location",
                             address = "Your current location",
-                            latitude = currentLatitude!!,
-                            longitude = currentLongtitude!!
+                            latitude = useLat,
+                            longitude = useLng
                         )
-
                         navController.navigate("confirmPlace")
+                    } else {
+                        android.widget.Toast.makeText(
+                            navController.context,
+                            "Still finding your location. Check that location is on and try again.",
+                            android.widget.Toast.LENGTH_LONG
+                        ).show()
                     }
                 },
-
                 onPickOnMap = {
                     navController.navigate("pickPlaceOnMap")
                 },
@@ -562,11 +592,16 @@ fun AppNavigation(
 
                     existingPlace = existingPlace,
 
+                    saving = placeSaving,
+                    error = placeSaveError,
+
                     onBack = {
                         navController.popBackStack()
                     },
 
                     onSave = { name, type, radius ->
+                        placeSaving = true
+                        placeSaveError = null
 
                         if (existingPlace != null) {
 
@@ -581,6 +616,7 @@ fun AppNavigation(
 
                                 onSuccess = {
 
+                                    placeSaving = false
                                     editingPlace = null
 
                                     navController.navigate("savedPlaces") {
@@ -591,6 +627,8 @@ fun AppNavigation(
                                 },
 
                                 onFailure = {
+                                    placeSaving = false
+                                    placeSaveError = com.example.glimpse.firebase.Diag.friendly(it)
                                 }
                             )
 
@@ -610,6 +648,7 @@ fun AppNavigation(
                                 place = savedPlace,
 
                                 onSuccess = {
+                                    placeSaving = false
 
                                     navController.navigate("savedPlaces") {
                                         popUpTo("addPlace") {
@@ -619,6 +658,8 @@ fun AppNavigation(
                                 },
 
                                 onFailure = {
+                                    placeSaving = false
+                                    placeSaveError = com.example.glimpse.firebase.Diag.friendly(it)
                                 }
                             )
                         }
@@ -782,6 +823,7 @@ fun AppNavigation(
         }
         composable("emergencyContacts") {
             EmergencyContactsScreen(
+                navController = navController,
                 onBack = {
                     navController.popBackStack()
                 },
@@ -828,5 +870,6 @@ fun AppNavigation(
                 eventId = eventId
             )
         }
+    }
     }
 }

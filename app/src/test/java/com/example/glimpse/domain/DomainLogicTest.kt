@@ -180,4 +180,46 @@ class DomainLogicTest {
         assertEquals("V", com.example.glimpse.ui.designsystem.initialsOf("vaanik"))
         assertEquals("?", com.example.glimpse.ui.designsystem.initialsOf("   "))
     }
+
+    @Test fun activityFeedMergesNewestFirstAndDropsUndated() {
+        val feed = ActivityFeed.merge(
+            listOf(
+                listOf(ActivityFeed.place("Home", "arrived", 300), ActivityFeed.place("", "left", 100)),
+                listOf(ActivityFeed.speed(91.4, 80, 200)),
+                listOf(ActivityFeed.journey("College", "overdue", 400), ActivityFeed.meetup("Dinner", "active", 0))
+            )
+        )
+        assertEquals(listOf(400L, 300L, 200L, 100L), feed.map { it.timeMs })
+        assertEquals("Arrived at Home", feed[1].title)
+        assertEquals("Did not arrive on time", feed[0].detail)
+        assertEquals("Left a saved place", feed[3].title)
+        assertEquals("Speed alert: 91 km/h", feed[2].title)
+        assertEquals(2, ActivityFeed.merge(listOf(feed), limit = 2).size)
+    }
+
+    @Test fun authErrorsAreHumanReadable() {
+        val e = com.example.glimpse.auth.AuthErrors
+        assertEquals("No connection. Check your internet and try again.", e.login("ERROR_INVALID_CREDENTIAL", true))
+        assertEquals(e.login("ERROR_INVALID_CREDENTIAL", false), e.login("ERROR_WRONG_PASSWORD", false))
+        assertEquals(e.login("ERROR_INVALID_CREDENTIAL", false), e.login("ERROR_INVALID_LOGIN_CREDENTIALS", false))
+        assertEquals("That email address doesn't look right.", e.login("ERROR_INVALID_EMAIL", false))
+        assertEquals("Couldn't sign in. Try again in a moment.", e.login(null, false))
+        assertEquals("Couldn't send the reset email. Try again in a moment.", e.reset("ERROR_USER_NOT_FOUND", false))
+    }
+
+    @Test fun signupErrorsAreHumanReadable() {
+        val e = com.example.glimpse.auth.AuthErrors
+        assertEquals("An account with this email already exists. Try signing in instead.", e.signup("ERROR_EMAIL_ALREADY_IN_USE", false))
+        assertEquals("Choose a stronger password (at least 6 characters).", e.signup("ERROR_WEAK_PASSWORD", false))
+        assertEquals("No connection. Check your internet and try again.", e.signup(null, true))
+        assertEquals("Couldn't create your account. Try again in a moment.", e.signup("ERROR_SOMETHING", false))
+    }
+
+    @Test fun glimpseCodeCleaningAndValidation() {
+        assertEquals("AB12CD34", GlimpseCode.clean("ab12-cd34 zz"))
+        assertEquals("AB12CD34", GlimpseCode.normalize(" ab12cd34 "))
+        assertEquals(null, GlimpseCode.normalize("AB12CD3"))
+        assertEquals(null, GlimpseCode.normalize("AB12CD3!"))
+        assertEquals(null, GlimpseCode.normalize("https://evil.example/AB12CD34"))
+    }
 }

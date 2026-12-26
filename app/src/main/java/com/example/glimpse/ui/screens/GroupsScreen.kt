@@ -1,5 +1,20 @@
 package com.example.glimpse.ui.screens
 
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.LocationOn
+import com.example.glimpse.ui.designsystem.EmptyState
+import com.example.glimpse.ui.designsystem.ErrorState
+import com.example.glimpse.ui.designsystem.GlimpseAvatar
+import com.example.glimpse.ui.designsystem.GlimpseCard
+import com.example.glimpse.ui.designsystem.GlimpseChip
+import com.example.glimpse.ui.designsystem.GlimpseIconBadge
+import com.example.glimpse.ui.designsystem.GlimpseScaffold
+import com.example.glimpse.ui.designsystem.GlimpseTone
+import com.example.glimpse.ui.designsystem.SkeletonList
 import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.foundation.background
@@ -35,6 +50,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -110,7 +126,9 @@ fun GroupsScreen(
         mutableStateOf<Map<String, List<GroupMember>>>(emptyMap())
     }
 
-    LaunchedEffect(currentUser?.uid) {
+    var attempt by androidx.compose.runtime.remember { androidx.compose.runtime.mutableIntStateOf(0) }
+
+    LaunchedEffect(currentUser?.uid, attempt) {
         val uid = currentUser?.uid
 
         if (uid == null) {
@@ -210,156 +228,44 @@ fun GroupsScreen(
         }
     }
 
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(Background)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize()
-        ) {
-            GroupsTopBar(
-                onBack = onBack
-            )
-
-            when {
-                isLoading -> {
-                    Box(
-                        modifier = Modifier.fillMaxSize(),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CircularProgressIndicator(
-                            color = GlimpseBlue
-                        )
-                    }
-                }
-
-                errorMessage != null -> {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(
-                                start = 32.dp,
-                                end = 32.dp
-                            ),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = errorMessage ?: "Something went wrong.",
-                            color = GlimpseTheme.colors.textSecondary,
-                            fontSize = 15.sp,
-                            textAlign = TextAlign.Center
-                        )
-                    }
-                }
-
-                groupList.isEmpty() -> {
-                    EmptyGroupsState(
-                        onCreateGroup = onCreateGroup
-                    )
-                }
-
-                else -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(
-                                start = 16.dp,
-                                end = 16.dp
-                            )
-                    ) {
-                        Text(
-                            text = "Your groups",
-                            fontSize = 17.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = GlimpseTheme.colors.textPrimary,
-                            modifier = Modifier.padding(
-                                start = 4.dp,
-                                bottom = 12.dp
-                            )
-                        )
-
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                            contentPadding = PaddingValues(
-                                bottom = 100.dp
-                            )
-                        ) {
-                            items(
-                                items = groupList,
-                                key = { group -> group.id }
-                            ) { group ->
-                                GroupCard(
-                                    group = group,
-                                    members = groupMembers[group.id] ?: emptyList(),
-                                    locationName = groupLocations[group.id],
-                                    onClick = {
-                                        onGroupClick(group)
-                                    }
-                                )
-                            }
-                        }
-                    }
-                }
+    GlimpseScaffold(
+        title = "Groups",
+        onBack = onBack,
+        actions = {
+            androidx.compose.material3.IconButton(onClick = onCreateGroup) {
+                androidx.compose.material3.Icon(Icons.Rounded.Add, contentDescription = "Create group", tint = GlimpseTheme.colors.accent)
             }
         }
-
-
-    }
-}
-
-@Composable
-private fun GroupsTopBar(
-    onBack: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                start = 16.dp,
-                end = 16.dp,
-                top = 12.dp,
-                bottom = 12.dp
-            ),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(GlimpseTheme.colors.surface)
-                .clickable {
-                    onBack()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.ArrowBack,
-                contentDescription = "Back",
-                tint = GlimpseTheme.colors.textPrimary,
-                modifier = Modifier.size(21.dp)
+    ) { padding ->
+        when {
+            isLoading -> SkeletonList(modifier = Modifier.padding(padding))
+            errorMessage != null -> ErrorState(
+                message = errorMessage ?: "Something went wrong.",
+                onRetry = { isLoading = true; errorMessage = null; attempt++ },
+                modifier = Modifier.padding(padding)
             )
-        }
-
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 14.dp)
-        ) {
-            Text(
-                text = "Groups",
-                fontSize = 25.sp,
-                fontWeight = FontWeight.Bold,
-                color = GlimpseTheme.colors.textPrimary
+            groupList.isEmpty() -> EmptyState(
+                icon = Icons.Rounded.Groups,
+                title = "No groups yet",
+                message = "Make a group for family, friends or a trip. Everyone chooses what they share with it.",
+                modifier = Modifier.padding(padding),
+                actionLabel = "Create a group",
+                onAction = onCreateGroup
             )
-
-            Text(
-                text = "Organize your connections\nand see them together on the map.",
-                fontSize = 13.sp,
-                lineHeight = 18.sp,
-                color = GlimpseTheme.colors.textSecondary
-            )
+            else -> LazyColumn(
+                modifier = Modifier.padding(padding).fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                contentPadding = PaddingValues(16.dp)
+            ) {
+                items(items = groupList, key = { it.id }) { group ->
+                    GroupCard(
+                        group = group,
+                        members = groupMembers[group.id] ?: emptyList(),
+                        locationName = groupLocations[group.id],
+                        onClick = { onGroupClick(group) }
+                    )
+                }
+            }
         }
     }
 }
@@ -371,7 +277,8 @@ private fun GroupCard(
     locationName: String?,
     onClick: () -> Unit
 ) {
-    val groupIcon = when (group.type.lowercase()) {
+    val c = GlimpseTheme.colors
+    val icon = when (group.type.lowercase()) {
         "family" -> Icons.Default.FamilyRestroom
         "friends" -> Icons.Default.People
         "college" -> Icons.Default.School
@@ -379,380 +286,31 @@ private fun GroupCard(
         "trips" -> Icons.Default.CardTravel
         else -> Icons.Default.Groups
     }
-
-    val memberCount = group.members.size
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(132.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .border(
-                width = 1.dp,
-                color = GlimpseTheme.colors.surface,
-                shape = RoundedCornerShape(22.dp)
-            )
-            .clickable {
-                onClick()
-            }
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            GlimpseTheme.colors.surfaceSunken,
-                            GlimpseTheme.colors.surfaceSunken
-                        )
-                    )
-                )
-        )
-
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(50.dp)
-                    .clip(CircleShape)
-                    .background(GlimpseTheme.colors.surface),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = groupIcon,
-                    contentDescription = null,
-                    tint = GlimpseBlue,
-                    modifier = Modifier.size(25.dp)
+    val count = group.members.size
+    GlimpseCard(onClick = onClick) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            GlimpseIconBadge(icon)
+            Column(modifier = Modifier.weight(1f)) {
+                Text(group.name, style = MaterialTheme.typography.titleMedium, color = c.textPrimary, maxLines = 1)
+                Text(
+                    if (count == 1) "1 member" else "$count members",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = c.textSecondary
                 )
             }
-
-            Spacer(
-                modifier = Modifier.width(12.dp)
-            )
-
-            Column(
-                modifier = Modifier.weight(1f)
-            ) {
-                Text(
-                    text = group.name,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = GlimpseTheme.colors.textPrimary
-                )
-
-                Spacer(
-                    modifier = Modifier.height(2.dp)
-                )
-
-                Text(
-                    text = "$memberCount ${
-                        if (memberCount == 1) "member" else "members"
-                    }",
-                    fontSize = 14.sp,
-                    color = GlimpseTheme.colors.textSecondary
-                )
-
-                if (!locationName.isNullOrBlank()) {
-                    Spacer(
-                        modifier = Modifier.height(5.dp)
-                    )
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LocationOn,
-                            contentDescription = null,
-                            tint = GlimpseBlue,
-                            modifier = Modifier.size(15.dp)
-                        )
-
-                        Spacer(
-                            modifier = Modifier.width(4.dp)
-                        )
-
-                        Text(
-                            text = locationName,
-                            fontSize = 13.sp,
-                            color = GlimpseTheme.colors.textSecondary,
-                            maxLines = 1
-                        )
+            androidx.compose.material3.Icon(Icons.Rounded.ChevronRight, contentDescription = null, tint = c.textDisabled)
+        }
+        if (members.isNotEmpty() || !locationName.isNullOrBlank()) {
+            Spacer(Modifier.height(12.dp))
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy((-8).dp)) {
+                    members.take(4).forEach { m ->
+                        GlimpseAvatar(name = m.name.ifEmpty { "?" }, photoUrl = m.profilePhotoUrl.ifBlank { null }, size = 28.dp)
                     }
                 }
-
-                Spacer(
-                    modifier = Modifier.height(8.dp)
-                )
-
-                MemberAvatarPreview(
-                    members = members,
-                    totalCount = memberCount
-                )
-            }
-
-            Box(
-                modifier = Modifier
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(GlimpseTheme.colors.surface.copy(alpha = 0.9f)),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Default.ArrowForwardIos,
-                    contentDescription = "Open group",
-                    tint = GlimpseTheme.colors.textPrimary,
-                    modifier = Modifier.size(16.dp)
-                )
+                Spacer(Modifier.weight(1f))
+                if (!locationName.isNullOrBlank()) GlimpseChip(locationName, tone = GlimpseTone.Accent)
             }
         }
-    }
-}
-
-@Composable
-private fun MemberAvatarPreview(
-    members: List<GroupMember>,
-    totalCount: Int
-) {
-    val visibleMembers = members.take(4)
-
-    Row(
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        visibleMembers.forEachIndexed { index, member ->
-            Box(
-                modifier = Modifier
-                    .padding(
-                        start = if (index == 0) 0.dp else 4.dp
-                    )
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .border(
-                        width = 2.dp,
-                        color = GlimpseTheme.colors.surface,
-                        shape = CircleShape
-                    )
-                    .background(GlimpseTheme.colors.surfaceSunken),
-                contentAlignment = Alignment.Center
-            ) {
-                if (member.profilePhotoUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = member.profilePhotoUrl,
-                        contentDescription = member.name,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .clip(CircleShape),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Default.Person,
-                        contentDescription = member.name,
-                        tint = GlimpseTheme.colors.textSecondary,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-            }
-        }
-
-        val remainingCount = totalCount - visibleMembers.size
-
-        if (remainingCount > 0) {
-            Box(
-                modifier = Modifier
-                    .padding(start = 4.dp)
-                    .size(34.dp)
-                    .clip(CircleShape)
-                    .background(GlimpseTheme.colors.surface)
-                    .border(
-                        width = 2.dp,
-                        color = GlimpseTheme.colors.surface,
-                        shape = CircleShape
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "+$remainingCount",
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = GlimpseBlue
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun EmptyGroupsState(
-    onCreateGroup: () -> Unit
-) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(
-                start = 24.dp,
-                end = 24.dp,
-                bottom = 24.dp
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .size(86.dp)
-                .clip(CircleShape)
-                .background(GlimpseBlue),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Default.Groups,
-                contentDescription = null,
-                tint = GlimpseTheme.colors.onAccent,
-                modifier = Modifier.size(42.dp)
-            )
-        }
-
-        Spacer(
-            modifier = Modifier.height(28.dp)
-        )
-
-        Text(
-            text = "Create your first group",
-            fontSize = 24.sp,
-            fontWeight = FontWeight.Bold,
-            color = GlimpseTheme.colors.textPrimary,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(
-            modifier = Modifier.height(8.dp)
-        )
-
-        Text(
-            text = "Organize your GLIMPSE connections\ninto groups.",
-            fontSize = 15.sp,
-            lineHeight = 21.sp,
-            color = GlimpseTheme.colors.textSecondary,
-            textAlign = TextAlign.Center
-        )
-
-        Spacer(
-            modifier = Modifier.height(28.dp)
-        )
-
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(22.dp))
-                .background(GlimpseTheme.colors.surface)
-                .border(
-                    width = 1.dp,
-                    color = GlimpseTheme.colors.surfaceSunken,
-                    shape = RoundedCornerShape(22.dp)
-                )
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(18.dp)
-        ) {
-            FeatureRow(
-                icon = Icons.Default.People,
-                text = "Keep your people organized"
-            )
-
-            FeatureRow(
-                icon = Icons.Default.Groups,
-                text = "See groups together on the map"
-            )
-
-            FeatureRow(
-                icon = Icons.Default.CardTravel,
-                text = "Perfect for family, friends, trips and more"
-            )
-        }
-
-        Spacer(
-            modifier = Modifier.height(28.dp)
-        )
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(56.dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(GlimpseBlue)
-                .clickable {
-                    onCreateGroup()
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Create group",
-                    color = GlimpseTheme.colors.onAccent,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-
-                Spacer(
-                    modifier = Modifier.width(12.dp)
-                )
-
-                Box(
-                    modifier = Modifier
-                        .size(36.dp)
-                        .clip(CircleShape)
-                        .background(
-                            GlimpseTheme.colors.surface.copy(alpha = 0.18f)
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.ArrowForwardIos,
-                        contentDescription = null,
-                        tint = GlimpseTheme.colors.onAccent,
-                        modifier = Modifier.size(15.dp)
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun FeatureRow(
-    icon: ImageVector,
-    text: String
-) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(GlimpseTheme.colors.surfaceSunken),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = GlimpseBlue,
-                modifier = Modifier.size(21.dp)
-            )
-        }
-
-        Spacer(
-            modifier = Modifier.width(13.dp)
-        )
-
-        Text(
-            text = text,
-            fontSize = 14.sp,
-            color = GlimpseTheme.colors.textPrimary
-        )
     }
 }

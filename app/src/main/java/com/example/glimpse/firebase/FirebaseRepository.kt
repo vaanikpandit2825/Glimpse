@@ -770,6 +770,17 @@ GlimpseDatabase.instance
                             locationHistory = connectionSnapshot
                                 .child("partnerSharing/locationHistory")
                                 .getValue(Boolean::class.java) ?: false
+                        ),
+                        mySharing = SharingPermissions(
+                            location = connectionSnapshot
+                                .child("sharing/location")
+                                .getValue(Boolean::class.java) ?: false,
+                            profile = connectionSnapshot
+                                .child("sharing/profile")
+                                .getValue(Boolean::class.java) ?: false,
+                            locationHistory = connectionSnapshot
+                                .child("sharing/locationHistory")
+                                .getValue(Boolean::class.java) ?: false
                         )
                     )
                 }
@@ -1316,6 +1327,66 @@ GlimpseDatabase.instance
                 
             }
         )
+    }
+
+    /**
+     * Change what I share with one connection. The write to my own `sharing` node is authoritative
+     * (the location read rule checks it), so a failure there is reported. The mirror into the other
+     * person's informational `partnerSharing` copy is best effort and never fails the call.
+     */
+    fun updateMySharing(
+        myUid: String,
+        partnerUid: String,
+        sharing: SharingPermissions,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val signedInUid = FirebaseAuth.getInstance().currentUser?.uid
+        if (signedInUid != myUid || partnerUid == myUid) {
+            onFailure(IllegalStateException("You are not signed in."))
+            return
+        }
+        val value = mapOf<String, Any>(
+            "location" to sharing.location,
+            "profile" to sharing.profile,
+            "locationHistory" to sharing.locationHistory
+        )
+        val connections = database.getReference("connections")
+        connections.child(myUid).child(partnerUid).child("sharing").setValue(value)
+            .addOnSuccessListener {
+                connections.child(partnerUid).child(myUid).child("partnerSharing").setValue(value)
+                    .addOnFailureListener { Diag.fail("updateMySharing.mirror", it) }
+                onSuccess()
+            }
+            .addOnFailureListener {
+                Diag.fail("updateMySharing", it)
+                onFailure(it)
+            }
+    }
+
+    /** Remove a connection for both people in one atomic update. Either party may do this. */
+    fun removeConnection(
+        myUid: String,
+        partnerUid: String,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        val signedInUid = FirebaseAuth.getInstance().currentUser?.uid
+        if (signedInUid != myUid || partnerUid == myUid) {
+            onFailure(IllegalStateException("You are not signed in."))
+            return
+        }
+        database.getReference().updateChildren(
+            mapOf<String, Any?>(
+                "connections/$myUid/$partnerUid" to null,
+                "connections/$partnerUid/$myUid" to null
+            )
+        )
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener {
+                Diag.fail("removeConnection", it)
+                onFailure(it)
+            }
     }
 }
 

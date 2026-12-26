@@ -2,6 +2,7 @@
 package com.example.glimpse.firebase
 
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.launch
 import com.google.firebase.functions.FirebaseFunctions
 
 class SosAcknowledgmentRepository {
@@ -37,6 +38,22 @@ class SosAcknowledgmentRepository {
 
         if (currentUid == senderUid) {
             onFailure("You cannot acknowledge your own SOS.")
+            return
+        }
+
+        if (!com.example.glimpse.BuildConfig.DEBUG) {
+            // Release builds use the free Worker. Debug and staging builds keep the Cloud Function.
+            kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                com.example.glimpse.network.SosBackend.acknowledgeSos(senderUid, eventId).fold(
+                    onSuccess = { ack ->
+                        if (auth.currentUser?.uid != currentUid) onFailure("Your account has changed.")
+                        else onSuccess(ack.acknowledgedBy, ack.firstResponder)
+                    },
+                    onFailure = { e ->
+                        onFailure(e.message ?: "Unable to acknowledge this emergency. Please try again.")
+                    }
+                )
+            }
             return
         }
 
