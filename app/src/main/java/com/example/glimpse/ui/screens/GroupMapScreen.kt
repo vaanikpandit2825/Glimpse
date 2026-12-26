@@ -1,5 +1,11 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.domain.Freshness
+import com.example.glimpse.firebase.Diag
+import com.example.glimpse.ui.designsystem.ErrorState
+import com.example.glimpse.ui.designsystem.FreshnessDot
+import com.example.glimpse.ui.designsystem.dotColor
+import androidx.compose.foundation.layout.statusBarsPadding
 import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.runtime.ReadOnlyComposable
 import com.example.glimpse.firebase.ServerClock
@@ -67,17 +73,6 @@ import com.example.glimpse.model.SharingPermissions
 import com.example.glimpse.util.LocationPlaceUtils
 private val GlimpseBlue: Color
     @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
-private fun getLocationStatus(timestamp: Long,refreshTick: Int):String{
-    val age = ServerClock.now() - timestamp
-
-    return when {
-        age < 2 * 60 * 1000 -> "Live"
-        age < 10 * 60 * 1000 -> "${age / 60000} min ago"
-        age < 60 * 60 * 1000 -> "${age / 60000} min ago"
-        else -> "Location is stale"
-    }
-}
-
 data class GroupMapLocation(
     val member: GroupMember,
     val location: UserLocation
@@ -134,6 +129,9 @@ fun GroupMapScreen(
         mutableStateOf(0)
     }
 
+    val nowMs = remember(freshnessTick) { ServerClock.now() }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var attempt by remember { mutableStateOf(0) }
     var selectedMember by remember {
         mutableStateOf<GroupMapLocation?>(null)
     }
@@ -160,8 +158,11 @@ fun GroupMapScreen(
         return
     }
 
-    LaunchedEffect(groupId) {
-
+    LaunchedEffect(groupId, attempt) {
+        loadError = null
+        groupLoaded = false
+        membersLoaded = false
+        locationsLoaded = false
         groupsViewModel.getGroup(
             uid = currentUid,
             onSuccess = { groups ->
@@ -181,6 +182,8 @@ fun GroupMapScreen(
                             membersLoaded = true
                         },
                         onFailure = {
+                            Diag.fail("group.map.members", it)
+                            loadError = Diag.friendly(it)
                             membersLoaded = true
                         }
                     )
@@ -214,6 +217,8 @@ fun GroupMapScreen(
                 }
             },
             onFailure = {
+                Diag.fail("group.map.load", it)
+                loadError = Diag.friendly(it)
                 groupLoaded = true
                 membersLoaded = true
             }
@@ -336,24 +341,15 @@ fun GroupMapScreen(
                     )
                 )
 
+                val dot = Freshness.of(nowMs - item.location.timestamp).dotColor()
+                val ring = GlimpseTheme.colors.surface
                 CircleLayer(
                     id = "group-location-${item.member.uid}",
                     source = source,
-                    color = const(
-                        if (
-                            ServerClock.now() - item.location.timestamp <
-                            2 * 60 * 1000
-                        ) {
-                            GlimpseBlue
-                        } else if (
-                            ServerClock.now() - item.location.timestamp <
-                            10 * 60 * 1000
-                        ) {
-                            GlimpseTheme.colors.surfaceSunken
-                        } else {
-                            GlimpseTheme.colors.surfaceSunken
-                        }
-                    )
+                    radius = const(9.dp),
+                    color = const(dot),
+                    strokeColor = const(ring),
+                    strokeWidth = const(3.dp)
                 )
             }
         }
@@ -361,8 +357,9 @@ fun GroupMapScreen(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .statusBarsPadding()
                 .padding(
-                    top = 16.dp,
+                    top = 12.dp,
                     start = 16.dp,
                     end = 16.dp
                 ),
@@ -470,7 +467,18 @@ fun GroupMapScreen(
             }
         }
 
-        if (!isLoading && visibleLocations.isEmpty()) {
+        loadError?.let { err ->
+            Box(
+                Modifier
+                    .align(Alignment.Center)
+                    .padding(24.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(GlimpseTheme.colors.surface)
+            ) {
+                ErrorState(message = err, onRetry = { attempt++ })
+            }
+        }
+        if (!isLoading && loadError == null && visibleLocations.isEmpty()) {
 
             Box(
                 modifier = Modifier
@@ -538,7 +546,7 @@ fun GroupMapScreen(
             )
         }
 
-        if (!isLoading && visibleLocations.isNotEmpty()) {
+        if (!isLoading && loadError == null && visibleLocations.isNotEmpty()) {
 
             Column(
                 modifier = Modifier
@@ -587,11 +595,8 @@ fun GroupMapScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
 
-                        Box(
-                            modifier = Modifier
-                                .size(10.dp)
-                                .clip(CircleShape)
-                                .background(GlimpseBlue)
+                        FreshnessDot(
+                            Freshness.of(nowMs - item.location.timestamp)
                         )
 
                         Spacer(
@@ -607,16 +612,9 @@ fun GroupMapScreen(
                             )
 
                             Text(
-                                text = getLocationStatus(item.location.timestamp,freshnessTick),
+                                text = Freshness.label(nowMs - item.location.timestamp),
                                 style = MaterialTheme.typography.bodySmall,
-                                color = if (
-                                    ServerClock.now() - item.location.timestamp <
-                                    2 * 60 * 1000
-                                ) {
-                                    GlimpseBlue
-                                } else {
-                                    GlimpseTheme.colors.textSecondary
-                                }
+                                color = GlimpseTheme.colors.textSecondary
                             )
                         }
                     }
