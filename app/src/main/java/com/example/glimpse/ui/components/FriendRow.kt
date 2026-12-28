@@ -70,7 +70,7 @@ fun FriendRow(
             Text(
                 text = "Last seen ${friend.lastSeen} • ${friend.location}",
                 style = MaterialTheme.typography.bodySmall,
-                color = GlimpseTheme.colors.textSecondary
+                color = (if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color.Gray)
             )
         }
         Icon(
