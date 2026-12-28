@@ -1,6 +1,10 @@
 package com.example.glimpse.ui.screens
 
+import android.webkit.WebSettings
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -11,9 +15,19 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.PeopleOutline
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.*
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -25,8 +39,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import com.example.glimpse.firebase.Diag
@@ -35,6 +54,15 @@ import com.example.glimpse.firebase.EmergencyContactRepository
 import com.example.glimpse.model.EmergencyContact
 import com.example.glimpse.ui.designsystem.*
 import com.example.glimpse.ui.theme.GlimpseTheme
+import com.google.firebase.datatransport.TransportBackend
+import org.maplibre.compose.expressions.dsl.image
+
+private val Purple = Color(0xFF4F46E5)
+private val PurpleSoft = Color(0xFFEDEBFF)
+private val Ink = Color(0xFF111827)
+private val Muted = Color(0xFF6B7280)
+private val Background = Color(0xFFF8F9FC)
+private val CardBorder = Color(0xFFE7E9F0)
 
 /**
  * The people who are told when you trigger SOS. Invitations need the other person's acceptance,
@@ -84,7 +112,42 @@ fun EmergencyContactsScreen(
         )
     }
 
-    GlimpseScaffold(title = "Emergency contacts", onBack = onBack) { padding ->
+    Scaffold(
+        containerColor=Background,
+        topBar={
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(Background)
+                    .padding(
+                        horizontal = 12.dp,
+                        vertical = 8.dp
+                    ),
+                verticalAlignment = Alignment.CenterVertically
+            ){
+                IconButton(onClick = onBack){
+                    Icon(
+                        imageVector = Icons.Outlined.ArrowBack,
+                        contentDescription = "Back",
+                        tint=Ink
+                    )
+                }
+                Column{
+                    Text(
+                        text="Emergency Contacts",
+                        color=Ink,
+                        fontSize = 20.sp,
+                        fontWeight= FontWeight.Bold
+                    )
+                    Text (
+                        text = "Your trusted emergency circle",
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+        }
+    ) { padding ->
         val list = mine
         when {
             loadError != null && list == null -> ErrorState(
@@ -98,6 +161,14 @@ fun EmergencyContactsScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                item {
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(PurpleSoft).padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Outlined.Info, contentDescription = null, tint = Purple, modifier = Modifier.size(22.dp))
+                        Spacer(Modifier.width(12.dp))
+                        Text("Only people who accept your invitation can become emergency contacts.", fontSize = 13.sp, lineHeight = 19.sp, color = Ink)
+                    }
+                }
                 if (actionError != null) {
                     item { InlineBanner(text = actionError ?: "", tone = GlimpseTone.Safety) }
                 }
@@ -142,13 +213,85 @@ fun EmergencyContactsScreen(
                 item { SectionHeader("Your emergency contacts") }
                 if (list.isEmpty()) {
                     item {
-                        EmptyState(
-                            icon = Icons.Rounded.Shield,
-                            title = "No emergency contacts yet",
-                            message = "Choose people you trust to respond when you need help.",
-                            actionLabel = "Add emergency contact",
-                            onAction = onAddContact
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = c.surface,
+                border = BorderStroke(1.dp, CardBorder)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(
+                            horizontal = 22.dp,
+                            vertical = 36.dp
+                        ),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+
+                    Box(
+                        modifier = Modifier
+                            .size(100.dp)
+                            .clip(CircleShape)
+                            .background(PurpleSoft),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.PeopleOutline,
+                            contentDescription = null,
+                            tint = Purple,
+                            modifier = Modifier.size(46.dp)
                         )
+                    }
+
+                    Spacer(Modifier.height(20.dp))
+
+                    Text(
+                        text = "No emergency contacts yet",
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = c.textPrimary,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Text(
+                        text = "Choose people you trust to respond when you need help.",
+                        fontSize = 14.sp,
+                        lineHeight = 21.sp,
+                        color = c.textSecondary,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(Modifier.height(28.dp))
+
+                    Button(
+                        onClick = onAddContact,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = Purple,
+                            contentColor = Color.White
+                        )
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Add,
+                            contentDescription = null
+                        )
+
+                        Spacer(Modifier.width(8.dp))
+
+                        Text(
+                            text = "Add Emergency Contact",
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            }
                     }
                 } else {
                     items(list, key = { "out-" + it.otherUid }) { entry ->
