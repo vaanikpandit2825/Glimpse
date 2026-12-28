@@ -206,7 +206,7 @@ fun EmergencyPhoneSettingsCard() {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = GlimpseTheme.colors.surface
+        color = (if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White)
     ) {
         Column(
             modifier = Modifier
@@ -226,7 +226,7 @@ fun EmergencyPhoneSettingsCard() {
                 text = "Verify your mobile number to enable " +
                         "emergency SOS calling.",
                 fontSize = 13.sp,
-                color = GlimpseTheme.colors.textSecondary
+                color = (if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color.Gray)
             )
 
             Spacer(modifier = Modifier.height(16.dp))
