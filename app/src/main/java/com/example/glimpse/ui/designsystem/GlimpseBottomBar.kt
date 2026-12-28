@@ -1,6 +1,13 @@
 package com.example.glimpse.ui.designsystem
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -68,73 +75,57 @@ fun GlimpseBottomBar(
 ) {
     val c = GlimpseTheme.colors
     val haptics = rememberGlimpseHaptics()
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        color = c.surface,
-        border = BorderStroke(1.dp, c.hairline),
-        shadowElevation = 0.dp,
+    Box(
+        modifier = modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 3.dp).height(83.dp),
+        contentAlignment = Alignment.BottomCenter
     ) {
-        Row(
-            modifier = Modifier
-                .navigationBarsPadding()
-                .height(64.dp)
-                .padding(horizontal = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
+        Surface(
+            modifier = Modifier.fillMaxWidth().height(66.dp),
+            color = c.surface,
+            shape = RoundedCornerShape(28.dp),
+            border = BorderStroke(1.dp, c.hairline),
+            shadowElevation = 8.dp
         ) {
-            MainTab.values().forEach { tab ->
-                val selected = selectedRoute == tab.route
-                if (tab == MainTab.Safety) {
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                        Surface(
-                            modifier = Modifier
-                                .offset(y = (-10).dp)
-                                .size(60.dp)
-                                .clip(CircleShape)
-                                .combinedClickable(
-                                    role = Role.Button,
-                                    onClick = { haptics.press(); onSelect(tab) },
-                                    onLongClick = { haptics.press(); onSosLongPress() }
-                                )
-                                .semantics {
-                                    contentDescription =
-                                        "Safety. Tap to open safety tools. On the map, press and hold to start an SOS."
-                                },
-                            shape = CircleShape,
-                            color = c.safety,
-                            border = BorderStroke(4.dp, c.surface),
-                            shadowElevation = 6.dp
+            Row(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                MainTab.values().forEach { tab ->
+                    if (tab == MainTab.Safety) {
+                        Spacer(Modifier.weight(1.15f))
+                    } else {
+                        val selected = selectedRoute == tab.route
+                        val tint = if (selected) (if (c.isDark) c.accent else Color(0xFF4F46E5)) else c.textSecondary
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
+                                .selectable(selected = selected, role = Role.Tab) {
+                                    if (!selected) { haptics.tick(); onSelect(tab) }
+                                }.padding(vertical = 5.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(tab.icon, contentDescription = null, tint = c.onSafety, modifier = Modifier.size(30.dp))
+                            Box(
+                                Modifier.size(width = 44.dp, height = 28.dp).clip(CircleShape)
+                                    .background(if (selected) (if (c.isDark) c.accentSoft else Color(0xFFEDEBFF)) else Color.Transparent),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(if (selected) tab.selectedIcon else tab.icon, null, tint = tint, modifier = Modifier.size(22.dp))
                             }
+                            Text(tab.label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
                         }
                     }
-                } else {
-                    val tint = if (selected) c.accent else c.textSecondary
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(MaterialTheme.shapes.medium)
-                            .selectable(selected = selected, role = Role.Tab) {
-                                if (!selected) { haptics.tick(); onSelect(tab) }
-                            }
-                            .padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(
-                            imageVector = if (selected) tab.selectedIcon else tab.icon,
-                            contentDescription = null,
-                            tint = tint,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Text(
-                            text = tab.label,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = tint
-                        )
-                    }
                 }
+            }
+        }
+        Surface(
+            modifier = Modifier.align(Alignment.TopCenter).size(70.dp)
+                .clip(CircleShape).combinedClickable(
+                    role = Role.Button,
+                    onClick = { haptics.press(); onSelect(MainTab.Safety) },
+                    onLongClick = { haptics.press(); onSosLongPress() }
+                ).semantics { contentDescription = "Emergency SOS. Tap to open Safety; press and hold to start SOS on the map." },
+            color = c.safety, shape = CircleShape,
+            border = BorderStroke(4.dp, c.surface), shadowElevation = 10.dp
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(MainTab.Safety.icon, contentDescription = null, tint = c.onSafety, modifier = Modifier.size(34.dp))
             }
         }
     }
