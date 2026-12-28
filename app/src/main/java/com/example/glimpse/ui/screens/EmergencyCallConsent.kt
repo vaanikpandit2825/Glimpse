@@ -166,7 +166,7 @@ private fun EmergencyConsentRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, fontSize = 16.sp, color = GlimpseTheme.colors.accent)
             Spacer(Modifier.height(4.dp))
-            Text(text = description, fontSize = 12.sp, color = GlimpseTheme.colors.textSecondary)
+            Text(text = description, fontSize = 12.sp, color = (if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color.Gray))
         }
         Spacer(Modifier.width(12.dp))
         Switch(
