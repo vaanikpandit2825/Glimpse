@@ -2,11 +2,12 @@ package com.example.glimpse.ui.theme
 
 import androidx.compose.material3.Typography
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
 private fun style(size: Int, line: Int, weight: FontWeight, tracking: Double = 0.0) = TextStyle(
-    fontFamily = GlimpseFonts.Sans,
+    fontFamily = FontFamily.Default,
     fontWeight = weight,
     fontSize = size.sp,
     lineHeight = line.sp,
@@ -31,4 +32,3 @@ val Typography = Typography(
     labelMedium = style(12, 16, FontWeight.Medium, 0.3),
     labelSmall = style(11, 14, FontWeight.Medium, 0.4)
 )
-

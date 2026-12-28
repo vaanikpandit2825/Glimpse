@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "779843646742",
+    "firebase_url": "https://glimpse-staging-28022505-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "glimpse-staging-28022505",
+    "storage_bucket": "glimpse-staging-28022505.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:779843646742:android:5d9647be740bdb1fdecc37",
+        "android_client_info": {
+          "package_name": "com.example.glimpse.staging"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB9reRgLup_uPZnQK9g7tS6vYrYh83JDCw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
