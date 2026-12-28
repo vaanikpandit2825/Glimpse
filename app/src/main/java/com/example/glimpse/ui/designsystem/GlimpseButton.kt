@@ -2,6 +2,7 @@ package com.example.glimpse.ui.designsystem
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.PaddingValues
@@ -57,7 +58,7 @@ fun GlimpseButton(
         label = "buttonScale"
     )
     val active = enabled && !loading
-    val shape = MaterialTheme.shapes.small
+    val shape = RoundedCornerShape(26.dp)
     val m = modifier
         .heightIn(min = 52.dp)
         .graphicsLayer { scaleX = scale; scaleY = scale }
