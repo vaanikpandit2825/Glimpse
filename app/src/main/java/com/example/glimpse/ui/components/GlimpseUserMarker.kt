@@ -38,7 +38,7 @@ fun GlimpseUserMarker(
                     shape = CircleShape
                 )
                 .clip(CircleShape)
-                .background(GlimpseTheme.colors.surface)
+                .background((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White))
                 .border(
                     width = 4.dp,
                     color = markerColor,
@@ -62,14 +62,14 @@ fun GlimpseUserMarker(
                     shape = RoundedCornerShape(20.dp)
                 )
                 .background(
-                    color = GlimpseTheme.colors.surface,
+                    color = (if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White),
                     shape = RoundedCornerShape(20.dp)
                 )
                 .padding(
                     horizontal = 16.dp,
                     vertical = 7.dp
                 ),
-            color = GlimpseTheme.colors.textPrimary,
+            color = (if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF222222)),
             fontWeight = FontWeight.Medium
         )
         Spacer(modifier = Modifier.size(5.dp))
@@ -85,7 +85,7 @@ fun GlimpseUserMarker(
                 .background(markerColor)
                 .border(
                     width = 2.dp,
-                    color = GlimpseTheme.colors.surface,
+                    color = (if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White),
                     shape = CircleShape
                 )
         )
