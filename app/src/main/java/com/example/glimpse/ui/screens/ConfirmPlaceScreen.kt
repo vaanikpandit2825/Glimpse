@@ -4,12 +4,16 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -26,6 +30,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -33,6 +39,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.glimpse.BuildConfig
@@ -49,11 +56,18 @@ import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.Point
 import org.maplibre.spatialk.geojson.Position
 
-private val GlimpseNavy = Color(0xFF14202B)
-private val GlimpseBlue = Color(0xFF0077BE)
-private val GlimpseBlueLight = Color(0xFFE8F4FB)
-private val GlimpseTextGray = Color(0xFF718096)
-private val GlimpseBackground = Color(0xFFFAFBFD)
+private val GlimpseNavy: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF14202B)
+private val GlimpseBlue: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF0077BE)
+private val GlimpseBlueLight: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFE8F4FB)
+private val GlimpseTextGray: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF718096)
+private val GlimpseBackground: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFFAFBFD)
+private val GlimpseSurface: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
 
 @Composable
 fun ConfirmPlaceScreen(
@@ -62,8 +76,11 @@ fun ConfirmPlaceScreen(
     onUseLocation: (PlaceSearchResult)->Unit={},
     onAdjustPin:()->Unit={}
 ){
-    val scope= rememberCoroutineScope()
-    val cameraState=rememberCameraState()
+    val c = GlimpseTheme.colors
+    val markerColor = GlimpseBlue
+    val onBlue = if (c.isDark) c.onAccent else Color.White
+    val scope = rememberCoroutineScope()
+    val cameraState = rememberCameraState()
     val placeSource=rememberGeoJsonSource(
         data= GeoJsonData.Features(
             Point(
@@ -85,9 +102,10 @@ fun ConfirmPlaceScreen(
             )
         )
     }
-    Box(
-        modifier=Modifier.fillMaxSize()
-    ){
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize().background(GlimpseBackground)
+    ) {
+        val panelMaxHeight = maxHeight * 0.58f
         MaplibreMap(
             modifier = Modifier.fillMaxSize(),
             baseStyle = BaseStyle.Uri(
@@ -96,19 +114,9 @@ fun ConfirmPlaceScreen(
             cameraState = cameraState
         ){
             CircleLayer(
-                id = "selected-place-halo",
-                source = placeSource,
-                radius = const(16.dp),
-                color = const(GlimpseBlue),
-                opacity = const(0.22f)
-            )
-            CircleLayer(
                 id = "selected-place",
                 source = placeSource,
-                radius = const(7.dp),
-                color = const(GlimpseBlue),
-                strokeColor = const(Color.White),
-                strokeWidth = const(2.dp)
+                color = const(markerColor)
             )
         }
         Surface(
@@ -121,7 +129,7 @@ fun ConfirmPlaceScreen(
                 )
                 .fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            color= Color.White.copy(alpha = 0.96f),
+            color = GlimpseSurface.copy(alpha = 0.96f),
             shadowElevation = 4.dp
         ) {
             Row(
@@ -170,9 +178,9 @@ fun ConfirmPlaceScreen(
         Surface(
             modifier = Modifier
                 .align(Alignment.CenterEnd)
-                .padding(end = 16.dp),
+                .padding(end = 16.dp, bottom = 80.dp),
             shape = CircleShape,
-            color = Color.White,
+            color = GlimpseSurface,
             shadowElevation = 5.dp
         ) {
 
@@ -198,139 +206,146 @@ fun ConfirmPlaceScreen(
                     tint = GlimpseNavy
                 )
             }
-            Surface(
+        }
+
+        Surface(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .heightIn(max = panelMaxHeight),
+            shape = RoundedCornerShape(
+                topStart = 28.dp,
+                topEnd = 28.dp
+            ),
+            color = GlimpseBackground,
+            shadowElevation = 12.dp
+        ) {
+
+            Column(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
                     .fillMaxWidth()
-                    .navigationBarsPadding(),
-                shape = RoundedCornerShape(
-                    topStart = 28.dp,
-                    topEnd = 28.dp
-                ),
-                color = GlimpseBackground,
-                shadowElevation = 12.dp
+                    .verticalScroll(rememberScrollState())
+                    .padding(
+                        horizontal = 20.dp,
+                        vertical = 18.dp
+                    )
             ) {
 
-                Column(
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = 20.dp,
-                            vertical = 18.dp
+                        .align(Alignment.CenterHorizontally)
+                        .width(38.dp)
+                        .height(4.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (c.isDark) c.hairlineStrong else Color(0xFFD2D9DE)
                         )
+                )
+
+                Spacer(
+                    modifier = Modifier.height(18.dp)
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
 
                     Box(
                         modifier = Modifier
-                            .align(Alignment.CenterHorizontally)
-                            .width(38.dp)
-                            .height(4.dp)
+                            .size(48.dp)
                             .clip(CircleShape)
-                            .background(
-                                Color(0xFFD2D9DE)
-                            )
-                    )
-
-                    Spacer(
-                        modifier = Modifier.height(18.dp)
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                            .background(GlimpseBlueLight),
+                        contentAlignment = Alignment.Center
                     ) {
 
-                        Box(
-                            modifier = Modifier
-                                .size(48.dp)
-                                .clip(CircleShape)
-                                .background(GlimpseBlueLight),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        Icon(
+                            imageVector = Icons.Outlined.LocationOn,
+                            contentDescription = null,
+                            tint = GlimpseBlue,
+                            modifier = Modifier.size(25.dp)
+                        )
+                    }
 
-                            Icon(
-                                imageVector = Icons.Outlined.LocationOn,
-                                contentDescription = null,
-                                tint = GlimpseBlue,
-                                modifier = Modifier.size(25.dp)
-                            )
-                        }
+                    Spacer(
+                        modifier = Modifier.width(14.dp)
+                    )
 
-                        Spacer(
-                            modifier = Modifier.width(14.dp)
+                    Column(
+                        modifier = Modifier.weight(1f)
+                    ) {
+
+                        Text(
+                            text = place.name,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = GlimpseNavy
                         )
 
-                        Column(
-                            modifier = Modifier.weight(1f)
-                        ) {
+                        Spacer(
+                            modifier = Modifier.height(3.dp)
+                        )
 
-                            Text(
-                                text = place.name,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = GlimpseNavy
-                            )
-
-                            Spacer(
-                                modifier = Modifier.height(3.dp)
-                            )
-
-                            Text(
-                                text = place.address,
-                                fontSize = 12.sp,
-                                color = GlimpseTextGray
-                            )
-                        }
+                        Text(
+                            text = place.address,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            fontSize = 12.sp,
+                            color = GlimpseTextGray
+                        )
                     }
+                }
 
-                    Spacer(
-                        modifier = Modifier.height(18.dp)
-                    )
+                Spacer(
+                    modifier = Modifier.height(18.dp)
+                )
 
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(54.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .clickable {
-                                onUseLocation(place)
-                            },
-                        shape = RoundedCornerShape(16.dp),
-                        color = GlimpseBlue
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(54.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            onUseLocation(place)
+                        },
+                    shape = RoundedCornerShape(16.dp),
+                    color = GlimpseBlue
+                ) {
+
+                    Box(
+                        modifier = Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
                     ) {
 
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center
-                        ) {
-
-                            Text(
-                                text = "Use this location  →",
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White
-                            )
-                        }
+                        Text(
+                            text = "Use this location  →",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = onBlue
+                        )
                     }
-
-                    Spacer(
-                        modifier = Modifier.height(10.dp)
-                    )
-
-                    Text(
-                        text = "Adjust pin position",
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                onAdjustPin()
-                            }
-                            .padding(vertical = 8.dp),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = GlimpseBlue
-                    )
                 }
+
+                Spacer(
+                    modifier = Modifier.height(10.dp)
+                )
+
+                Text(
+                    text = "Adjust pin position",
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable {
+                            onAdjustPin()
+                        }
+                        .padding(vertical = 8.dp),
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = GlimpseBlue
+                )
             }
         }
     }
