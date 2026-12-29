@@ -8,25 +8,39 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowBackIosNew
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,59 +48,71 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
-import com.example.glimpse.ui.designsystem.GlimpseButton
-import com.example.glimpse.ui.designsystem.GlimpseButtonStyle
-import com.example.glimpse.ui.designsystem.GlimpseField
-import com.example.glimpse.ui.designsystem.GlimpseTone
-import com.example.glimpse.ui.designsystem.InlineBanner
-import com.example.glimpse.ui.theme.GlimpseTheme
 
-/** Sign in. All state is local; errors are inline (no toasts) and the button shows progress. */
+private val Primary = Color(0xFF005E97)
+private val PrimaryContainer = Color(0xFF0077BE)
+private val SecondaryContainer = Color(0xFF81C1FF)
+private val Background = Color(0xFFF7F9FF)
+private val Surface = Color(0xFFF7F9FF)
+private val SurfaceLowest = Color(0xFFFFFFFF)
+private val OnBackground = Color(0xFF151C24)
+private val Tertiary = Color(0xFF495B70)
+private val TertiaryDim = Color(0xFFB5C8E0)
+
 @Composable
-fun LoginScreen(navController: NavController) {
-    val c = GlimpseTheme.colors
-    val viewModel: AuthViewModel = viewModel()
-    val focus = LocalFocusManager.current
-
+fun LoginScreen(
+    navController: NavController
+) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var info by remember { mutableStateOf<String?>(null) }
+    var errorMessage by remember { mutableStateOf("") }
+    var infoMessage by remember { mutableStateOf("") }
     var signingIn by remember { mutableStateOf(false) }
     var sendingReset by remember { mutableStateOf(false) }
 
+    val viewModel: AuthViewModel = viewModel()
+    val focus = LocalFocusManager.current
+    val busy = signingIn || sendingReset
+
     fun submit() {
+        if (signingIn || sendingReset) return
         focus.clearFocus()
-        info = null
+        infoMessage = ""
         when {
-            email.isBlank() -> error = "Enter your email."
-            password.isBlank() -> error = "Enter your password."
+            email.isBlank() -> errorMessage = "Enter your email."
+            password.isBlank() -> errorMessage = "Enter your password."
             else -> {
-                error = null
+                errorMessage = ""
                 signingIn = true
                 viewModel.login(
                     email = email.trim(),
                     password = password,
                     onSuccess = {
                         signingIn = false
-                        navController.navigate("home") { popUpTo("login") { inclusive = true } }
+                        navController.navigate("home") {
+                            popUpTo("login") { inclusive = true }
+                        }
                     },
                     onFailure = {
                         signingIn = false
-                        error = AuthErrors.forLogin(it)
+                        errorMessage = AuthErrors.forLogin(it)
                     }
                 )
             }
@@ -94,154 +120,437 @@ fun LoginScreen(navController: NavController) {
     }
 
     fun forgotPassword() {
+        if (signingIn || sendingReset) return
         focus.clearFocus()
-        info = null
+        infoMessage = ""
         if (email.isBlank()) {
-            error = "Enter your email above, then tap Forgot password."
+            errorMessage = "Enter your email above, then tap Forgot password."
             return
         }
-        error = null
+        errorMessage = ""
         sendingReset = true
         viewModel.sendPasswordReset(
             email = email.trim(),
             onSuccess = {
                 sendingReset = false
-                info = "If an account exists for this email, a reset link is on its way."
+                infoMessage = "If an account exists for this email, a reset link is on its way."
             },
             onFailure = {
                 sendingReset = false
-                error = AuthErrors.forReset(it)
+                errorMessage = AuthErrors.forReset(it)
             }
         )
     }
 
-    Column(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.canvas)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp)
+            .background(Background)
     ) {
-        Spacer(Modifier.height(24.dp))
-        Text(
-            text = "GLIMPSE",
-            style = MaterialTheme.typography.titleMedium,
-            color = c.accent,
-        )
-        RadarHero(modifier = Modifier.fillMaxWidth().height(180.dp))
-        Text(
-            text = "Welcome back",
-            style = MaterialTheme.typography.displaySmall,
-            color = c.textPrimary
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = "Sign in to see the people who matter.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = c.textSecondary
-        )
-        Spacer(Modifier.height(28.dp))
+        // Keep the original top/bottom anchoring, but allow scrolling on smaller
+        // displays and while the keyboard is visible. AppNavigation applies insets.
+        val minimumHeight = if (errorMessage.isNotBlank() || infoMessage.isNotBlank()) 720.dp else 680.dp
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .height(maxOf(maxHeight, minimumHeight))
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .background(Surface)
+                    .padding(horizontal = 20.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
 
-        GlimpseField(
-            value = email,
-            onValueChange = { email = it; error = null },
-            label = "Email",
-            modifier = Modifier.fillMaxWidth(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-            keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) })
-        )
-        Spacer(Modifier.height(14.dp))
-        GlimpseField(
-            value = password,
-            onValueChange = { password = it; error = null },
-            label = "Password",
-            modifier = Modifier.fillMaxWidth(),
-            visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
-            keyboardActions = KeyboardActions(onDone = { submit() }),
-            trailingIcon = {
-                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                    Icon(
-                        imageVector = if (passwordVisible) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
-                        contentDescription = if (passwordVisible) "Hide password" else "Show password",
-                        tint = c.textSecondary
-                    )
+                Spacer(modifier = Modifier.weight(1f))
+
+                Box(
+                    modifier = Modifier
+
+                ) {
+
                 }
             }
-        )
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            GlimpseButton(
-                text = "Forgot password?",
-                onClick = { forgotPassword() },
-                style = GlimpseButtonStyle.Text,
-                loading = sendingReset,
-                enabled = !signingIn
-            )
-        }
 
-        if (error != null) {
-            InlineBanner(text = error ?: "", tone = GlimpseTone.Safety, modifier = Modifier.padding(bottom = 12.dp))
-        }
-        if (info != null) {
-            InlineBanner(text = info ?: "", tone = GlimpseTone.Success, modifier = Modifier.padding(bottom = 12.dp))
-        }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+            ) {
+                val pingTransition = rememberInfiniteTransition(label = "pingHalo")
 
-        GlimpseButton(
-            text = "Sign in",
-            onClick = { submit() },
-            modifier = Modifier.fillMaxWidth(),
-            loading = signingIn,
-            enabled = !sendingReset
-        )
-        Spacer(Modifier.height(8.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.Center,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = "New to GLIMPSE?",
-                style = MaterialTheme.typography.bodyMedium,
-                color = c.textSecondary
-            )
-            GlimpseButton(
-                text = "Create an account",
-                onClick = { navController.navigate("signup") },
-                style = GlimpseButtonStyle.Text
-            )
+                val pingRadius by pingTransition.animateFloat(
+                    initialValue = 14f,
+                    targetValue = 28f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(
+                            durationMillis = 1400,
+                            easing = LinearEasing
+                        ),
+                        repeatMode = RepeatMode.Restart
+                    ),
+                    label = "pingRadius"
+                )
+
+                val pingAlpha by pingTransition.animateFloat(
+                    initialValue = 0.4f,
+                    targetValue = 0f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(
+                            durationMillis = 1400,
+                            easing = LinearEasing
+                        ),
+                        repeatMode = RepeatMode.Restart
+                    ),
+                    label = "pingAlpha"
+                )
+
+                Canvas(
+                    modifier = Modifier
+                        .size(330.dp)
+                        .align(Alignment.TopEnd)
+                        .offset(x = 80.dp, y = (-48).dp)
+                ) {
+                    val center = Offset(
+                        x = 210.dp.toPx(),
+                        y = 120.dp.toPx()
+                    )
+
+                    drawCircle(
+                        color = PrimaryContainer.copy(alpha = 0.18f),
+                        radius = 160.dp.toPx(),
+                        center = center,
+                        style = Stroke(width = 1.25.dp.toPx())
+                    )
+
+                    drawCircle(
+                        color = PrimaryContainer.copy(alpha = 0.10f),
+                        radius = 110.dp.toPx(),
+                        center = center,
+                        style = Stroke(width = 1.dp.toPx())
+                    )
+
+                    drawCircle(
+                        color = PrimaryContainer.copy(alpha = 0.07f),
+                        radius = 58.dp.toPx(),
+                        center = center,
+                        style = Stroke(width = 0.75.dp.toPx())
+                    )
+
+                    val alphaCenter = Offset(
+                        x = 78.dp.toPx(),
+                        y = 88.dp.toPx()
+                    )
+
+                    drawCircle(
+                        color = SecondaryContainer.copy(alpha = pingAlpha),
+                        radius = pingRadius.dp.toPx(),
+                        center = alphaCenter
+                    )
+
+                    drawCircle(
+                        color = PrimaryContainer,
+                        radius = 6.dp.toPx(),
+                        center = alphaCenter
+                    )
+
+                    drawCircle(
+                        color = Tertiary.copy(alpha = 0.72f),
+                        radius = 3.5.dp.toPx(),
+                        center = Offset(
+                            x = 184.dp.toPx(),
+                            y = 64.dp.toPx()
+                        )
+                    )
+
+                    val betaCenter = Offset(
+                        x = 138.dp.toPx(),
+                        y = 166.dp.toPx()
+                    )
+
+                    drawCircle(
+                        color = SurfaceLowest,
+                        radius = 5.dp.toPx(),
+                        center = betaCenter
+                    )
+
+                    drawCircle(
+                        color = OnBackground,
+                        radius = 2.5.dp.toPx(),
+                        center = betaCenter
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(
+                            start = 20.dp,
+                            end = 20.dp,
+                            top = 24.dp,
+                            bottom = 42.dp
+                        )
+                ) {
+                    Column {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "G L I M P S E",
+                                color = OnBackground,
+                                fontSize = 22.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                letterSpacing = 4.2.sp
+                            )
+
+                            Spacer(modifier = Modifier.width(4.dp))
+
+                            Box(
+                                modifier = Modifier
+                                    .offset(y = (-1).dp)
+                                    .size(5.dp)
+                                    .clip(CircleShape)
+                                    .background(PrimaryContainer)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(30.dp))
+
+                        Text(
+                            text = "Welcome\nback.",
+                            color = OnBackground,
+                            fontSize = 36.sp,
+                            lineHeight = 34.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.7).sp
+                        )
+
+                        Spacer(modifier = Modifier.height(11.dp))
+
+                        Text(
+                            text = "Your people are waiting.",
+                            color = Tertiary,
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.weight(1f))
+
+                    Column {
+                        Text(
+                            text = "Email",
+                            color = Tertiary,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+
+                        Spacer(modifier = Modifier.height(7.dp))
+
+                        OutlinedTextField(
+                            value = email,
+                            onValueChange = {
+                                email = it
+                                errorMessage = ""
+                                infoMessage = ""
+                            },
+                            enabled = !busy,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
+                            keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Down) }),
+                            placeholder = {
+                                Text(
+                                    text = "name@domain.com",
+                                    color = TertiaryDim,
+                                    fontSize = 13.sp
+                                )
+                            },
+                            singleLine = true,
+                            shape = RoundedCornerShape(14.dp),
+                            colors = loginFieldColors(),
+                            textStyle = TextStyle(
+                                color = OnBackground,
+                                fontSize = 13.sp
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                        )
+
+                        Spacer(modifier = Modifier.height(16.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Password",
+                                color = Tertiary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+
+                            Text(
+                                text = if (sendingReset) "Sending..." else "Forgot password?",
+                                color = PrimaryContainer,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.clickable(enabled = !busy) { forgotPassword() }
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(7.dp))
+
+                        OutlinedTextField(
+                            value = password,
+                            onValueChange = {
+                                password = it
+                                errorMessage = ""
+                                infoMessage = ""
+                            },
+                            enabled = !busy,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Done),
+                            keyboardActions = KeyboardActions(onDone = { submit() }),
+                            placeholder = {
+                                Text(
+                                    text = "••••••••••••",
+                                    color = TertiaryDim,
+                                    fontSize = 13.sp
+                                )
+                            },
+                            singleLine = true,
+                            visualTransformation =
+                                if (passwordVisible) {
+                                    VisualTransformation.None
+                                } else {
+                                    PasswordVisualTransformation()
+                                },
+                            trailingIcon = {
+                                IconButton(
+                                    enabled = !busy,
+                                    onClick = {
+                                        passwordVisible = !passwordVisible
+                                    }
+                                ) {
+                                    Icon(
+                                        imageVector =
+                                            if (passwordVisible) {
+                                                Icons.Rounded.VisibilityOff
+                                            } else {
+                                                Icons.Rounded.Visibility
+                                            },
+                                        contentDescription =
+                                            if (passwordVisible) {
+                                                "Hide password"
+                                            } else {
+                                                "Show password"
+                                            },
+                                        tint = Tertiary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = loginFieldColors(),
+                            textStyle = TextStyle(
+                                color = OnBackground,
+                                fontSize = 13.sp
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(52.dp)
+                        )
+
+                        if (errorMessage.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Text(
+                                text = errorMessage,
+                                color = Color(0xFFBA1A1A),
+                                fontSize = 11.sp
+                            )
+                        }
+
+                        if (infoMessage.isNotBlank()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = infoMessage,
+                                color = Primary,
+                                fontSize = 11.sp
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        Button(
+                            onClick = { submit() },
+                            enabled = !busy,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = PrimaryContainer
+                            ),
+                            shape = RoundedCornerShape(26.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(50.dp)
+                        ) {
+                            Text(
+                                text = if (signingIn) "Signing in..." else "Sign in  →",
+                                color = Color.White,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.height(24.dp))
+
+                        HorizontalDivider(
+                            color = TertiaryDim.copy(alpha = 0.45f),
+                            thickness = 1.dp
+                        )
+
+                        Spacer(modifier = Modifier.height(18.dp))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                text = "New to GLIMPSE? ",
+                                color = Tertiary,
+                                fontSize = 11.sp
+                            )
+
+                            Text(
+                                text = "Create an account",
+                                color = PrimaryContainer,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.clickable(enabled = !busy) {
+                                    navController.navigate("signup")
+                                }
+                            )
+                        }
+                    }
+                }
+            }
         }
-        Spacer(Modifier.height(24.dp))
     }
 }
 
-/** Decorative radar rings: "presence" without a stock illustration. Hidden from screen readers. */
 @Composable
-private fun RadarHero(modifier: Modifier = Modifier) {
-    val c = GlimpseTheme.colors
-    val ring = c.accent
-    val dotA = c.live
-    val dotB = c.recent
-    val transition = rememberInfiniteTransition(label = "radar")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(3000, easing = LinearEasing), RepeatMode.Restart),
-        label = "radarPhase"
+private fun loginFieldColors() =
+    TextFieldDefaults.colors(
+        focusedContainerColor = SurfaceLowest,
+        unfocusedContainerColor = SurfaceLowest,
+        focusedTextColor = OnBackground,
+        unfocusedTextColor = OnBackground,
+        focusedPlaceholderColor = TertiaryDim,
+        unfocusedPlaceholderColor = TertiaryDim,
+        cursorColor = PrimaryContainer,
+        focusedIndicatorColor = PrimaryContainer,
+        unfocusedIndicatorColor = Color.Transparent,
+        disabledIndicatorColor = Color.Transparent
     )
-    Canvas(modifier = modifier.clearAndSetSemantics { }) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val maxR = size.minDimension / 2f
-        for (i in 0..2) {
-            val p = (phase + i / 3f) % 1f
-            drawCircle(
-                color = ring.copy(alpha = (1f - p) * 0.35f),
-                radius = p * maxR,
-                center = center,
-                style = Stroke(width = 1.5.dp.toPx())
-            )
-        }
-        drawCircle(color = ring, radius = 7.dp.toPx(), center = center)
-        drawCircle(color = dotA, radius = 4.dp.toPx(), center = Offset(center.x + maxR * 0.62f, center.y - maxR * 0.35f))
-        drawCircle(color = dotB, radius = 4.dp.toPx(), center = Offset(center.x - maxR * 0.55f, center.y + maxR * 0.42f))
-    }
-}
