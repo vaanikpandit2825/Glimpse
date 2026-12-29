@@ -12,8 +12,7 @@ import androidx.compose.ui.unit.dp
 import com.example.glimpse.ui.theme.GlimpseTheme
 
 /**
- * Flat card: 1dp hairline, no elevation shadow (depth comes from tone, which stays crisp in dark
- * mode). Pass [onClick] to make the whole card tappable with a ripple.
+ * Rounded card with a subtle light-mode shadow. Pass [onClick] to make the whole card tappable with a ripple.
  */
 @Composable
 fun GlimpseCard(
@@ -31,12 +30,12 @@ fun GlimpseCard(
     if (onClick != null) {
         Surface(
             onClick = onClick, modifier = modifier, shape = shape, color = c.surface,
-            border = BorderStroke(1.dp, c.hairline), content = inner
+            border = BorderStroke(1.dp, c.hairline), shadowElevation = if (c.isDark) 0.dp else 2.dp, content = inner
         )
     } else {
         Surface(
             modifier = modifier, shape = shape, color = c.surface,
-            border = BorderStroke(1.dp, c.hairline), content = inner
+            border = BorderStroke(1.dp, c.hairline), shadowElevation = if (c.isDark) 0.dp else 2.dp, content = inner
         )
     }
 }
