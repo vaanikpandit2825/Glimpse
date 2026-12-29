@@ -1,15 +1,9 @@
 package com.example.glimpse.ui.screens
 
-import com.example.glimpse.domain.Freshness
-import com.example.glimpse.firebase.Diag
-import com.example.glimpse.ui.designsystem.ErrorState
-import com.example.glimpse.ui.designsystem.FreshnessDot
-import com.example.glimpse.ui.designsystem.dotColor
-import androidx.compose.foundation.layout.statusBarsPadding
-import com.example.glimpse.ui.theme.GlimpseTheme
-import androidx.compose.runtime.ReadOnlyComposable
-import com.example.glimpse.firebase.ServerClock
+import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,62 +11,88 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.glimpse.BuildConfig
 import com.example.glimpse.Location.LocationRepository
 import com.example.glimpse.connection.ConnectionRequestViewModel
+import com.example.glimpse.domain.Freshness
+import com.example.glimpse.firebase.Diag
 import com.example.glimpse.firebase.FirebaseRepository
+import com.example.glimpse.firebase.ServerClock
 import com.example.glimpse.groups.GroupsViewModel
-import com.example.glimpse.model.ConnectionRequest
 import com.example.glimpse.model.GlimpseGroup
 import com.example.glimpse.model.GroupMember
+import com.example.glimpse.model.SharingPermissions
 import com.example.glimpse.model.UserLocation
+import com.example.glimpse.ui.designsystem.ErrorState
+import com.example.glimpse.ui.designsystem.FreshnessDot
+import com.example.glimpse.ui.designsystem.dotColor
+import com.example.glimpse.ui.theme.GlimpseTheme
+import com.example.glimpse.util.LocationPlaceUtils
 import com.google.firebase.auth.FirebaseAuth
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.rememberCoroutineScope
 import org.maplibre.compose.camera.CameraPosition
-import org.maplibre.compose.map.MaplibreMap
-import org.maplibre.spatialk.geojson.Position
 import org.maplibre.compose.camera.rememberCameraState
-import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.expressions.dsl.const
 import org.maplibre.compose.layers.CircleLayer
+import org.maplibre.compose.map.MaplibreMap
 import org.maplibre.compose.sources.GeoJsonData
 import org.maplibre.compose.sources.rememberGeoJsonSource
 import org.maplibre.compose.style.BaseStyle
 import org.maplibre.spatialk.geojson.Point
-import kotlinx.coroutines.delay
-import androidx.compose.foundation.clickable
-import com.example.glimpse.model.SharingPermissions
-import com.example.glimpse.util.LocationPlaceUtils
+import org.maplibre.spatialk.geojson.Position
+
 private val GlimpseBlue: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF0077BE)
+private val MapPanel: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
+private val MapText: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color.Black
+private val MapSecondary: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color.Gray
+
 data class GroupMapLocation(
     val member: GroupMember,
     val location: UserLocation
@@ -91,6 +111,7 @@ fun GroupMapScreen(
     }
 
     val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
     val locationRepository = remember {
         LocationRepository(context)
@@ -112,7 +133,6 @@ fun GroupMapScreen(
         mutableStateOf(emptyList<UserLocation>())
     }
 
-
     var groupLoaded by remember {
         mutableStateOf(false)
     }
@@ -132,12 +152,13 @@ fun GroupMapScreen(
     val nowMs = remember(freshnessTick) { ServerClock.now() }
     var loadError by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
-    var selectedMember by remember {
-        mutableStateOf<GroupMapLocation?>(null)
-    }
-
-    var selectedMemberPermission by remember{
-        mutableStateOf<SharingPermissions?>(null)
+    var selectedMemberUid by remember { mutableStateOf<String?>(null) }
+    var initialCameraSet by remember(groupId) { mutableStateOf(false) }
+    var requestGeneration by remember { mutableIntStateOf(0) }
+    var active by remember { mutableStateOf(true) }
+    DisposableEffect(Unit) {
+        active = true
+        onDispose { active = false }
     }
 
     var groupSharingPermissions by remember {
@@ -149,98 +170,131 @@ fun GroupMapScreen(
     }
 
     if (currentUid == null) {
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            Text("User is not logged in")
+            Text("You're signed out. Log in again.")
+            TextButton(onClick = onBack) { Text("Back", color = GlimpseBlue) }
         }
         return
     }
 
-    LaunchedEffect(groupId, attempt) {
+    LaunchedEffect(groupId, currentUid, attempt, freshnessTick) {
+        requestGeneration++
+        val generation = requestGeneration
         loadError = null
         groupLoaded = false
         membersLoaded = false
         locationsLoaded = false
+        group = null
+        members = emptyList()
+        locations = emptyList()
+        groupSharingPermissions = emptyMap()
+        selectedMemberUid = null
+        selectedMemberPlaceName = null
+
         groupsViewModel.getGroup(
             uid = currentUid,
             onSuccess = { groups ->
-
-                val selectedGroup =
-                    groups.firstOrNull { it.id == groupId }
-
+                if (!active || generation != requestGeneration) return@getGroup
+                val selectedGroup = groups.firstOrNull { it.id == groupId }
                 group = selectedGroup
                 groupLoaded = true
 
-                if (selectedGroup != null) {
+                if (selectedGroup == null) {
+                    loadError = "This group no longer exists, or you are not in it."
+                    membersLoaded = true
+                    locationsLoaded = true
+                    return@getGroup
+                }
 
-                    groupsViewModel.getGroupMembers(
-                        memberIds = selectedGroup.members.keys.toList(),
-                        onSuccess = {
+                val memberIds = selectedGroup.members.filterValues { it }.keys.toList()
+                groupsViewModel.getGroupMembers(
+                    memberIds = memberIds,
+                    onSuccess = {
+                        if (active && generation == requestGeneration) {
                             members = it
                             membersLoaded = true
-                        },
-                        onFailure = {
+                        }
+                    },
+                    onFailure = {
+                        if (active && generation == requestGeneration) {
                             Diag.fail("group.map.members", it)
                             loadError = Diag.friendly(it)
                             membersLoaded = true
                         }
-                    )
-
-                    selectedGroup.members.keys.forEach { memberUid ->
-                        groupsViewModel.getGroupSharingPermissions(
-                            groupId = selectedGroup.id,
-                            uid = memberUid,
-                            onSuccess = { permissions ->
-                                groupSharingPermissions =
-                                    groupSharingPermissions + (
-                                            memberUid to permissions
-                                            )
-                            },
-                            onFailure = {
-                                groupSharingPermissions =
-                                    groupSharingPermissions + (
-                                            memberUid to SharingPermissions(
-                                                location = false,
-                                                profile = true,
-                                                locationHistory = false
-                                            )
-                                            )
-                            }
-                        )
                     }
+                )
 
+                memberIds.forEach { memberUid ->
+                    groupsViewModel.getGroupSharingPermissions(
+                        groupId = selectedGroup.id,
+                        uid = memberUid,
+                        onSuccess = { permissions ->
+                            if (active && generation == requestGeneration) {
+                                groupSharingPermissions = groupSharingPermissions + (memberUid to permissions)
+                            }
+                        },
+                        onFailure = {
+                            if (active && generation == requestGeneration) {
+                                groupSharingPermissions = groupSharingPermissions + (
+                                        memberUid to SharingPermissions(
+                                            location = false,
+                                            profile = false,
+                                            locationHistory = false
+                                        )
+                                        )
+                            }
+                        }
+                    )
+                }
 
-                } else {
-                    membersLoaded = true
+                repository.getUsersLocations { result ->
+                    if (active && generation == requestGeneration) {
+                        locations = result
+                        locationsLoaded = true
+                    }
                 }
             },
             onFailure = {
-                Diag.fail("group.map.load", it)
-                loadError = Diag.friendly(it)
-                groupLoaded = true
-                membersLoaded = true
+                if (active && generation == requestGeneration) {
+                    Diag.fail("group.map.load", it)
+                    loadError = Diag.friendly(it)
+                    groupLoaded = true
+                    membersLoaded = true
+                    locationsLoaded = true
+                }
             }
         )
-
-        repository.getUsersLocations { result ->
-            locations = result
-            locationsLoaded = true
+        delay(20_000)
+        val permissionsPending = group?.members?.filterValues { it }?.keys.orEmpty().any {
+            it != currentUid && it !in groupSharingPermissions
+        }
+        if (active && generation == requestGeneration && loadError == null &&
+            (!groupLoaded || !membersLoaded || !locationsLoaded || permissionsPending)
+        ) {
+            loadError = "Map data is taking too long to load. Check your connection and try again."
         }
     }
 
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            freshnessTick++
+    LaunchedEffect(lifecycle) {
+        var resumedBefore = false
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            if (resumedBefore) freshnessTick++
+            resumedBefore = true
+            while (true) {
+                delay(60_000)
+                freshnessTick++
+            }
         }
     }
 
-    val isLoading =
-        !groupLoaded ||
-                !membersLoaded ||
-                !locationsLoaded
+    val isLoading = !groupLoaded || !membersLoaded || !locationsLoaded ||
+            group?.members?.filterValues { it }?.keys.orEmpty().any {
+                it != currentUid && it !in groupSharingPermissions
+            }
 
     val visibleLocations = remember(
         group,
@@ -253,7 +307,7 @@ fun GroupMapScreen(
             ?: return@remember emptyList()
 
         val groupMemberIds =
-            currentGroup.members.keys
+            currentGroup.members.filterValues { it }.keys
 
         members.mapNotNull { member ->
 
@@ -271,30 +325,40 @@ fun GroupMapScreen(
                 member.uid == currentUid ||
                         groupSharingPermissions[member.uid]?.location == true
 
-            if (!canShowLocation) {
+            if (!canShowLocation || !location.latitude.isFinite() || !location.longitude.isFinite() ||
+                location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0
+            ) {
                 return@mapNotNull null
             }
 
+            val displayMember = if (member.uid == currentUid || groupSharingPermissions[member.uid]?.profile == true) {
+                member
+            } else {
+                member.copy(name = "Group member", profilePhotoUrl = "")
+            }
             GroupMapLocation(
-                member = member,
+                member = displayMember,
                 location = location
             )
         }
     }
 
+    val shownLocations = if (isLoading || loadError != null) emptyList() else visibleLocations
+    val selectedMember = shownLocations.firstOrNull { it.member.uid == selectedMemberUid }
     val cameraState = rememberCameraState()
 
-    LaunchedEffect(visibleLocations) {
+    LaunchedEffect(shownLocations) {
 
-        if (visibleLocations.isNotEmpty()) {
+        if (shownLocations.isNotEmpty() && !initialCameraSet) {
+            initialCameraSet = true
 
             val latitude =
-                visibleLocations
+                shownLocations
                     .map { it.location.latitude }
                     .average()
 
             val longitude =
-                visibleLocations
+                shownLocations
                     .map { it.location.longitude }
                     .average()
 
@@ -304,7 +368,7 @@ fun GroupMapScreen(
                         longitude,
                         latitude
                     ),
-                    zoom = if (visibleLocations.size == 1) {
+                    zoom = if (shownLocations.size == 1) {
                         15.0
                     } else {
                         12.5
@@ -317,7 +381,7 @@ fun GroupMapScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(GlimpseTheme.colors.surface)
+            .background(MapPanel)
     ) {
 
         MaplibreMap(
@@ -328,29 +392,30 @@ fun GroupMapScreen(
             cameraState = cameraState
         ) {
 
-            for (item in visibleLocations) {
-
-                val source = rememberGeoJsonSource(
-                    data = GeoJsonData.Features(
-                        Point(
-                            Position(
-                                longitude = item.location.longitude,
-                                latitude = item.location.latitude
+            for (item in shownLocations) {
+                key(item.member.uid) {
+                    val source = rememberGeoJsonSource(
+                        data = GeoJsonData.Features(
+                            Point(
+                                Position(
+                                    longitude = item.location.longitude,
+                                    latitude = item.location.latitude
+                                )
                             )
                         )
                     )
-                )
 
-                val dot = Freshness.of(nowMs - item.location.timestamp).dotColor()
-                val ring = GlimpseTheme.colors.surface
-                CircleLayer(
-                    id = "group-location-${item.member.uid}",
-                    source = source,
-                    radius = const(9.dp),
-                    color = const(dot),
-                    strokeColor = const(ring),
-                    strokeWidth = const(3.dp)
-                )
+                    val dot = Freshness.of(nowMs - item.location.timestamp).dotColor()
+                    val ring = MapPanel
+                    CircleLayer(
+                        id = "group-location-${item.member.uid}",
+                        source = source,
+                        radius = const(9.dp),
+                        color = const(dot),
+                        strokeColor = const(ring),
+                        strokeWidth = const(3.dp)
+                    )
+                }
             }
         }
 
@@ -370,7 +435,7 @@ fun GroupMapScreen(
                 modifier = Modifier
                     .size(44.dp)
                     .clip(CircleShape)
-                    .background(GlimpseTheme.colors.surface),
+                    .background(MapPanel),
                 contentAlignment = Alignment.Center
             ) {
 
@@ -380,7 +445,7 @@ fun GroupMapScreen(
                     Icon(
                         imageVector = Icons.Rounded.ArrowBack,
                         contentDescription = "Back",
-                        tint = GlimpseTheme.colors.textPrimary
+                        tint = MapText
                     )
                 }
             }
@@ -391,10 +456,11 @@ fun GroupMapScreen(
 
             Box(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .clip(
                         RoundedCornerShape(16.dp)
                     )
-                    .background(GlimpseTheme.colors.surface)
+                    .background(MapPanel)
                     .padding(
                         horizontal = 16.dp,
                         vertical = 10.dp
@@ -404,7 +470,9 @@ fun GroupMapScreen(
                 Text(
                     text = group?.name ?: "Group Map",
                     style = MaterialTheme.typography.titleMedium,
-                    color = GlimpseTheme.colors.textPrimary
+                    color = MapText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -412,13 +480,14 @@ fun GroupMapScreen(
         Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
+                .navigationBarsPadding()
                 .padding(
                     end = 16.dp,
-                    bottom = 180.dp
+                    bottom = 222.dp
                 )
                 .size(50.dp)
                 .clip(CircleShape)
-                .background(GlimpseTheme.colors.surface),
+                .background(MapPanel),
             contentAlignment = Alignment.Center
         ) {
 
@@ -441,6 +510,8 @@ fun GroupMapScreen(
                                     )
                                 )
                             }
+                        } else {
+                            Toast.makeText(context, "Current location unavailable", Toast.LENGTH_SHORT).show()
                         }
                     }
                 }
@@ -454,7 +525,7 @@ fun GroupMapScreen(
             }
         }
 
-        if (isLoading) {
+        if (isLoading && loadError == null) {
 
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -473,7 +544,7 @@ fun GroupMapScreen(
                     .align(Alignment.Center)
                     .padding(24.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(GlimpseTheme.colors.surface)
+                    .background(MapPanel)
             ) {
                 ErrorState(message = err, onRetry = { attempt++ })
             }
@@ -489,7 +560,7 @@ fun GroupMapScreen(
                     .clip(
                         RoundedCornerShape(24.dp)
                     )
-                    .background(GlimpseTheme.colors.surface)
+                    .background(MapPanel)
                     .padding(20.dp)
             ) {
 
@@ -501,7 +572,7 @@ fun GroupMapScreen(
                     Icon(
                         imageVector = Icons.Rounded.LocationOff,
                         contentDescription = null,
-                        tint = GlimpseTheme.colors.textSecondary,
+                        tint = MapSecondary,
                         modifier = Modifier.size(28.dp)
                     )
 
@@ -521,29 +592,49 @@ fun GroupMapScreen(
                     Text(
                         text = "No group member is currently sharing their location with you.",
                         style = MaterialTheme.typography.bodyMedium,
-                        color = GlimpseTheme.colors.textSecondary
+                        color = MapSecondary
                     )
                 }
             }
         }
 
         if (selectedMember != null) {
-            MemberLocationSheet(
-                member = selectedMember!!.member,
-                location = selectedMember!!.location,
-                permissions = selectedMemberPermission ?: SharingPermissions(
-                    location = false,
-                    profile=true,
-                    locationHistory = false
-                ),
-                placeName = selectedMemberPlaceName,
-                onDismiss = {
-                    selectedMember = null
-                },
-                onViewProfile = {
-                    onViewMemberProfile(selectedMember!!.member)
-                },
+            val item = selectedMember
+            val isMe = item.member.uid == currentUid
+            val permissions = groupSharingPermissions[item.member.uid] ?: SharingPermissions(
+                location = isMe,
+                profile = isMe,
+                locationHistory = false
             )
+            if (isMe || permissions.profile) {
+                MemberLocationSheet(
+                    member = item.member,
+                    location = item.location,
+                    permissions = permissions,
+                    placeName = selectedMemberPlaceName,
+                    onDismiss = { selectedMemberUid = null },
+                    onViewProfile = {
+                        if (isMe || groupSharingPermissions[item.member.uid]?.profile == true) {
+                            onViewMemberProfile(item.member)
+                        }
+                    }
+                )
+            } else {
+                AlertDialog(
+                    onDismissRequest = { selectedMemberUid = null },
+                    title = { Text("Shared location") },
+                    text = {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(selectedMemberPlaceName ?: "Current location")
+                            Text(Freshness.label(nowMs - item.location.timestamp), color = MapSecondary)
+                            Text("This member has not shared their profile.", color = MapSecondary)
+                        }
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { selectedMemberUid = null }) { Text("Close") }
+                    }
+                )
+            }
         }
 
         if (!isLoading && loadError == null && visibleLocations.isNotEmpty()) {
@@ -557,65 +648,68 @@ fun GroupMapScreen(
                     .clip(
                         RoundedCornerShape(24.dp)
                     )
-                    .background(GlimpseTheme.colors.surface)
+                    .background(MapPanel)
                     .padding(16.dp)
             ) {
 
                 Text(
                     text = "${visibleLocations.size} sharing location",
                     style = MaterialTheme.typography.titleMedium,
-                    color = GlimpseTheme.colors.textPrimary
+                    color = MapText
                 )
 
                 Spacer(
                     modifier = Modifier.height(10.dp)
                 )
 
-                visibleLocations.forEach { item ->
+                Column(
+                    modifier = Modifier.heightIn(max = 130.dp).verticalScroll(rememberScrollState())
+                ) {
+                    shownLocations.forEach { item ->
 
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp)
-                            .clickable {
-                                selectedMember = item
-                                selectedMemberPermission =
-                                    groupSharingPermissions[item.member.uid]
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp)
+                                .clickable {
+                                    selectedMemberUid = item.member.uid
+                                    selectedMemberPlaceName = null
+                                    val generation = requestGeneration
 
-                                selectedMemberPlaceName = null
-
-                                LocationPlaceUtils.getPlaceName(
-                                    context = context,
-                                    latitude = item.location.latitude,
-                                    longitude = item.location.longitude
-                                ) { placeName ->
-                                    selectedMemberPlaceName = placeName
-                                }
-                            },
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-
-                        FreshnessDot(
-                            Freshness.of(nowMs - item.location.timestamp)
-                        )
-
-                        Spacer(
-                            modifier = Modifier.size(10.dp)
-                        )
-
-                        Column {
-                            Text(
-                                text = item.member.name.ifBlank {
-                                    "Unknown"
+                                    LocationPlaceUtils.getPlaceName(
+                                        context = context,
+                                        latitude = item.location.latitude,
+                                        longitude = item.location.longitude
+                                    ) { placeName ->
+                                        if (active && generation == requestGeneration && selectedMemberUid == item.member.uid) {
+                                            selectedMemberPlaceName = placeName
+                                        }
+                                    }
                                 },
-                                style = MaterialTheme.typography.bodyLarge
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+
+                            FreshnessDot(
+                                Freshness.of(nowMs - item.location.timestamp)
                             )
 
-                            Text(
-                                text = Freshness.label(nowMs - item.location.timestamp),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = GlimpseTheme.colors.textSecondary
+                            Spacer(
+                                modifier = Modifier.size(10.dp)
                             )
+
+                            Column {
+                                Text(
+                                    text = if (item.member.uid == currentUid) "You" else item.member.name.ifBlank { "Group member" },
+                                    style = MaterialTheme.typography.bodyLarge,
+                                    color = MapText
+                                )
+
+                                Text(
+                                    text = Freshness.label(nowMs - item.location.timestamp),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MapSecondary
+                                )
+                            }
                         }
                     }
                 }
