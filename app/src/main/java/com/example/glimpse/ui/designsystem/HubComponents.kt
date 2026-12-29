@@ -1,6 +1,10 @@
 package com.example.glimpse.ui.designsystem
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -23,8 +27,9 @@ import com.example.glimpse.ui.theme.GlimpseTheme
 @Composable
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
-        text = text.uppercase(),
-        style = MaterialTheme.typography.labelMedium,
+        text = text,
+        fontSize = 19.sp,
+        fontWeight = FontWeight.SemiBold,
         color = GlimpseTheme.colors.textSecondary,
         modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp)
     )
@@ -33,11 +38,12 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
 /** A card holding rows separated by hairlines. Use [HubRow] inside. */
 @Composable
 fun GroupedCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    GlimpseCard(
+    Surface(
         modifier = modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-        contentPadding = PaddingValues(0.dp),
-        content = content
-    )
+        shape = RoundedCornerShape(22.dp),
+        color = GlimpseTheme.colors.surface,
+        shadowElevation = if (GlimpseTheme.colors.isDark) 0.dp else 3.dp
+    ) { Column(Modifier.padding(vertical = 4.dp), content = content) }
 }
 
 /** Navigation row with a tinted icon badge. Pass [showDivider] = false on the last row. */
@@ -77,7 +83,12 @@ fun HubPage(
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.Top
     ) {
-        item { LargeTitle(title = title, subtitle = subtitle) }
+        item {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
+                Text(title, fontSize = 27.sp, fontWeight = FontWeight.Bold, color = GlimpseTheme.colors.textPrimary)
+                if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = 13.sp, color = GlimpseTheme.colors.textSecondary)
+            }
+        }
         content()
     }
 }
