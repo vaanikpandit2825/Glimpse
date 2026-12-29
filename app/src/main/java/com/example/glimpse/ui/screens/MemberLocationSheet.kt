@@ -5,15 +5,23 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Divider
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -22,9 +30,12 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.glimpse.domain.Freshness
 import com.example.glimpse.firebase.ServerClock
@@ -40,6 +51,7 @@ import com.example.glimpse.ui.designsystem.GlimpseIconBadge
 import com.example.glimpse.ui.designsystem.GlimpseTone
 import com.example.glimpse.ui.theme.GlimpseTheme
 
+private val GlimpseBlue = Color(0xFF0077BE)
 /** A member's position on the group map: who, where, how fresh, and what they share with me. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,86 +69,316 @@ fun MemberLocationSheet(
     val freshness = Freshness.of(age)
     val displayName = member.name.ifBlank { "GLIMPSE member" }
 
+    val isLive = freshness == Freshness.LIVE
+    val locationStatus = Freshness.label(age)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = c.canvas,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        containerColor = Color.White,
+        shape = RoundedCornerShape(
+            topStart = 28.dp,
+            topEnd = 28.dp
+        ),
         dragHandle = {
             Box(
-                Modifier
+                modifier = Modifier
                     .padding(top = 10.dp)
-                    .size(width = 40.dp, height = 4.dp)
+                    .size(
+                        width = 40.dp,
+                        height = 4.dp
+                    )
                     .clip(RoundedCornerShape(10.dp))
-                    .background(c.hairlineStrong)
+                    .background(Color.LightGray)
             )
         }
     ) {
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                GlimpseAvatar(
-                    name = displayName,
-                    photoUrl = member.profilePhotoUrl.ifBlank { null },
-                    size = 60.dp,
-                    presence = freshness
+                .padding(
+                    start = 20.dp,
+                    end = 20.dp,
+                    bottom = 24.dp
                 )
-                Column(Modifier.weight(1f)) {
-                    Text(displayName, style = MaterialTheme.typography.titleLarge, color = c.textPrimary, maxLines = 1)
-                    FreshnessLabel(ageMillis = age)
-                }
-                IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, contentDescription = "Close", tint = c.textSecondary)
-                }
-            }
+        ) {
 
-            GlimpseCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    GlimpseIconBadge(icon = Icons.Rounded.LocationOn)
-                    Column {
-                        Text(
-                            placeName?.takeIf { it.isNotBlank() } ?: "Current location",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = c.textPrimary
+            // Header
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+
+                Box(
+                    modifier = Modifier
+                        .size(58.dp)
+                        .clip(CircleShape)
+                        .background(
+                            GlimpseBlue.copy(alpha = 0.12f)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = member.name
+                            .ifBlank { "U" }
+                            .first()
+                            .uppercase(),
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = GlimpseBlue
+                    )
+                }
+
+                Spacer(
+                    modifier = Modifier.size(14.dp)
+                )
+
+                Column(
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(
+                        text = displayName.ifBlank {
+                            "Unknown"
+                        },
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.SemiBold
+                    )
+
+                    Spacer(
+                        modifier = Modifier.height(3.dp)
+                    )
+
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isLive) {
+                                        GlimpseBlue
+                                    } else {
+                                        Color.Gray
+                                    }
+                                )
                         )
+
+                        Spacer(
+                            modifier = Modifier.size(6.dp)
+                        )
+
                         Text(
-                            if (freshness == Freshness.LIVE) "Updated just now" else "Last seen ${Freshness.label(age).lowercase()}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = c.textSecondary
+                            text = locationStatus,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = if (isLive) {
+                                GlimpseBlue
+                            } else {
+                                Color.Gray
+                            }
                         )
                     }
                 }
-            }
 
-            Text("What they share with you", style = MaterialTheme.typography.titleSmall, color = c.textSecondary)
-            GlimpseCard {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    SharedRow("Current location", permissions.location)
-                    SharedRow("Previous locations", permissions.locationHistory)
-                    SharedRow("Name and profile", permissions.profile)
+                IconButton(
+                    onClick = onDismiss
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = "Close",
+                        tint = Color.Gray
+                    )
                 }
             }
 
-            GlimpseButton(
-                text = "View profile",
+            Spacer(
+                modifier = Modifier.height(24.dp)
+            )
+
+            // Location
+            Text(
+                text = "Location",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Spacer(
+                modifier = Modifier.height(12.dp)
+            )
+
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                leadingIcon = Icons.Rounded.Person,
-                onClick = onViewProfile
+                verticalAlignment = Alignment.Top
+            ) {
+
+                Box(
+                    modifier = Modifier
+                        .size(42.dp)
+                        .clip(CircleShape)
+                        .background(
+                            GlimpseBlue.copy(alpha = 0.10f)
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.LocationOn,
+                        contentDescription = null,
+                        tint = GlimpseBlue
+                    )
+                }
+
+                Spacer(
+                    modifier = Modifier.size(12.dp)
+                )
+
+                Column {
+                    Text(
+                        text = placeName?.takeIf {
+                            it.isNotBlank()
+                        } ?: "Current location",
+                        style = MaterialTheme.typography.bodyLarge,
+                        fontWeight = FontWeight.Medium
+                    )
+
+                    Spacer(
+                        modifier = Modifier.height(3.dp)
+                    )
+
+                    Text(
+                        text = if (isLive) {
+                            "Last updated just now"
+                        } else {
+                            "Last updated $locationStatus"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.Gray
+                    )
+                }
+            }
+
+            Spacer(
+                modifier = Modifier.height(24.dp)
+            )
+
+            Divider(
+                color = Color(0xFFEAEAEA)
+            )
+
+            Spacer(
+                modifier = Modifier.height(20.dp)
+            )
+
+            // Sharing
+            Text(
+                text = "Sharing",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+
+            Spacer(
+                modifier = Modifier.height(12.dp)
+            )
+
+            SharingRow(
+                title = "Current location",
+                enabled = permissions.location
+            )
+
+            SharingRow(
+                title = "Previous locations",
+                enabled = permissions.locationHistory
+            )
+
+            SharingRow(
+                title = "Name & profile",
+                enabled = permissions.profile
+            )
+
+            Spacer(
+                modifier = Modifier.height(22.dp)
+            )
+
+            // Actions
+            Button(
+                onClick = onViewProfile,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+                shape = RoundedCornerShape(16.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GlimpseBlue
+                )
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Person,
+                    contentDescription = null
+                )
+
+                Spacer(
+                    modifier = Modifier.size(8.dp)
+                )
+
+                Text(
+                    text = "View profile",
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            Spacer(
+                modifier = Modifier.height(10.dp)
+            )
+
+            Spacer(
+                modifier = Modifier.height(4.dp)
             )
         }
     }
 }
 
 @Composable
-private fun SharedRow(title: String, shared: Boolean) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = GlimpseTheme.colors.textPrimary)
-        GlimpseChip(text = if (shared) "Shared" else "Not shared", tone = if (shared) GlimpseTone.Success else GlimpseTone.Neutral)
+private fun SharingRow(
+    title: String,
+    enabled: Boolean
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(CircleShape)
+                .background(
+                    if (enabled) {
+                        GlimpseBlue
+                    } else {
+                        Color.LightGray
+                    }
+                )
+        )
+
+        Spacer(
+            modifier = Modifier.size(12.dp)
+        )
+
+        Text(
+            text = title,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium
+        )
+
+        Text(
+            text = if (enabled) "Shared" else "Not shared",
+            style = MaterialTheme.typography.bodySmall,
+            color = if (enabled) {
+                GlimpseBlue
+            } else {
+                Color.Gray
+            }
+        )
     }
 }
