@@ -1,34 +1,20 @@
 package com.example.glimpse.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.rounded.Group
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,17 +30,26 @@ import com.example.glimpse.firebase.EmergencyContactRepository
 import com.example.glimpse.firebase.FirebaseRepository
 import com.example.glimpse.model.ConnectionRequest
 import com.example.glimpse.ui.designsystem.*
+import com.example.glimpse.ui.theme.GlimpseTheme
 import com.google.firebase.auth.FirebaseAuth
-import kotlinx.coroutines.selects.select
 
-private val EmergencyPurple = Color(0xFF4F46E5)
-private val EmergencyPurpleSoft = Color(0xFFEDEBFF)
-private val EmergencyInk = Color(0xFF111827)
-private val EmergencyMuted = Color(0xFF6B7280)
-private val EmergencyBackground = Color(0xFFF8F9FC)
-private val EmergencyBorder = Color(0xFFE7E9F0)
+private val EmergencyPurple: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF4F46E5)
+private val EmergencyPurpleSoft: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFEDEBFF)
+private val EmergencyInk: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF111827)
+private val EmergencyMuted: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF6B7280)
+private val EmergencyBackground: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF8F9FC)
+private val EmergencyBorder: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.hairlineStrong else Color(0xFFE7E9F0)
+private val EmergencyCardSurface: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
+private val EmergencyOnPurple: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White
 
-/** Pick connections to invite as emergency contacts. Each one must accept before SOS can reach them. */
 @Composable
 fun AddEmergencyContactScreen(onBack: () -> Unit) {
     val repository = remember { FirebaseRepository() }
@@ -63,11 +58,25 @@ fun AddEmergencyContactScreen(onBack: () -> Unit) {
 
     var query by remember { mutableStateOf("") }
     val selected = remember { mutableStateListOf<String>() }
+    val sent = remember { mutableStateListOf<String>() }
     var connections by remember { mutableStateOf<List<ConnectionRequest>?>(null) }
     var loadError by remember { mutableStateOf<String?>(null) }
     var sendError by remember { mutableStateOf<String?>(null) }
     var sending by remember { mutableStateOf(false) }
     var attempt by remember { mutableIntStateOf(0) }
+
+    var screenActive by remember { mutableStateOf(true) }
+
+    fun leave() {
+        screenActive = false
+        onBack()
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { screenActive = false }
+    }
+
+    BackHandler(enabled = sending) { leave() }
 
     LaunchedEffect(uid, attempt) {
         if (uid == null) {
@@ -83,23 +92,45 @@ fun AddEmergencyContactScreen(onBack: () -> Unit) {
     }
 
     fun send() {
-        if (selected.isEmpty() || sending) return
+        if (selected.isEmpty() || sending || uid == null) return
         sending = true
         sendError = null
         val queue = selected.toList()
-        var left = queue.size
+        var remaining = queue.size
         val failures = mutableListOf<String>()
+
+        fun finishOne() {
+            remaining--
+            if (remaining == 0) {
+                sending = false
+                if (failures.isEmpty()) {
+                    if (screenActive) leave()
+                } else {
+                    val successes = queue.size - failures.size
+                    sendError = if (successes > 0) {
+                        "$successes invitation(s) sent. ${failures.size} could not be sent. Retry the remaining selections."
+                    } else {
+                        failures.first()
+                    }
+                }
+            }
+        }
+
         queue.forEach { target ->
             contacts.invite(
                 contactUid = target,
                 onSuccess = {
-                    left--
-                    if (left == 0) { sending = false; if (failures.isEmpty()) onBack() else sendError = failures.first() }
+                    selected.remove(target)
+                    if (!sent.contains(target)) sent.add(target)
+                    finishOne()
                 },
                 onFailure = { error ->
-                    left--
-                    failures.add(error.message?.takeIf { it.length < 80 && !it.contains("Permission", true) } ?: Diag.friendly(error))
-                    if (left == 0) { sending = false; sendError = failures.first() }
+                    failures.add(
+                        error.message?.takeIf {
+                            it.length < 80 && !it.contains("Permission", true)
+                        } ?: Diag.friendly(error)
+                    )
+                    finishOne()
                 }
             )
         }
@@ -114,12 +145,13 @@ fun AddEmergencyContactScreen(onBack: () -> Unit) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(EmergencyBackground)
+                    .statusBarsPadding()
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                IconButton(onClick = onBack) {
+                IconButton(onClick = { leave() }) {
                     Icon(
-                        imageVector = Icons.Outlined.ArrowBack,
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
                         tint = EmergencyInk
                     )
@@ -148,7 +180,7 @@ fun AddEmergencyContactScreen(onBack: () -> Unit) {
             ){
                 Button(
                     onClick={
-                      send()
+                        send()
                     },
                     enabled = selected.isNotEmpty() && !sending,
                     modifier = Modifier
@@ -162,21 +194,21 @@ fun AddEmergencyContactScreen(onBack: () -> Unit) {
                     shape = RoundedCornerShape(18.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = EmergencyPurple,
-                        contentColor = Color.White,
+                        contentColor = EmergencyOnPurple,
                         disabledContainerColor = EmergencyPurpleSoft,
                         disabledContentColor = EmergencyMuted
                     )
                 ){
-                   Text(
-                       text = if (sending) { "Sending…" } else if(selected.isEmpty()){
-                           "Select contacts to send invite"
-                       }
-                       else{
-                           "Send invitations (${selected.size})"
-                       },
-                       fontWeight = FontWeight.SemiBold,
-                       fontSize = 15.sp
-                   )
+                    Text(
+                        text = if (sending) { "Sending…" } else if(selected.isEmpty()){
+                            "Select contacts to send invite"
+                        }
+                        else{
+                            "Send invitations (${selected.size})"
+                        },
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
                 }
             }
         }
@@ -219,6 +251,7 @@ fun AddEmergencyContactScreen(onBack: () -> Unit) {
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
+                enabled = !sending,
                 modifier = Modifier.fillMaxWidth(),
                 placeholder = {
                     Text("Search connections")
@@ -234,8 +267,11 @@ fun AddEmergencyContactScreen(onBack: () -> Unit) {
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = EmergencyPurple,
                     unfocusedBorderColor = EmergencyBorder,
-                    focusedContainerColor = Color.White,
-                    unfocusedContainerColor = Color.White
+                    focusedContainerColor = EmergencyCardSurface,
+                    unfocusedContainerColor = EmergencyCardSurface,
+                    focusedTextColor = EmergencyInk,
+                    unfocusedTextColor = EmergencyInk,
+                    cursorColor = EmergencyPurple
                 )
             )
 
@@ -318,6 +354,8 @@ fun AddEmergencyContactScreen(onBack: () -> Unit) {
                             EmergencyConnectionCard(
                                 connection = connection,
                                 isSelected = selected.contains(connection.senderUid),
+                                enabled = !sending && connection.senderUid !in sent,
+                                invitationSent = connection.senderUid in sent,
                                 onSelectionChange = { checked ->
                                     if (checked) {
                                         if (!selected.contains(connection.senderUid)) {
@@ -340,12 +378,14 @@ fun AddEmergencyContactScreen(onBack: () -> Unit) {
 private fun EmergencyConnectionCard(
     connection: ConnectionRequest,
     isSelected: Boolean,
+    enabled: Boolean,
+    invitationSent: Boolean,
     onSelectionChange: (Boolean) -> Unit
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
-        color = Color.White,
+        color = EmergencyCardSurface,
         border = BorderStroke(1.dp, EmergencyBorder)
     ) {
         Row(
@@ -390,18 +430,19 @@ private fun EmergencyConnectionCard(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Connected",
+                    text = if (invitationSent) "Invitation sent" else "Connected",
                     color = EmergencyMuted,
                     fontSize = 12.sp
                 )
             }
             Checkbox(
-                checked = isSelected,
+                checked = isSelected || invitationSent,
                 onCheckedChange = onSelectionChange,
+                enabled = enabled,
                 colors = CheckboxDefaults.colors(
                     checkedColor = EmergencyPurple,
                     uncheckedColor = EmergencyMuted,
-                    checkmarkColor = Color.White
+                    checkmarkColor = EmergencyOnPurple
                 ),
                 modifier = Modifier.size(48.dp)
             )

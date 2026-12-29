@@ -6,12 +6,14 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -26,23 +28,23 @@ import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.rounded.LocationOn
-import androidx.compose.material.icons.rounded.Map
-import androidx.compose.material.icons.rounded.MyLocation
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
+import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -57,22 +59,29 @@ import com.example.glimpse.Location.RequestLocationPermission
 import com.example.glimpse.firebase.Diag
 import com.example.glimpse.places.PlaceSearchRepository
 import com.example.glimpse.places.PlaceSearchResult
-import com.example.glimpse.ui.designsystem.*
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
-private val GlimpseNavy = Color(0xFF14202B)
-private val GlimpseBlue = Color(0xFF0077BE)
-private val GlimpseBlueLight = Color(0xFFE8F4FB)
-private val GlimpseTextGray = Color(0xFF718096)
-private val GlimpseBackground = Color(0xFFFAFBFD)
-private val GlimpseBorder = Color(0xFFE6EDF1)
+private val GlimpseNavy: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF14202B)
+private val GlimpseBlue: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF0077BE)
+private val GlimpseBlueLight: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFE8F4FB)
+private val GlimpseTextGray: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF718096)
+private val GlimpseBackground: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFFAFBFD)
+private val GlimpseBorder: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.hairlineStrong else Color(0xFFE6EDF1)
+private val GlimpseSurface: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
 
 data class PlaceSearchItem(
     val name: String,
     val address: String
 )
 
-/** Find a place by name, use where you are, or drop a pin on the map. */
 @Composable
 fun AddPlaceScreen(
     onBack: () -> Unit = {},
@@ -84,11 +93,12 @@ fun AddPlaceScreen(
     var results by remember { mutableStateOf<List<PlaceSearchResult>>(emptyList()) }
     var searching by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
-    var retry by remember { mutableIntStateOf(0) }
+    var requestVersion by remember { mutableIntStateOf(0) }
     var lat by remember { mutableStateOf<Double?>(null) }
     var lng by remember { mutableStateOf<Double?>(null) }
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val searchRepository = remember { PlaceSearchRepository() }
     val locationRepository = remember { LocationRepository(context) }
 
@@ -101,20 +111,50 @@ fun AddPlaceScreen(
         }
     )
 
-    LaunchedEffect(query, retry) {
-        if (query.trim().length < 2) {
-            results = emptyList(); searching = false; searchError = null
+    fun updateQuery(value: String) {
+        if (query == value) return
+        query = value
+        requestVersion++
+        results = emptyList()
+        searchError = null
+        searching = query.trim().length >= 2
+    }
+
+    LaunchedEffect(query, requestVersion) {
+        val requestedQuery = query.trim()
+        val version = requestVersion
+        if (requestedQuery.length < 2) {
+            results = emptyList()
+            searching = false
+            searchError = null
             return@LaunchedEffect
         }
-        delay(400)
+
         searching = true
         searchError = null
+        delay(400)
+
         searchRepository.searchPlaces(
-            query = query,
+            query = requestedQuery,
             latitude = lat,
             longitude = lng,
-            onResult = { results = it; searching = false },
-            onFailure = { results = emptyList(); searching = false; searchError = Diag.friendly(it) }
+            onResult = { matches ->
+                scope.launch {
+                    if (version == requestVersion && query.trim() == requestedQuery) {
+                        results = matches
+                        searching = false
+                    }
+                }
+            },
+            onFailure = { exception ->
+                scope.launch {
+                    if (version == requestVersion && query.trim() == requestedQuery) {
+                        results = emptyList()
+                        searching = false
+                        searchError = Diag.friendly(exception)
+                    }
+                }
+            }
         )
     }
 
@@ -125,10 +165,12 @@ fun AddPlaceScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp)
         ) {
 
-            // Header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -160,7 +202,6 @@ fun AddPlaceScreen(
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            // Title
             Text(
                 text = "Add a place",
                 fontSize = 30.sp,
@@ -178,17 +219,21 @@ fun AddPlaceScreen(
 
             Spacer(modifier = Modifier.height(22.dp))
 
-            // Search field
             OutlinedTextField(
                 value = query,
-                onValueChange = {
-                    query = it
-                },
+                onValueChange = { updateQuery(it) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(58.dp),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = GlimpseBlue,
+                    unfocusedBorderColor = GlimpseBorder,
+                    focusedTextColor = GlimpseNavy,
+                    unfocusedTextColor = GlimpseNavy,
+                    cursorColor = GlimpseBlue
+                ),
                 placeholder = {
                     Text(
                         text = "Search places",
@@ -206,7 +251,7 @@ fun AddPlaceScreen(
                     if (query.isNotEmpty()) {
                         IconButton(
                             onClick = {
-                                query = ""
+                                updateQuery("")
                             }
                         ) {
                             Icon(
@@ -221,7 +266,6 @@ fun AddPlaceScreen(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Quick actions
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -246,8 +290,6 @@ fun AddPlaceScreen(
 
             Spacer(modifier = Modifier.height(26.dp))
 
-            // Search results
-
             if (searching) {
 
                 Box(
@@ -256,11 +298,19 @@ fun AddPlaceScreen(
                         .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Searching...",
-                        fontSize = 14.sp,
-                        color = GlimpseTextGray
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(24.dp),
+                            color = GlimpseBlue,
+                            strokeWidth = 2.dp
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = "Searching...",
+                            fontSize = 14.sp,
+                            color = GlimpseTextGray
+                        )
+                    }
                 }
 
             } else if (searchError != null) {
@@ -271,12 +321,23 @@ fun AddPlaceScreen(
                         .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = searchError ?: "Couldn't search for places",
-                        fontSize = 14.sp,
-                        color = GlimpseTextGray
-                    )
-                    TextButton(onClick = { retry++ }) { Text("Retry", color = GlimpseBlue) }
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            text = searchError ?: "Couldn't search for places",
+                            fontSize = 14.sp,
+                            color = GlimpseTextGray,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        TextButton(
+                            onClick = {
+                                searching = true
+                                searchError = null
+                                requestVersion++
+                            }
+                        ) {
+                            Text("Retry", color = GlimpseBlue)
+                        }
+                    }
                 }
 
             } else if (results.isNotEmpty()) {
@@ -389,7 +450,7 @@ private fun QuickAction(
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White)
+            .background(GlimpseSurface)
             .border(
                 width = 1.dp,
                 color = GlimpseBorder,
