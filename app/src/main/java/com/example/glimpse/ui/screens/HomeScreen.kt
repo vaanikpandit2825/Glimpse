@@ -97,27 +97,27 @@ import com.example.glimpse.network.SosBackend
 
 private val GlimpseBlue: Color
 
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF4F46E5)
 private val GlimpseBlueLight: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF6C7BFF)
 private val GlimpseViolet: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF8B5CF6)
 private val GlimpseBlueSoft: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accentSoft
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFEDEBFF)
 private val GlimpseActionBlueBg: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFEEF0FF)
 private val GlimpseSheet: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surface
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color(0xFFFBFBFF)
 private val GlimpseNavTint: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF5F5FC)
 private val GlimpseNavy: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF111827)
 private val GlimpseTextGray: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textSecondary
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF6B7280)
 private val GlimpseHandle: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.surfaceSunken
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surfaceSunken else Color(0xFFD9DCE6)
 private val GlimpseWhite
-    @Composable get() = GlimpseTheme.colors.surface
+    @Composable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
 private val GlimpseGreen: Color
     @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.live
 private val GlimpseAmber: Color
@@ -127,7 +127,7 @@ private val GlimpseRed: Color
 private val GlimpseRedSoft: Color
     @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safetySoft
 private val GlimpseBackground: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF8F9FC)
 private val LogoBrush
     @Composable get() = Brush.linearGradient(listOf(GlimpseBlueLight, GlimpseViolet))
 
@@ -474,15 +474,15 @@ fun HomeScreen(
                             id = "home-my-location-halo",
                             source = source,
                             radius = const(58.dp),
-                            color = const(GlimpseTheme.colors.accent),
+                            color = const((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF1976F3))),
                             opacity = const(0.14f)
                         )
                         CircleLayer(
                             id = "home-my-location",
                             source = source,
                             radius = const(9.dp),
-                            color = const(GlimpseTheme.colors.accent),
-                            strokeColor = const(GlimpseTheme.colors.surface),
+                            color = const((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF1976F3))),
+                            strokeColor = const((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White)),
                             strokeWidth = const(3.dp)
                         )
                     }
@@ -499,7 +499,7 @@ fun HomeScreen(
                                 source = friendSource,
                                 radius = const(8.dp),
                                 color = const(GlimpseViolet),
-                                strokeColor = const(GlimpseTheme.colors.surface),
+                                strokeColor = const((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White)),
                                 strokeWidth = const(3.dp)
                             )
                         }
@@ -657,9 +657,9 @@ private fun BoxScope.HomeHeader(
             .fillMaxWidth()
             .background(
                 Brush.verticalGradient(
-                    0f to GlimpseTheme.colors.canvas.copy(alpha = 0.94f),
-                    0.55f to GlimpseTheme.colors.canvas.copy(alpha = 0.72f),
-                    1f to GlimpseTheme.colors.canvas.copy(alpha = 0f)
+                    0f to GlimpseWhite.copy(alpha = 0.92f),
+                    0.55f to GlimpseWhite.copy(alpha = 0.70f),
+                    1f to GlimpseWhite.copy(alpha = 0f)
                 )
             )
             .statusBarsPadding()
@@ -679,8 +679,11 @@ private fun BoxScope.HomeHeader(
 
             Text(
                 text = "GLIMPSE",
-                style = androidx.compose.material3.MaterialTheme.typography.titleLarge,
-                color = GlimpseTheme.colors.accent
+                style = TextStyle(
+                    brush = LogoBrush,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
             )
 
             Row(
@@ -699,9 +702,20 @@ private fun BoxScope.HomeHeader(
         }
 
         Text(
-            text = getGreeting() + " " + userName.substringBefore(" "),
-            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-            color = GlimpseTheme.colors.textPrimary,
+            text = userName,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = GlimpseNavy,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        Text(
+            text = "\u201CSame place, new memories.\u201D",
+            fontSize = 12.sp,
+            color = GlimpseTextGray.copy(alpha = 0.85f),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -949,7 +963,7 @@ private fun HomeBottomSheet(
                             Box(
                                 modifier = Modifier.align(Alignment.BottomEnd).size(13.dp).clip(CircleShape)
                                     .background(ringColor)
-                                    .padding(2.dp).background(GlimpseTheme.colors.surface, CircleShape)
+                                    .padding(2.dp).background((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White), CircleShape)
                             )
                         }
                     }
@@ -1001,7 +1015,7 @@ private fun HomeShortcut(
     Surface(
         modifier = modifier.clickable(role = Role.Button, onClick = onClick),
         shape = RoundedCornerShape(18.dp),
-        color = GlimpseTheme.colors.surface,
+        color = (if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White),
         border = BorderStroke(1.dp, GlimpseHandle.copy(alpha = 0.55f))
     ) {
         Column(
