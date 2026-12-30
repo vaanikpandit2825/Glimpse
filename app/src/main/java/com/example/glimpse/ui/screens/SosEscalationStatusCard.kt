@@ -1,8 +1,6 @@
 package com.example.glimpse.ui.screens
 
 import com.example.glimpse.ui.theme.GlimpseTheme
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -106,10 +104,11 @@ fun SosEscalationStatusCard(
             }
         }
     }
-    val purple = GlimpseTheme.colors.accent
-    val green = GlimpseTheme.colors.live
-    val red = GlimpseTheme.colors.safety
-    val muted = GlimpseTheme.colors.textSecondary
+    val c = GlimpseTheme.colors
+    val purple = if (c.isDark) c.accent else Color(0xFF4F46E5)
+    val green = if (c.isDark) c.live else Color(0xFF15803D)
+    val red = if (c.isDark) c.safety else Color(0xFFDC3545)
+    val muted = if (c.isDark) c.textSecondary else Color(0xFF6B7280)
     val status = when {
         !connected || !acknowledgmentAvailable ->
             "Latest emergency response is unconfirmed"
@@ -172,7 +171,7 @@ fun SosEscalationStatusCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = GlimpseTheme.colors.surface
+            containerColor = if (c.isDark) c.surface else Color.White
         )
     ) {
         Column(
@@ -210,7 +209,7 @@ fun SosEscalationStatusCard(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     color = accent,
-                    trackColor = GlimpseTheme.colors.surfaceSunken
+                    trackColor = if (c.isDark) c.surfaceSunken else Color(0xFFEDEBFF)
                 )
                 Text(
                     text = "Call round $latestRound of 5",
