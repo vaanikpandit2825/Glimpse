@@ -1,11 +1,7 @@
-
 package com.example.glimpse.ui.screens
 
-import com.example.glimpse.ui.designsystem.GlimpseButton
-import com.example.glimpse.ui.designsystem.GlimpseButtonStyle
 import com.example.glimpse.ui.theme.GlimpseTheme
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.Composable
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.BorderStroke
@@ -51,22 +47,22 @@ import java.util.Date
 import com.example.glimpse.firebase.GlimpseMessagingService
 
 private val RecipientRed: Color
-
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safety
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.safety else Color(0xFFDC3545)
 private val RecipientPurple: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF4F46E5)
 private val RecipientBackground: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF8F9FC)
 private val RecipientInk: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF111827)
 private val RecipientMuted: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textSecondary
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF6B7280)
 private val RecipientGreen: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.live
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.live else Color(0xFF15803D)
 private val RecipientOrange: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.recent
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.recent else Color(0xFFD97706)
 private val RecipientBorder: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.hairline
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.hairline else Color(0xFFE7E9F0)
+
 private const val LocationFreshnessMillis = 120000L
 
 @Composable
@@ -682,7 +678,8 @@ fun SosRecipientScreen(
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = RecipientPurple
+                                containerColor = RecipientPurple,
+                                contentColor = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White
                             )
                         ) {
                             Text("Retry")
@@ -857,9 +854,8 @@ fun SosRecipientScreen(
 
                             if (active && !acknowledged) {
 
-                                GlimpseButton(
- text = "Acknowledge emergency",
- onClick = {
+                                Button(
+                                    onClick = {
 
                                         if (
                                             auth.currentUser?.uid != uid ||
@@ -914,14 +910,47 @@ fun SosRecipientScreen(
                                                 )
                                         }
                                     },
- enabled = !acknowledging &&
+
+                                    enabled =
+                                        !acknowledging &&
                                                 connected &&
                                                 contactAccepted &&
                                                 uid != null,
- loading = acknowledging,
- modifier = Modifier.fillMaxWidth(),
- style = GlimpseButtonStyle.Destructive
- )
+
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(56.dp),
+
+                                    shape =
+                                        RoundedCornerShape(16.dp),
+
+                                    colors =
+                                        ButtonDefaults.buttonColors(
+                                            containerColor =
+                                                RecipientRed,
+                                            contentColor = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White
+                                        )
+                                ) {
+
+                                    if (acknowledging) {
+
+                                        CircularProgressIndicator(
+                                            modifier =
+                                                Modifier.size(22.dp),
+                                            color = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White,
+                                            strokeWidth = 2.dp
+                                        )
+
+                                    } else {
+
+                                        Text(
+                                            text =
+                                                "ACKNOWLEDGE EMERGENCY",
+                                            fontWeight =
+                                                FontWeight.Bold
+                                        )
+                                    }
+                                }
 
                                 Text(
                                     text =
@@ -1003,7 +1032,7 @@ private fun EmergencyStatusHeader(
                 else
                     Icons.Outlined.NotificationsActive,
             contentDescription = null,
-            tint = GlimpseTheme.colors.onAccent,
+            tint = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White,
             modifier = Modifier.size(46.dp)
         )
 
@@ -1029,7 +1058,7 @@ private fun EmergencyStatusHeader(
                     "EMERGENCY SOS"
             },
 
-            color = GlimpseTheme.colors.onAccent,
+            color = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White,
             fontSize = 23.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center
@@ -1053,7 +1082,7 @@ private fun EmergencyStatusHeader(
                     "A trusted contact has requested assistance."
             },
 
-            color = GlimpseTheme.colors.onAccent,
+            color = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White,
             textAlign = TextAlign.Center,
             fontSize = 14.sp
         )
@@ -1071,7 +1100,7 @@ private fun EmergencySenderCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = GlimpseTheme.colors.surface
+            containerColor = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
         ),
         border = BorderStroke(
             1.dp,
@@ -1261,7 +1290,7 @@ private fun EmergencyLocationCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(
-            containerColor = GlimpseTheme.colors.surface
+            containerColor = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
         ),
         border = BorderStroke(
             1.dp,
@@ -1365,8 +1394,7 @@ private fun EmergencyLocationCard(
                     fontWeight = FontWeight.Medium
                 )
 
-                GlimpseButton(
-                    text = "View location on map",
+                OutlinedButton(
                     onClick = {
 
                         try {
@@ -1389,12 +1417,17 @@ private fun EmergencyLocationCard(
                             )
                         }
                     },
-                    modifier = Modifier.fillMaxWidth(),
-                    style = GlimpseButtonStyle.Secondary
-                )
 
-                GlimpseButton(
-                    text = "Get directions",
+                    modifier = Modifier.fillMaxWidth(),
+
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        contentColor = RecipientPurple
+                    )
+                ) {
+                    Text("View location on map")
+                }
+
+                Button(
                     onClick = {
 
                         try {
@@ -1417,9 +1450,16 @@ private fun EmergencyLocationCard(
                             )
                         }
                     },
+
                     modifier = Modifier.fillMaxWidth(),
-                    style = GlimpseButtonStyle.Primary
-                )
+
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = RecipientPurple,
+                        contentColor = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White
+                    )
+                ) {
+                    Text("Get directions")
+                }
 
                 Text(
                     text = when {
@@ -1466,7 +1506,7 @@ private fun RecipientInfoCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = GlimpseTheme.colors.surface
+            containerColor = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
         ),
         border = BorderStroke(
             1.dp,
