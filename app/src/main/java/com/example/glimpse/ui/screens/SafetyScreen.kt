@@ -1,8 +1,6 @@
 package com.example.glimpse.ui.screens
 
 import com.example.glimpse.ui.theme.GlimpseTheme
-import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.Composable
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -50,23 +48,23 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.text.DateFormat
 import java.util.Date
 private val SafetyPurple: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accent
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF4F46E5)
 private val SafetyPurpleSoft: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.accentSoft
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFEDEBFF)
 private val SafetyRed: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safety
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.safety else Color(0xFFDC3545)
 private val SafetyRedSoft: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safetySoft
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.safetySoft else Color(0xFFFFEAEE)
 private val SafetyInk: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF111827)
 private val SafetyMuted: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.textSecondary
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF6B7280)
 private val SafetyBackground: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF8F9FC)
 private val SafetyBorder: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.hairline
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.hairline else Color(0xFFE7E9F0)
 private val SafetyGreen: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.live
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.live else Color(0xFF15803D)
 private enum class SenderSafetyState {
     Loading,
     Ready,
@@ -804,19 +802,19 @@ private fun SenderReadyContent(
                 Icon(
                     imageVector = Icons.Default.NotificationsActive,
                     contentDescription = null,
-                    tint = GlimpseTheme.colors.onAccent,
+                    tint = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White,
                     modifier = Modifier.size(40.dp)
                 )
                 Text(
                     text = "SOS",
                     fontSize = 46.sp,
                     fontWeight = FontWeight.Bold,
-                    color = GlimpseTheme.colors.onAccent
+                    color = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White
                 )
                 Text(
                     text = "Hold to activate",
                     fontSize = 13.sp,
-                    color = GlimpseTheme.colors.onAccent
+                    color = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White
                 )
             }
         }
@@ -889,7 +887,7 @@ private fun SenderActiveContent(
             .size(100.dp)
             .background(
                 if (acknowledged) {
-                    GlimpseTheme.colors.surfaceSunken
+                    if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surfaceSunken else Color(0xFFE8F5E9)
                 } else {
                     SafetyRedSoft
                 },
@@ -1071,7 +1069,7 @@ private fun SenderStatusCard(
         modifier = Modifier
             .fillMaxWidth()
             .background(
-                GlimpseTheme.colors.surface,
+                if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White,
                 RoundedCornerShape(16.dp)
             )
             .border(
