@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import com.example.glimpse.ui.designsystem.GlimpseAvatar
 import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,17 +44,17 @@ fun MemberProfileScreen(
     onBack: () -> Unit
 ) {
     val c = GlimpseTheme.colors
-    val displayName = member.name.ifBlank { "GLIMPSE member" }
+    val primary = if (c.isDark) c.accent else GlimpseBlue
+    val muted = if (c.isDark) c.textSecondary else Color.Gray
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(c.surface)
+            .background(if (c.isDark) c.surface else Color.White)
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
     ) {
 
-        // Top bar
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -78,7 +77,6 @@ fun MemberProfileScreen(
 
         Spacer(modifier = Modifier.height(28.dp))
 
-        // Profile header
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -86,7 +84,29 @@ fun MemberProfileScreen(
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
 
-            GlimpseAvatar(name = displayName, photoUrl = member.profilePhotoUrl.ifBlank { null }, size = 120.dp)
+            if (member.profilePhotoUrl.isNotBlank()) {
+                AsyncImage(
+                    model = member.profilePhotoUrl,
+                    contentDescription = "${member.name}'s profile photo",
+                    modifier = Modifier.size(120.dp).clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(120.dp)
+                        .clip(CircleShape)
+                        .background(primary),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = member.name.firstOrNull()?.uppercase() ?: "?",
+                        color = if (c.isDark) c.onAccent else Color.White,
+                        style = MaterialTheme.typography.displaySmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+            }
 
             Spacer(modifier = Modifier.height(18.dp))
 
@@ -101,17 +121,16 @@ fun MemberProfileScreen(
             Text(
                 text = "GLIMPSE Member",
                 style = MaterialTheme.typography.bodyMedium,
-                color = GlimpseTheme.colors.textSecondary
+                color = muted
             )
         }
 
         Spacer(modifier = Modifier.height(36.dp))
 
-        // Profile information
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 20.dp),
+                .padding(start = 20.dp, end = 20.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 
@@ -128,7 +147,11 @@ fun MemberProfileScreen(
                     "Not available"
                 }
             )
-            Text("You can see a member's location only if they share it with you.", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+            Text(
+                text = "You can see a member's location only if they share it with you.",
+                style = MaterialTheme.typography.bodySmall,
+                color = muted
+            )
         }
     }
 }
@@ -138,11 +161,13 @@ private fun ProfileInfoCard(
     title: String,
     value: String
 ) {
+    val c = GlimpseTheme.colors
+    val muted = if (c.isDark) c.textSecondary else Color.Gray
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(GlimpseTheme.colors.surfaceSunken)
+            .background(if (c.isDark) c.surfaceSunken else Color(0xFFF7F9FB))
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -150,24 +175,24 @@ private fun ProfileInfoCard(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .background(GlimpseTheme.colors.surface),
+                .background(if (c.isDark) c.surface else Color.White),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = Icons.Default.Person,
                 contentDescription = null,
-                tint = GlimpseTheme.colors.accent,
+                tint = if (c.isDark) c.accent else GlimpseBlue,
                 modifier = Modifier.size(21.dp)
             )
         }
 
         Spacer(modifier = Modifier.size(14.dp))
 
-        Column {
+        Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelMedium,
-                color = GlimpseTheme.colors.textSecondary
+                color = muted
             )
 
             Spacer(modifier = Modifier.height(2.dp))
