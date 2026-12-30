@@ -1,7 +1,6 @@
 package com.example.glimpse.ui.screens
 
 import com.example.glimpse.ui.theme.GlimpseTheme
-import androidx.compose.runtime.Composable
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -21,6 +20,8 @@ fun SosCallbackButton(
     eventId: String,
     enabled: Boolean
 ) {
+    val c = GlimpseTheme.colors
+    val purple = if (c.isDark) c.accent else Color(0xFF4F46E5)
     val context = LocalContext.current
     val auth = remember { FirebaseAuth.getInstance() }
     val repository = remember { SosCallbackRepository() }
@@ -79,13 +80,14 @@ fun SosCallbackButton(
                 enabled = enabled && !loading && uid != null,
                 modifier = Modifier.fillMaxWidth().height(52.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GlimpseTheme.colors.accent
+                    containerColor = purple,
+                    contentColor = if (c.isDark) c.onAccent else Color.White
                 )
             ) {
                 if (loading) {
                     CircularProgressIndicator(
                         modifier = Modifier.size(22.dp),
-                        color = GlimpseTheme.colors.onAccent,
+                        color = if (c.isDark) c.onAccent else Color.White,
                         strokeWidth = 2.dp
                     )
                 } else {
@@ -101,7 +103,7 @@ fun SosCallbackButton(
             }
             Text(
                 text = "Available when the sender has enabled emergency callbacks.",
-                color = GlimpseTheme.colors.textSecondary,
+                color = if (c.isDark) c.textSecondary else Color(0xFF6B7280),
                 fontSize = 12.sp
             )
         }
