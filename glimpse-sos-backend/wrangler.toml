@@ -1,8 +1,25 @@
-
 name = "glimpse-sos-backend"
 main = "src/index.js"
 compatibility_date = "2026-10-21"
 
-# Free Cron Trigger: marks overdue Safe Journeys and notifies the traveller's chosen contacts.
+[vars]
+GLIMPSE_ENV = "production"
+FIREBASE_PROJECT_ID = "glimpse-e0aab"
+FIREBASE_DATABASE_URL = "https://glimpse-e0aab-default-rtdb.asia-southeast1.firebasedatabase.app"
+
 [triggers]
 crons = ["* * * * *"]
+
+[env.staging]
+name = "glimpse-sos-backend-staging"
+workers_dev = true
+
+[env.staging.vars]
+GLIMPSE_ENV = "staging"
+FIREBASE_PROJECT_ID = "glimpse-staging-28022505"
+FIREBASE_DATABASE_URL = "https://glimpse-staging-28022505-default-rtdb.asia-southeast1.firebasedatabase.app"
+EMAIL_OTP_ENABLED = "false"
+SOS_LIVE_DELIVERY_ENABLED = "false"
+
+[env.staging.triggers]
+crons = []
