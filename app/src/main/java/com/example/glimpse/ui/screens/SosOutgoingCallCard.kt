@@ -1,7 +1,6 @@
 package com.example.glimpse.ui.screens
 
 import com.example.glimpse.ui.theme.GlimpseTheme
-import androidx.compose.runtime.Composable
 import android.content.Intent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +30,8 @@ fun SosOutgoingCallCard(
     acknowledged: Boolean
 ) {
     if (!BuildConfig.IS_STAGING) return
+    val c = GlimpseTheme.colors
+    val purple = if (c.isDark) c.accent else Color(0xFF4F46E5)
     val context = LocalContext.current
     val repository = remember { SosCallRepository() }
     var sessions by remember(senderUid, eventId) {
@@ -132,7 +133,7 @@ fun SosOutgoingCallCard(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(
-            containerColor = GlimpseTheme.colors.surface
+            containerColor = if (c.isDark) c.surface else Color.White
         )
     ) {
         Column(
@@ -145,25 +146,25 @@ fun SosOutgoingCallCard(
                 Icon(
                     imageVector = Icons.Default.Call,
                     contentDescription = null,
-                    tint = GlimpseTheme.colors.accent
+                    tint = purple
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
                     text = "Emergency voice calls",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp,
-                    color = GlimpseTheme.colors.textPrimary
+                    color = if (c.isDark) c.textPrimary else Color(0xFF111827)
                 )
             }
             Text(
                 text = status,
-                color = GlimpseTheme.colors.textSecondary,
+                color = if (c.isDark) c.textSecondary else Color(0xFF6B7280),
                 fontSize = 14.sp
             )
             if (sessions.isNotEmpty()) {
                 Text(
                     text = "Call round ${sessions.maxOf { it.round }} of 5",
-                    color = GlimpseTheme.colors.accent,
+                    color = purple,
                     fontSize = 13.sp
                 )
             }
@@ -172,7 +173,8 @@ fun SosOutgoingCallCard(
                     onClick = { openCall() },
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = GlimpseTheme.colors.accent
+                        containerColor = purple,
+                        contentColor = if (c.isDark) c.onAccent else Color.White
                     )
                 ) {
                     Text("Open emergency call")
