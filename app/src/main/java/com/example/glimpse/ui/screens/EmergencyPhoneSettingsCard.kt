@@ -1,8 +1,6 @@
-
 package com.example.glimpse.ui.screens
 
 import com.example.glimpse.ui.theme.GlimpseTheme
-import androidx.compose.runtime.Composable
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -35,6 +33,8 @@ private fun Context.findActivity(): Activity? {
 
 @Composable
 fun EmergencyPhoneSettingsCard() {
+    val c = GlimpseTheme.colors
+    val blue = if (c.isDark) c.accent else OceanBlue
 
     val context = LocalContext.current
     val activity = context.findActivity()
@@ -86,8 +86,6 @@ fun EmergencyPhoneSettingsCard() {
 
         loading = true
 
-        // Link the verified phone to the existing account.
-        // Do not create or sign into a different account.
         user.linkWithCredential(credential)
             .addOnSuccessListener { result ->
 
@@ -206,7 +204,7 @@ fun EmergencyPhoneSettingsCard() {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
-        color = (if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White)
+        color = if (c.isDark) c.surface else Color.White
     ) {
         Column(
             modifier = Modifier
@@ -217,7 +215,7 @@ fun EmergencyPhoneSettingsCard() {
             Text(
                 text = "Emergency Phone Settings",
                 fontSize = 18.sp,
-                color = GlimpseTheme.colors.accent
+                color = blue
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -226,7 +224,7 @@ fun EmergencyPhoneSettingsCard() {
                 text = "Verify your mobile number to enable " +
                         "emergency SOS calling.",
                 fontSize = 13.sp,
-                color = (if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color.Gray)
+                color = if (c.isDark) c.textSecondary else Color.Gray
             )
 
             Spacer(modifier = Modifier.height(16.dp))
@@ -235,7 +233,7 @@ fun EmergencyPhoneSettingsCard() {
 
                 Text(
                     text = "Verified mobile number",
-                    color = GlimpseTheme.colors.live,
+                    color = if (c.isDark) c.live else Color(0xFF388E3C),
                     fontSize = 14.sp
                 )
 
@@ -285,7 +283,8 @@ fun EmergencyPhoneSettingsCard() {
                                 phoneNumber.length == 10,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GlimpseTheme.colors.accent
+                            containerColor = blue,
+                            contentColor = if (c.isDark) c.onAccent else Color.White
                         )
                     ) {
                         Text("Send OTP")
@@ -331,7 +330,8 @@ fun EmergencyPhoneSettingsCard() {
                         enabled = !loading && otp.length == 6,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = GlimpseTheme.colors.accent
+                            containerColor = blue,
+                            contentColor = if (c.isDark) c.onAccent else Color.White
                         )
                     ) {
                         Text("Verify Phone Number")
@@ -365,9 +365,9 @@ fun EmergencyPhoneSettingsCard() {
                     text = message,
                     fontSize = 13.sp,
                     color = if (isError) {
-                        GlimpseTheme.colors.safety
+                        if (c.isDark) c.safety else Color(0xFFD32F2F)
                     } else {
-                        GlimpseTheme.colors.live
+                        if (c.isDark) c.live else Color(0xFF388E3C)
                     }
                 )
             }
