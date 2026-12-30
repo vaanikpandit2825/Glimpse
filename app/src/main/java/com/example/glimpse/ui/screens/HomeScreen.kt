@@ -2,8 +2,8 @@ package com.example.glimpse.ui.screens
 
 import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.Composable
 import com.example.glimpse.navigation.navigateToTab
+import com.example.glimpse.ui.designsystem.MainTab
 import com.example.glimpse.firebase.ServerClock
 import android.content.BroadcastReceiver
 import android.content.Intent
@@ -33,6 +33,8 @@ import androidx.compose.material.icons.outlined.GpsFixed
 import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Layers
 import androidx.compose.material.icons.outlined.NearMe
+import androidx.compose.material.icons.outlined.People
+import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.rounded.BatteryFull
@@ -119,13 +121,13 @@ private val GlimpseHandle: Color
 private val GlimpseWhite
     @Composable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
 private val GlimpseGreen: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.live
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.live else Color(0xFF20B878)
 private val GlimpseAmber: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.recent
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.recent else Color(0xFFF5A623)
 private val GlimpseRed: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safety
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.safety else Color(0xFFFF4D5E)
 private val GlimpseRedSoft: Color
-    @Composable @ReadOnlyComposable get() = GlimpseTheme.colors.safetySoft
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.safetySoft else Color(0xFFFFEAEE)
 private val GlimpseBackground: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF8F9FC)
 private val LogoBrush
@@ -209,6 +211,7 @@ fun HomeScreen(
     var userLocations by remember { mutableStateOf(emptyList<UserLocation>()) }
     var connections by remember { mutableStateOf(emptyList<ConnectionRequest>()) }
     var pendingRequests by remember { mutableIntStateOf(0) }
+    var showPeopleOnMap by remember { mutableStateOf(true) }
     var placeName by remember { mutableStateOf<String?>(null) }
     var weather by remember { mutableStateOf<WeatherData?>(null) }
 
@@ -410,15 +413,21 @@ fun HomeScreen(
         containerColor = GlimpseSheet,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            com.example.glimpse.ui.designsystem.GlimpseBottomBar(
-                selectedRoute = "home",
-                onSelect = { tab ->
-                    if (tab != com.example.glimpse.ui.designsystem.MainTab.Map) {
-                        navController.navigateToTab(tab)
-                    }
-                },
-                onSosLongPress = { beginHomeSos() }
-            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(GlimpseSheet)
+                    .navigationBarsPadding()
+                    .padding(start = ScreenMargin, end = ScreenMargin, bottom = 8.dp)
+            ) {
+                HomeBottomNavigation(
+                    modifier = Modifier.fillMaxWidth(),
+                    onHome = {},
+                    onGroups = { navController.navigate("groups") },
+                    onEmergencySos = { navController.navigateToTab(MainTab.Safety) },
+                    onLongPressEmergencySos = { beginHomeSos() }
+                )
+            }
         }
     ) { barPadding ->
 
@@ -448,6 +457,8 @@ fun HomeScreen(
                     onShareLocation = { navController.navigate("connections") },
                     onEmergencySos = { navController.navigate("safety") },
                     onGroups = { navController.navigate("groups") },
+                    onPeople = { navController.navigateToTab(MainTab.People) },
+                    onPlaces = { navController.navigateToTab(MainTab.Places) },
                     onLocationSettings = { navController.navigate("profile") }
                 )
             }
@@ -486,7 +497,7 @@ fun HomeScreen(
                             strokeWidth = const(3.dp)
                         )
                     }
-                    connections.filter { it.senderSharing.location }.forEach { friend ->
+                    connections.filter { showPeopleOnMap && it.senderSharing.location }.forEach { friend ->
                         val friendLocation = userLocations.find { it.uid == friend.senderUid }
                         if (friendLocation != null) {
                             val friendSource = rememberGeoJsonSource(
@@ -532,7 +543,20 @@ fun HomeScreen(
                         .padding(start = 12.dp, top = 70.dp)
                 ) {
                     MapControls(
-                        onMyLocation = { refreshLocation(syncToServer = false) }
+                        peopleVisible = showPeopleOnMap,
+                        onMyLocation = {
+                            if (locationPermissionGranted) {
+                                refreshLocation(syncToServer = false)
+                            } else {
+                                android.widget.Toast.makeText(
+                                    context,
+                                    "Allow location access to center the map.",
+                                    android.widget.Toast.LENGTH_SHORT
+                                ).show()
+                            }
+                        },
+                        onNavigation = { navController.navigate("journey") },
+                        onLayers = { showPeopleOnMap = !showPeopleOnMap }
                     )
                 }
 
@@ -800,9 +824,10 @@ private fun ProfileButton(
 
 @Composable
 private fun MapControls(
+    peopleVisible: Boolean,
     onMyLocation: () -> Unit,
-    onNavigation: () -> Unit = {},
-    onLayers: () -> Unit = {}
+    onNavigation: () -> Unit,
+    onLayers: () -> Unit
 ) {
     Surface(
         shape = RoundedCornerShape(50),
@@ -816,14 +841,14 @@ private fun MapControls(
         ) {
             MapControlButton(
                 icon = Icons.Outlined.NearMe,
-                contentDescription = "Navigation",
+                contentDescription = "Safe Journey",
                 tint = GlimpseBlue,
                 onClick = onNavigation
             )
             MapControlButton(
                 icon = Icons.Outlined.Layers,
-                contentDescription = "Layers",
-                tint = GlimpseNavy,
+                contentDescription = if (peopleVisible) "Hide people on map" else "Show people on map",
+                tint = if (peopleVisible) GlimpseNavy else GlimpseTextGray,
                 onClick = onLayers
             )
             MapControlButton(
@@ -870,8 +895,18 @@ private fun HomeBottomSheet(
     onShareLocation: () -> Unit,
     onEmergencySos: () -> Unit,
     onGroups: () -> Unit,
+    onPeople: () -> Unit,
+    onPlaces: () -> Unit,
     onLocationSettings: () -> Unit
 ) {
+    var nowMs by remember { mutableStateOf(ServerClock.now()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            nowMs = ServerClock.now()
+            delay(15_000L)
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -914,19 +949,21 @@ private fun HomeBottomSheet(
                 Text("Add", color = GlimpseNavy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
             }
             friends.take(5).forEach { friend ->
-                val location = userLocations.find { it.uid == friend.senderUid }
-                val ageMs = location?.timestamp?.let { (ServerClock.now() - it).coerceAtLeast(0L) }
+                val location = if (friend.senderSharing.location) userLocations.find { it.uid == friend.senderUid } else null
+                val ageMs = location?.timestamp?.takeIf { it > 0L }?.let { nowMs - it }
+                val displayName = if (friend.senderSharing.profile) friend.name.ifBlank { "Friend" } else "Private member"
+                val photoUrl = if (friend.senderSharing.profile) friend.profilePhotoUrl else ""
                 val fresh = com.example.glimpse.domain.Freshness.of(ageMs)
                 val status = when {
                     !friend.senderSharing.location -> "Private"
-                    location == null -> "No location"
+                    location == null || ageMs == null -> "No location"
                     else -> com.example.glimpse.domain.Freshness.label(ageMs)
                 }
                 val ringColor = when {
                     !friend.senderSharing.location -> GlimpseTheme.colors.hairlineStrong
                     else -> when (fresh) {
-                        com.example.glimpse.domain.Freshness.LIVE -> GlimpseTheme.colors.live
-                        com.example.glimpse.domain.Freshness.RECENT -> GlimpseTheme.colors.recent
+                        com.example.glimpse.domain.Freshness.LIVE -> GlimpseGreen
+                        com.example.glimpse.domain.Freshness.RECENT -> GlimpseAmber
                         else -> GlimpseTheme.colors.offline
                     }
                 }
@@ -941,17 +978,17 @@ private fun HomeBottomSheet(
                                 ringColor
                             )
                         ) {
-                            if (friend.profilePhotoUrl.isNotBlank()) {
+                            if (photoUrl.isNotBlank()) {
                                 AsyncImage(
-                                    model = friend.profilePhotoUrl,
-                                    contentDescription = friend.name,
+                                    model = photoUrl,
+                                    contentDescription = displayName,
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Crop
                                 )
                             } else {
                                 Box(contentAlignment = Alignment.Center) {
                                     Text(
-                                        text = friend.name.firstOrNull()?.uppercase() ?: "?",
+                                        text = displayName.firstOrNull()?.uppercase() ?: "?",
                                         color = GlimpseBlue,
                                         fontSize = 21.sp,
                                         fontWeight = FontWeight.Bold
@@ -969,7 +1006,7 @@ private fun HomeBottomSheet(
                     }
                     Spacer(Modifier.height(7.dp))
                     Text(
-                        text = friend.name.ifBlank { "Friend" },
+                        text = displayName,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = GlimpseNavy,
@@ -999,6 +1036,20 @@ private fun HomeBottomSheet(
                 label = "My Groups",
                 subtitle = "Your circles",
                 onClick = onGroups
+            )
+            HomeShortcut(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Outlined.People,
+                label = "People",
+                subtitle = "Connections",
+                onClick = onPeople
+            )
+            HomeShortcut(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Outlined.Place,
+                label = "Places",
+                subtitle = "Places & alerts",
+                onClick = onPlaces
             )
         }
     }
@@ -1045,6 +1096,125 @@ private fun HomeShortcut(
                 overflow = TextOverflow.Ellipsis
             )
         }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeBottomNavigation(
+    modifier: Modifier,
+    onHome: () -> Unit,
+    onGroups: () -> Unit,
+    onEmergencySos: () -> Unit,
+    onLongPressEmergencySos: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .height(100.dp)
+            .padding(top = 18.dp),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(72.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = GlimpseWhite.copy(alpha = 0.98f),
+            border = BorderStroke(1.dp, if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.hairline else Color(0xFFE8E8F2)),
+            shadowElevation = 8.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 22.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                BottomNavItem(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Rounded.Home,
+                    label = "Home",
+                    selected = true,
+                    onClick = onHome
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                BottomNavItem(
+                    modifier = Modifier.weight(1f),
+                    icon = Icons.Outlined.Groups,
+                    label = "Groups",
+                    selected = false,
+                    onClick = onGroups
+                )
+            }
+        }
+
+        Surface(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .size(82.dp)
+                .combinedClickable(
+                    role = Role.Button,
+                    onClick = onEmergencySos,
+                    onLongClick = onLongPressEmergencySos
+                ),
+            shape = CircleShape,
+            color = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.safety else Color(0xFFFF515F),
+            border = BorderStroke(5.dp, GlimpseWhite),
+            shadowElevation = 12.dp
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Rounded.GppMaybe,
+                    contentDescription = "Emergency SOS. Tap to open Safety; press and hold to trigger SOS.",
+                    tint = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onSafety else Color.White,
+                    modifier = Modifier.size(40.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BottomNavItem(
+    modifier: Modifier,
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    val tint = if (selected) GlimpseBlue else GlimpseTextGray
+
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+            .padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Box(
+            modifier = Modifier
+                .size(width = 56.dp, height = 28.dp)
+                .clip(CircleShape)
+                .background(if (selected) GlimpseBlueSoft else Color.Transparent),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = tint,
+                modifier = Modifier.size(22.dp)
+            )
+        }
+
+        Spacer(modifier = Modifier.height(2.dp))
+
+        Text(
+            text = label,
+            fontSize = 12.sp,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = tint,
+            maxLines = 1
+        )
     }
 }
 
