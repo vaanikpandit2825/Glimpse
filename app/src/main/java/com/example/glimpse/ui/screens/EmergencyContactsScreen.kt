@@ -1,36 +1,22 @@
 package com.example.glimpse.ui.screens
 
-import android.webkit.WebSettings
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.*
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,20 +40,24 @@ import com.example.glimpse.firebase.EmergencyContactRepository
 import com.example.glimpse.model.EmergencyContact
 import com.example.glimpse.ui.designsystem.*
 import com.example.glimpse.ui.theme.GlimpseTheme
-import com.google.firebase.datatransport.TransportBackend
-import org.maplibre.compose.expressions.dsl.image
 
-private val Purple = Color(0xFF4F46E5)
-private val PurpleSoft = Color(0xFFEDEBFF)
-private val Ink = Color(0xFF111827)
-private val Muted = Color(0xFF6B7280)
-private val Background = Color(0xFFF8F9FC)
-private val CardBorder = Color(0xFFE7E9F0)
+private val Purple: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF4F46E5)
+private val PurpleSoft: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFEDEBFF)
+private val Ink: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF111827)
+private val Muted: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF6B7280)
+private val Background: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF8F9FC)
+private val CardBorder: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.hairlineStrong else Color(0xFFE7E9F0)
+private val CardSurface: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
+private val OnPurple: Color
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White
 
-/**
- * The people who are told when you trigger SOS. Invitations need the other person's acceptance,
- * and either side can end it at any time.
- */
 @Composable
 fun EmergencyContactsScreen(
     navController: NavController,
@@ -76,7 +66,6 @@ fun EmergencyContactsScreen(
 ) {
     val repository = remember { EmergencyContactRepository() }
     val context = LocalContext.current
-    val c = GlimpseTheme.colors
     val route = navController.currentBackStackEntryAsState().value?.destination?.route
 
     var mine by remember { mutableStateOf<List<EmergencyContactEntry>?>(null) }
@@ -98,6 +87,7 @@ fun EmergencyContactsScreen(
     }
 
     fun answer(entry: EmergencyContactEntry, accept: Boolean) {
+        if (busyUid != null) return
         busyUid = entry.otherUid
         actionError = null
         repository.respond(
@@ -119,6 +109,7 @@ fun EmergencyContactsScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Background)
+                    .statusBarsPadding()
                     .padding(
                         horizontal = 12.dp,
                         vertical = 8.dp
@@ -127,7 +118,7 @@ fun EmergencyContactsScreen(
             ){
                 IconButton(onClick = onBack){
                     Icon(
-                        imageVector = Icons.Outlined.ArrowBack,
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         contentDescription = "Back",
                         tint=Ink
                     )
@@ -158,148 +149,171 @@ fun EmergencyContactsScreen(
             list == null -> SkeletonList(modifier = Modifier.padding(padding))
             else -> LazyColumn(
                 modifier = Modifier.padding(padding).fillMaxSize(),
-                contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+                verticalArrangement = Arrangement.spacedBy(20.dp)
             ) {
                 item {
                     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(PurpleSoft).padding(16.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Outlined.Info, contentDescription = null, tint = Purple, modifier = Modifier.size(22.dp))
                         Spacer(Modifier.width(12.dp))
-                        Text("Only people who accept your invitation can become emergency contacts.", fontSize = 13.sp, lineHeight = 19.sp, color = Ink)
+                        Text(
+                            "Only people who accept your invitation become emergency contacts. SOS is designed to alert them and share your live location. It does not contact emergency services.",
+                            fontSize = 13.sp,
+                            lineHeight = 19.sp,
+                            color = Ink
+                        )
                     }
                 }
                 if (actionError != null) {
                     item { InlineBanner(text = actionError ?: "", tone = GlimpseTone.Safety) }
                 }
-                item {
-                    InlineBanner(
-                        text = "Only people who accept your invitation become emergency contacts. SOS tells them and shares your live location. It does not contact emergency services.",
-                        tone = GlimpseTone.Accent,
-                        icon = Icons.Rounded.Shield
-                    )
-                }
-                if (incoming.isNotEmpty()) {
-                    item { SectionHeader("Waiting for your answer", Modifier.padding(horizontal = 0.dp)) }
-                    items(incoming, key = { "in-" + it.otherUid }) { entry ->
-                        GlimpseCard {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                GlimpseAvatar(name = entry.name.ifEmpty { "?" }, photoUrl = entry.photoUrl.ifBlank { null })
-                                androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
-                                    Text(entry.name.ifEmpty { "GLIMPSE member" }, style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
-                                    Text("wants you as an emergency contact", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
-                                }
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                GlimpseButton(
-                                    text = "Accept",
-                                    loading = busyUid == entry.otherUid,
-                                    enabled = busyUid == null,
-                                    onClick = { answer(entry, true) },
-                                    modifier = Modifier.weight(1f)
-                                )
-                                GlimpseButton(
-                                    text = "Decline",
-                                    style = GlimpseButtonStyle.Secondary,
-                                    enabled = busyUid == null,
-                                    onClick = { answer(entry, false) },
-                                    modifier = Modifier.weight(1f)
-                                )
+                if (loadError != null) {
+                    item {
+                        EmergencyListCard {
+                            Text("Could not refresh emergency contacts.", color = Ink, fontSize = 14.sp)
+                            Text(loadError.orEmpty(), color = Muted, fontSize = 12.sp)
+                            TextButton(onClick = { attempt++ }, enabled = busyUid == null) {
+                                Text("Retry", color = Purple)
                             }
                         }
                     }
                 }
-                item { SectionHeader("Your emergency contacts") }
-                if (list.isEmpty()) {
-                    item {
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(22.dp),
-                color = c.surface,
-                border = BorderStroke(1.dp, CardBorder)
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(
-                            horizontal = 22.dp,
-                            vertical = 36.dp
-                        ),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-
-                    Box(
-                        modifier = Modifier
-                            .size(100.dp)
-                            .clip(CircleShape)
-                            .background(PurpleSoft),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.PeopleOutline,
-                            contentDescription = null,
-                            tint = Purple,
-                            modifier = Modifier.size(46.dp)
-                        )
-                    }
-
-                    Spacer(Modifier.height(20.dp))
-
-                    Text(
-                        text = "No emergency contacts yet",
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = c.textPrimary,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(Modifier.height(10.dp))
-
-                    Text(
-                        text = "Choose people you trust to respond when you need help.",
-                        fontSize = 14.sp,
-                        lineHeight = 21.sp,
-                        color = c.textSecondary,
-                        textAlign = TextAlign.Center
-                    )
-
-                    Spacer(Modifier.height(28.dp))
-
-                    Button(
-                        onClick = onAddContact,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(52.dp),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Purple,
-                            contentColor = Color.White
-                        )
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Add,
-                            contentDescription = null
-                        )
-
-                        Spacer(Modifier.width(8.dp))
-
-                        Text(
-                            text = "Add Emergency Contact",
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 14.sp
-                        )
+                if (incoming.isNotEmpty()) {
+                    item { SectionHeader("Waiting for your answer", Modifier.padding(horizontal = 0.dp)) }
+                    items(incoming, key = { "in-" + it.otherUid }) { entry ->
+                        EmergencyListCard {
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                GlimpseAvatar(name = entry.name.ifEmpty { "?" }, photoUrl = entry.photoUrl.ifBlank { null })
+                                androidx.compose.foundation.layout.Column(Modifier.weight(1f)) {
+                                    Text(entry.name.ifEmpty { "GLIMPSE member" }, style = MaterialTheme.typography.titleMedium, color = Ink)
+                                    Text("wants you as an emergency contact", style = MaterialTheme.typography.bodySmall, color = Muted)
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Button(
+                                    enabled = busyUid == null,
+                                    onClick = { answer(entry, true) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Purple,
+                                        contentColor = OnPurple
+                                    )
+                                ) {
+                                    if (busyUid == entry.otherUid) {
+                                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                    } else {
+                                        Text("Accept")
+                                    }
+                                }
+                                OutlinedButton(
+                                    enabled = busyUid == null,
+                                    onClick = { answer(entry, false) },
+                                    modifier = Modifier.weight(1f),
+                                    shape = RoundedCornerShape(14.dp),
+                                    border = BorderStroke(1.dp, CardBorder)
+                                ) {
+                                    Text("Decline", color = if (busyUid == null) Purple else Muted)
+                                }
+                            }
+                        }
                     }
                 }
-            }
+                if (list.isNotEmpty()) {
+                    item { SectionHeader("Your emergency contacts") }
+                }
+                if (list.isEmpty()) {
+                    item {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(22.dp),
+                            color = CardSurface,
+                            border = BorderStroke(1.dp, CardBorder)
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        horizontal = 22.dp,
+                                        vertical = 36.dp
+                                    ),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+
+                                Box(
+                                    modifier = Modifier
+                                        .size(100.dp)
+                                        .clip(CircleShape)
+                                        .background(PurpleSoft),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.PeopleOutline,
+                                        contentDescription = null,
+                                        tint = Purple,
+                                        modifier = Modifier.size(46.dp)
+                                    )
+                                }
+
+                                Spacer(Modifier.height(20.dp))
+
+                                Text(
+                                    text = "No emergency contacts yet",
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Ink,
+                                    textAlign = TextAlign.Center
+                                )
+
+                                Spacer(Modifier.height(10.dp))
+
+                                Text(
+                                    text = "Choose people you trust to respond when you need help.",
+                                    fontSize = 14.sp,
+                                    lineHeight = 21.sp,
+                                    color = Muted,
+                                    textAlign = TextAlign.Center
+                                )
+
+                                Spacer(Modifier.height(28.dp))
+
+                                Button(
+                                    onClick = onAddContact,
+                                    enabled = busyUid == null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(52.dp),
+                                    shape = RoundedCornerShape(16.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = Purple,
+                                        contentColor = OnPurple
+                                    )
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Add,
+                                        contentDescription = null
+                                    )
+
+                                    Spacer(Modifier.width(8.dp))
+
+                                    Text(
+                                        text = "Add Emergency Contact",
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 14.sp
+                                    )
+                                }
+                            }
+                        }
                     }
                 } else {
                     items(list, key = { "out-" + it.otherUid }) { entry ->
-                        GlimpseCard {
+                        EmergencyListCard {
                             GlimpseListRow(
                                 title = entry.name.ifEmpty { "GLIMPSE member" },
                                 subtitle = when (entry.status) {
-                                    EmergencyContact.STATUS_ACCEPTED -> "Will be told if you trigger SOS"
+                                    EmergencyContact.STATUS_ACCEPTED -> "Eligible to receive your SOS alerts"
                                     EmergencyContact.STATUS_PENDING -> "Waiting for them to accept"
                                     else -> "Declined your invitation"
                                 },
@@ -319,7 +333,12 @@ fun EmergencyContactsScreen(
                                             }
                                         )
                                         if (entry.status != EmergencyContact.STATUS_DECLINED) {
-                                            GlimpseButton(text = "Remove", style = GlimpseButtonStyle.Text, onClick = { removing = entry })
+                                            TextButton(
+                                                onClick = { removing = entry },
+                                                enabled = busyUid == null
+                                            ) {
+                                                Text(if (entry.isPending) "Withdraw" else "Remove", color = if (busyUid == null) Purple else Muted)
+                                            }
                                         }
                                     }
                                 }
@@ -327,15 +346,40 @@ fun EmergencyContactsScreen(
                         }
                     }
                     item {
-                        GlimpseButton(
-                            text = "Add emergency contact",
-                            leadingIcon = Icons.Rounded.Add,
-                            style = GlimpseButtonStyle.Tonal,
+                        Button(
                             onClick = onAddContact,
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                            enabled = busyUid == null,
+                            modifier = Modifier.fillMaxWidth().height(52.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = OnPurple)
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Add Emergency Contact", fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
+                item {
+                    EmergencyListCard {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.Shield, contentDescription = null, tint = Purple)
+                            Spacer(Modifier.width(10.dp))
+                            Text("How it works", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        val steps = listOf(
+                            "1. Choose someone from your GLIMPSE connections.",
+                            "2. Send an emergency contact invitation.",
+                            "3. They must accept before becoming an active emergency contact.",
+                            "4. Withdraw pending invitations or remove emergency contacts later."
+                        )
+                        steps.forEach { step ->
+                            Text(step, fontSize = 13.sp, lineHeight = 20.sp, color = Muted)
+                            Spacer(Modifier.height(8.dp))
+                        }
+                    }
+                }
+
             }
         }
     }
@@ -344,18 +388,39 @@ fun EmergencyContactsScreen(
         GlimpseConfirmDialog(
             title = if (entry.isPending) "Withdraw invitation?" else "Remove ${entry.name.ifEmpty { "this contact" }}?",
             message = if (entry.isPending) "They will no longer see your invitation."
-            else "They will stop being told when you trigger SOS. You can invite them again later.",
+            else "They will no longer be an emergency contact for your future SOS alerts. You can invite them again later.",
             confirmText = if (entry.isPending) "Withdraw" else "Remove",
             destructive = true,
             onDismiss = { removing = null },
             onConfirm = {
                 removing = null
+                if (busyUid != null) return@GlimpseConfirmDialog
+                busyUid = entry.otherUid
+                actionError = null
                 repository.remove(
                     entry = entry,
-                    onSuccess = { mine = mine?.filterNot { it.otherUid == entry.otherUid } },
-                    onFailure = { actionError = Diag.friendly(it) }
+                    onSuccess = {
+                        busyUid = null
+                        mine = mine?.filterNot { it.otherUid == entry.otherUid }
+                    },
+                    onFailure = {
+                        busyUid = null
+                        actionError = Diag.friendly(it)
+                    }
                 )
             }
         )
+    }
+}
+
+@Composable
+private fun EmergencyListCard(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = CardSurface,
+        border = BorderStroke(1.dp, CardBorder)
+    ) {
+        Column(modifier = Modifier.padding(18.dp), content = content)
     }
 }

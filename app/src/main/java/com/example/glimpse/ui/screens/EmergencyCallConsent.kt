@@ -1,7 +1,6 @@
 package com.example.glimpse.ui.screens
 
 import com.example.glimpse.ui.theme.GlimpseTheme
-import androidx.compose.runtime.Composable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -16,6 +15,7 @@ import com.google.firebase.auth.FirebaseAuth
 
 @Composable
 fun EmergencyCallConsent(verifiedPhone: String) {
+    val c = GlimpseTheme.colors
     val functions = remember { GlimpseFunctions.instance }
     val auth = remember { FirebaseAuth.getInstance() }
     var uid by remember { mutableStateOf(auth.currentUser?.uid) }
@@ -139,7 +139,11 @@ fun EmergencyCallConsent(verifiedPhone: String) {
                 Text(
                     text = message,
                     fontSize = 12.sp,
-                    color = if (isError) GlimpseTheme.colors.safety else GlimpseTheme.colors.live
+                    color = if (isError) {
+                        if (c.isDark) c.safety else Color(0xFFD32F2F)
+                    } else {
+                        if (c.isDark) c.live else Color(0xFF388E3C)
+                    }
                 )
             }
             if (!settingsLoaded && !loading && currentUid != null && verifiedPhone.isNotBlank()) {
@@ -159,14 +163,16 @@ private fun EmergencyConsentRow(
     enabled: Boolean,
     onCheckedChange: (Boolean) -> Unit
 ) {
+    val c = GlimpseTheme.colors
+    val blue = if (c.isDark) c.accent else OceanBlue
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, fontSize = 16.sp, color = GlimpseTheme.colors.accent)
+            Text(text = title, fontSize = 16.sp, color = blue)
             Spacer(Modifier.height(4.dp))
-            Text(text = description, fontSize = 12.sp, color = (if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color.Gray))
+            Text(text = description, fontSize = 12.sp, color = if (c.isDark) c.textSecondary else Color.Gray)
         }
         Spacer(Modifier.width(12.dp))
         Switch(
@@ -174,8 +180,8 @@ private fun EmergencyConsentRow(
             onCheckedChange = onCheckedChange,
             enabled = enabled,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = GlimpseTheme.colors.onAccent,
-                checkedTrackColor = GlimpseTheme.colors.accent
+                checkedThumbColor = if (c.isDark) c.onAccent else Color.White,
+                checkedTrackColor = blue
             )
         )
     }
