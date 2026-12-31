@@ -39,10 +39,12 @@ object AlertBackend {
     }
 
     /** kind: started | arrived | overdue | cancelled. The Worker re-checks the stored journey state. */
-    suspend fun notifyJourney(journeyId: String, kind: String): Boolean {
+    suspend fun notifyJourney(journeyId: String, kind: String, expectedOwner: String? = null): Boolean {
         return try {
             val user = FirebaseAuth.getInstance().currentUser ?: return false
+            if (expectedOwner != null && user.uid != expectedOwner) return false
             val token = user.getIdToken(false).await().token ?: return false
+            if (FirebaseAuth.getInstance().currentUser?.uid != user.uid) return false
             val body = JSONObject()
                 .put("journeyId", journeyId)
                 .put("kind", kind)
