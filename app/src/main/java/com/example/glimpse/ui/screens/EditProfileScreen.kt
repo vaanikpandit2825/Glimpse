@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -34,7 +35,7 @@ private const val MAX_NAME = 40
 @Composable
 fun EditProfileScreen(navController: NavController) {
     val c = GlimpseTheme.colors
-    val background = if (c.isDark) c.canvas else Color(0xFFF8F7FA)
+    val background = if (c.isDark) c.canvas else Color(0xFFF5F8FC)
     val blue = if (c.isDark) c.accent else Color(0xFF00689B)
     val textColor = if (c.isDark) c.textPrimary else Color(0xFF2B2A28)
     val photoBackground = if (c.isDark) c.accentSoft else Color(0xFFE8EEF5)
@@ -128,7 +129,7 @@ fun EditProfileScreen(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(background)
+            .background(coastalCanvasBrush())
     ) {
         Row(
             modifier = Modifier
@@ -142,7 +143,7 @@ fun EditProfileScreen(navController: NavController) {
 
             Text(
                 text = "Edit Profile",
-                fontSize = 18.sp,
+                fontSize = 26.sp,
                 color = textColor
             )
         }
