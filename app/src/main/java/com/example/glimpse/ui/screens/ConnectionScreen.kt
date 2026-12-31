@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -92,7 +93,7 @@ fun ConnectionsScreen(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(coastalCanvasBrush())
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -118,7 +119,7 @@ fun ConnectionsScreen(navController: NavController) {
             ) {
                 Text(
                     text = "Connections",
-                    fontSize = 21.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -448,7 +449,7 @@ private fun ConnectionItem(
                 modifier = Modifier
                     .size(52.dp)
                     .clip(CircleShape)
-                    .background(if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFE1F0FA)),
+                    .background(if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFDFEFF8)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
