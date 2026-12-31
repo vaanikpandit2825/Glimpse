@@ -5,6 +5,13 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -203,7 +210,7 @@ fun EmergencyPhoneSettingsCard() {
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(28.dp),
         color = if (c.isDark) c.surface else Color.White
     ) {
         Column(
@@ -213,9 +220,10 @@ fun EmergencyPhoneSettingsCard() {
         ) {
 
             Text(
-                text = "Emergency Phone Settings",
-                fontSize = 18.sp,
-                color = blue
+                text = if (verifiedPhone.isNotBlank()) "Emergency phone" else "Stay connected.",
+                fontSize = 26.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = c.textPrimary
             )
 
             Spacer(modifier = Modifier.height(6.dp))
@@ -264,6 +272,7 @@ fun EmergencyPhoneSettingsCard() {
                     },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text("Mobile number") },
+                    shape = RoundedCornerShape(18.dp),
                     prefix = { Text("+91 ") },
                     singleLine = true,
                     enabled = !loading &&
@@ -287,28 +296,41 @@ fun EmergencyPhoneSettingsCard() {
                             contentColor = if (c.isDark) c.onAccent else Color.White
                         )
                     ) {
-                        Text("Send OTP")
+                        Text("Send verification code")
                     }
 
                 } else {
 
-                    OutlinedTextField(
+                    Text("6-digit code", fontSize = 13.sp, color = c.textSecondary)
+                    Spacer(Modifier.height(8.dp))
+                    BasicTextField(
                         value = otp,
                         onValueChange = { value ->
-                            if (
-                                value.length <= 6 &&
-                                value.all { it.isDigit() }
-                            ) {
-                                otp = value
-                            }
+                            if (value.length <= 6 && value.all { it.isDigit() }) otp = value
                         },
                         modifier = Modifier.fillMaxWidth(),
-                        label = { Text("Enter OTP") },
                         singleLine = true,
                         enabled = !loading,
-                        keyboardOptions = KeyboardOptions(
-                            keyboardType = KeyboardType.Number
-                        )
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.Transparent),
+                        cursorBrush = SolidColor(Color.Transparent),
+                        decorationBox = { inner ->
+                            Box {
+                                Box(Modifier.size(1.dp)) { inner() }
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    repeat(6) { index ->
+                                        val active = index == otp.length && !loading
+                                        Box(Modifier.weight(1f).height(52.dp)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .background(c.surfaceSunken)
+                                            .border(1.dp, if (active) c.accent else c.hairline, RoundedCornerShape(14.dp)),
+                                            contentAlignment = Alignment.Center) {
+                                            Text(otp.getOrNull(index)?.toString().orEmpty(), color = c.textPrimary, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     )
 
                     Spacer(modifier = Modifier.height(12.dp))
@@ -334,7 +356,7 @@ fun EmergencyPhoneSettingsCard() {
                             contentColor = if (c.isDark) c.onAccent else Color.White
                         )
                     ) {
-                        Text("Verify Phone Number")
+                        Text("Verify and continue")
                     }
 
                     TextButton(
