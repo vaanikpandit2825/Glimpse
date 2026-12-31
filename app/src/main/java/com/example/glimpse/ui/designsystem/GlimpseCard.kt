@@ -23,19 +23,19 @@ fun GlimpseCard(
     content: @Composable ColumnScope.() -> Unit
 ) {
     val c = GlimpseTheme.colors
-    val shape = MaterialTheme.shapes.medium
+    val shape = MaterialTheme.shapes.large
     val inner: @Composable () -> Unit = {
         Column(Modifier.padding(contentPadding), content = content)
     }
     if (onClick != null) {
         Surface(
-            onClick = onClick, modifier = modifier, shape = shape, color = c.surface,
-            border = BorderStroke(1.dp, c.hairline), shadowElevation = if (c.isDark) 0.dp else 2.dp, content = inner
+            onClick = onClick, modifier = modifier, shape = shape, color = c.surface.copy(alpha = 0.95f),
+            border = BorderStroke(1.dp, c.hairline.copy(alpha = 0.75f)), shadowElevation = if (c.isDark) 0.dp else 3.dp, content = inner
         )
     } else {
         Surface(
-            modifier = modifier, shape = shape, color = c.surface,
-            border = BorderStroke(1.dp, c.hairline), shadowElevation = if (c.isDark) 0.dp else 2.dp, content = inner
+            modifier = modifier, shape = shape, color = c.surface.copy(alpha = 0.95f),
+            border = BorderStroke(1.dp, c.hairline.copy(alpha = 0.75f)), shadowElevation = if (c.isDark) 0.dp else 3.dp, content = inner
         )
     }
 }
