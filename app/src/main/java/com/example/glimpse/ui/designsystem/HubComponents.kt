@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.designsystem
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -28,10 +30,10 @@ import com.example.glimpse.ui.theme.GlimpseTheme
 fun SectionHeader(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        fontSize = 19.sp,
+        fontSize = 18.sp,
         fontWeight = FontWeight.SemiBold,
-        color = GlimpseTheme.colors.textSecondary,
-        modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 8.dp)
+        color = GlimpseTheme.colors.textPrimary,
+        modifier = modifier.padding(start = 24.dp, end = 24.dp, top = 20.dp, bottom = 8.dp)
     )
 }
 
@@ -40,8 +42,9 @@ fun SectionHeader(text: String, modifier: Modifier = Modifier) {
 fun GroupedCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     Surface(
         modifier = modifier.padding(horizontal = 16.dp).fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
-        color = GlimpseTheme.colors.surface,
+        shape = RoundedCornerShape(24.dp),
+        color = GlimpseTheme.colors.surface.copy(alpha = 0.94f),
+        border = BorderStroke(1.dp, GlimpseTheme.colors.hairline.copy(alpha = 0.7f)),
         shadowElevation = if (GlimpseTheme.colors.isDark) 0.dp else 3.dp
     ) { Column(Modifier.padding(vertical = 4.dp), content = content) }
 }
@@ -79,13 +82,13 @@ fun HubPage(
     content: LazyListScope.() -> Unit,
 ) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().background(coastalCanvasBrush()),
         contentPadding = PaddingValues(bottom = 24.dp),
         verticalArrangement = Arrangement.Top
     ) {
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp)) {
-                Text(title, fontSize = 27.sp, fontWeight = FontWeight.Bold, color = GlimpseTheme.colors.textPrimary)
+                Text(title, fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = GlimpseTheme.colors.textPrimary)
                 if (!subtitle.isNullOrBlank()) Text(subtitle, fontSize = 13.sp, color = GlimpseTheme.colors.textSecondary)
             }
         }
