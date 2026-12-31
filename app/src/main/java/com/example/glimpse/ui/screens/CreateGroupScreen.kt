@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -59,11 +60,11 @@ import java.util.UUID
 private val GlimpseBlue: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF0077BE)
 private val Background: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF7F9FA)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF5F8FC)
 private val TextPrimary: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF17202A)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF101E2B)
 private val TextSecondary: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF6F7D89)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF53677B)
 private val GroupCreateSurface: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
 
@@ -129,7 +130,7 @@ fun CreateGroupScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Background)
+            .background(coastalCanvasBrush())
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -390,7 +391,7 @@ private fun GroupTypeCard(
             .clip(RoundedCornerShape(18.dp))
             .background(
                 if (selected) {
-                    if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFE5F2FC)
+                    if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFDFEFF8)
                 } else {
                     GroupCreateSurface.copy(alpha = 0.7f)
                 }
