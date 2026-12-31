@@ -106,8 +106,14 @@ fun LoginScreen(
                     password = password,
                     onSuccess = {
                         signingIn = false
-                        navController.navigate("home") {
+                        val destination = if (EmailOtpBackend.isEnabledForProject()) {
+                            "emailOtp"
+                        } else {
+                            "home"
+                        }
+                        navController.navigate(destination) {
                             popUpTo("login") { inclusive = true }
+                            launchSingleTop = true
                         }
                     },
                     onFailure = {
@@ -147,8 +153,6 @@ fun LoginScreen(
             .fillMaxSize()
             .background(Background)
     ) {
-        // Keep the original top/bottom anchoring, but allow scrolling on smaller
-        // displays and while the keyboard is visible. AppNavigation applies insets.
         val minimumHeight = if (errorMessage.isNotBlank() || infoMessage.isNotBlank()) 720.dp else 680.dp
         Column(
             modifier = Modifier
