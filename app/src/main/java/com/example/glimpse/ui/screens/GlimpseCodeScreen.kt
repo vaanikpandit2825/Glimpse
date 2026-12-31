@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import android.content.Intent
 import android.graphics.Bitmap
 import android.widget.Toast
@@ -89,7 +90,7 @@ fun GlimpseCodeScreen(navController: NavController) {
     val qrBitmap = remember(glimpseId) {
         if (glimpseId.isNotBlank()) runCatching { generateQrCode(glimpseId) }.getOrNull() else null
     }
-    val background = if (c.isDark) c.canvas else Color(0xFFF8F7FA)
+    val background = if (c.isDark) c.canvas else Color(0xFFF5F8FC)
     val surface = if (c.isDark) c.surface else Color.White
     val primary = if (c.isDark) c.accent else OceanBlue
     val titleColor = if (c.isDark) c.textPrimary else Color(0xFF101820)
@@ -100,7 +101,7 @@ fun GlimpseCodeScreen(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(background)
+            .background(coastalCanvasBrush())
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -220,20 +221,20 @@ fun GlimpseCodeScreen(navController: NavController) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(codeBackground)
+                            .clip(RoundedCornerShape(24.dp))
+                            .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF102941), Color(0xFF164B70))))
                             .padding(vertical = 16.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         if (loading && glimpseId.isBlank()) {
-                            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp, color = primary)
+                            CircularProgressIndicator(modifier = Modifier.size(28.dp), strokeWidth = 2.dp, color = Color.White)
                         } else {
                             Text(
                                 text = glimpseId.ifBlank { "Unavailable" },
                                 fontSize = if (glimpseId.isBlank()) 16.sp else 28.sp,
-                                letterSpacing = if (glimpseId.isBlank()) 0.sp else 4.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = primary,
+                                letterSpacing = if (glimpseId.isBlank()) 0.sp else 2.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -259,7 +260,7 @@ fun GlimpseCodeScreen(navController: NavController) {
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(28.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = primary
                         )
@@ -292,7 +293,7 @@ fun GlimpseCodeScreen(navController: NavController) {
                         },
                         enabled = glimpseId.isNotBlank() && !loading,
                         modifier = Modifier.fillMaxWidth().height(46.dp),
-                        shape = RoundedCornerShape(6.dp),
+                        shape = RoundedCornerShape(28.dp),
                         colors = ButtonDefaults.outlinedButtonColors(contentColor = primary)
                     ) {
                         Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
