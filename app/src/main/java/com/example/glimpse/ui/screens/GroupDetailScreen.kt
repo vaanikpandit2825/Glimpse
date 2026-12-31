@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,11 +74,16 @@ import com.example.glimpse.ui.designsystem.*
 import com.example.glimpse.ui.theme.GlimpseTheme
 import com.google.firebase.auth.FirebaseAuth
 
-private val GlimpseBlue = Color(0xFF0077BE)
-private val Background = Color(0xFFF7F9FA)
-private val TextPrimary = Color(0xFF17202A)
-private val TextSecondary = Color(0xFF71808A)
-private val CardBorder = Color(0xFFE5EAEE)
+private val GlimpseBlue: Color
+    @Composable @androidx.compose.runtime.ReadOnlyComposable get() = GlimpseTheme.colors.accent
+private val Background: Color
+    @Composable @androidx.compose.runtime.ReadOnlyComposable get() = GlimpseTheme.colors.canvas
+private val TextPrimary: Color
+    @Composable @androidx.compose.runtime.ReadOnlyComposable get() = GlimpseTheme.colors.textPrimary
+private val TextSecondary: Color
+    @Composable @androidx.compose.runtime.ReadOnlyComposable get() = GlimpseTheme.colors.textSecondary
+private val CardBorder: Color
+    @Composable @androidx.compose.runtime.ReadOnlyComposable get() = GlimpseTheme.colors.hairline
 
 private enum class GroupAction { Leave, Delete }
 
@@ -137,7 +143,7 @@ fun GroupDetailScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Background)
+            .background(coastalCanvasBrush())
     ) {
         GroupTopBar(
             group = group,
@@ -340,7 +346,7 @@ private fun RemoveMemberSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color.White
+        containerColor = GlimpseTheme.colors.surface
     ) {
         Column(
             modifier = Modifier
@@ -404,7 +410,7 @@ private fun RemoveMemberItem(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFFF7F9FA))
+            .background(Color(0xFFF5F8FC))
             .padding(
                 horizontal = 14.dp,
                 vertical = 12.dp
@@ -429,7 +435,7 @@ private fun RemoveMemberItem(
                     modifier = Modifier
                         .size(42.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFE1F0FA)),
+                        .background(GlimpseTheme.colors.accentSoft),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -480,7 +486,7 @@ private fun GroupOptionsSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = Color.White
+        containerColor = GlimpseTheme.colors.surface
     ) {
         Column(
             modifier = Modifier
@@ -560,7 +566,7 @@ private fun GroupOptionItem(
                 if (destructive) {
                     Color(0xFFFFF5F5)
                 } else {
-                    Color(0xFFF7F9FA)
+                    Color(0xFFF5F8FC)
                 }
             )
             .clickable(onClick = onClick)
@@ -671,7 +677,7 @@ private fun GroupOverview(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(26.dp))
-            .background(Color.White)
+            .background(GlimpseTheme.colors.surface)
             .border(
                 width = 1.dp,
                 color = CardBorder,
@@ -686,7 +692,7 @@ private fun GroupOverview(
                 modifier = Modifier
                     .size(70.dp)
                     .clip(RoundedCornerShape(21.dp))
-                    .background(Color(0xFFE5F2FC)),
+                    .background(GlimpseTheme.colors.accentSoft),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -779,7 +785,7 @@ private fun MemberAvatarStack(
                     )
                     .size(38.dp)
                     .clip(CircleShape)
-                    .background(Color.White)
+                    .background(GlimpseTheme.colors.surface)
                     .border(
                         width = 2.dp,
                         color = Color.White,
@@ -799,7 +805,7 @@ private fun MemberAvatarStack(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color(0xFFE1F0FA)),
+                                .background(GlimpseTheme.colors.accentSoft),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -842,7 +848,7 @@ private fun MemberAvatarStack(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(17.dp))
-                .background(Color.White)
+                .background(GlimpseTheme.colors.surface)
                 .border(
                     width = 1.dp,
                     color = CardBorder,
@@ -868,7 +874,7 @@ private fun MemberAvatarStack(
                     modifier = Modifier
                         .size(50.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFFE1F0FA)),
+                        .background(GlimpseTheme.colors.accentSoft),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
@@ -919,7 +925,7 @@ private fun MemberAvatarStack(
                 Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .background(Color(0xFFE5F2FC))
+                        .background(GlimpseTheme.colors.accentSoft)
                         .padding(
                             horizontal = 8.dp,
                             vertical = 5.dp
