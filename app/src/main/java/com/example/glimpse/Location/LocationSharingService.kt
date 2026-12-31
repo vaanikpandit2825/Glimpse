@@ -9,16 +9,14 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
-import android.os.BatteryManager
 import android.os.Build
 import android.os.IBinder
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.glimpse.MainActivity
-import com.example.glimpse.firebase.FirebaseRepository
 import com.google.firebase.auth.FirebaseAuth
 
-/** True while the Home screen is already uploading, so the service does not upload twice. */
+/** Compatibility flag for the visibility of the Home tracking consumer. */
 object AppVisibility {
     @Volatile var homeActive = false
 }
@@ -168,8 +166,7 @@ class LocationSharingService : Service() {
         }
     }
 
-    private var tracker: AdaptiveLocationTracker? = null
-    private val repository = FirebaseRepository()
+    private var attached = false
     private var authListener: FirebaseAuth.AuthStateListener? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -205,30 +202,24 @@ class LocationSharingService : Service() {
             return START_NOT_STICKY
         }
 
-        if (tracker == null) {
+        if (!attached) {
             val listener = FirebaseAuth.AuthStateListener { auth ->
                 if (auth.currentUser == null) stopSelf()
             }
             authListener = listener
             FirebaseAuth.getInstance().addAuthStateListener(listener)
 
-            tracker = AdaptiveLocationTracker(LocationRepository(this), AdaptiveLocationEngine()).also {
-                it.start(
-                    batteryLevelProvider = { batteryLevel() },
-                    onLocationReceived = { location ->
-                        com.example.glimpse.trips.TripSession.onLocation(this, location)
-                        com.example.glimpse.alerts.PlaceAlertEngine.onLocation(this, location)
-                        com.example.glimpse.journey.JourneyEngine.onLocation(this, location)
-                        com.example.glimpse.alerts.SpeedAlertEngine.onLocation(this, location)
-                        com.example.glimpse.timeline.TimelineStore.onLocation(this, location)
-                        val current = FirebaseAuth.getInstance().currentUser?.uid
-                        if (current != null && !AppVisibility.homeActive &&
-                            SharingPreferences.isBackgroundSharingEnabled(this)
-                        ) {
-                            repository.updateLocation(current, location.latitude, location.longitude)
-                        }
-                    }
-                )
+            attached = true
+            NormalLocationSession.attachService(this, this) { location ->
+                com.example.glimpse.trips.TripSession.onLocation(this, location)
+                com.example.glimpse.alerts.PlaceAlertEngine.onLocation(this, location)
+                com.example.glimpse.journey.JourneyEngine.onLocation(this, location)
+                com.example.glimpse.alerts.SpeedAlertEngine.onLocation(this, location)
+                com.example.glimpse.timeline.TimelineStore.onLocation(this, location)
+                val current = FirebaseAuth.getInstance().currentUser?.uid
+                if (current != null && SharingPreferences.isBackgroundSharingEnabled(this)) {
+                    NormalLocationPublisher.publish(this, current, location)
+                }
             }
         }
         // Never restarted by the system in the background (Android 12+ forbids it).
@@ -236,19 +227,11 @@ class LocationSharingService : Service() {
     }
 
     override fun onDestroy() {
-        tracker?.stop()
-        tracker = null
+        NormalLocationSession.detachService(this)
+        attached = false
         authListener?.let { FirebaseAuth.getInstance().removeAuthStateListener(it) }
         authListener = null
         super.onDestroy()
-    }
-
-    private fun batteryLevel(): Int = try {
-        getSystemService(BatteryManager::class.java)
-            .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
-            .let { if (it in 0..100) it else 100 }
-    } catch (e: Exception) {
-        100
     }
 
     private fun createChannel() {

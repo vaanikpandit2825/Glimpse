@@ -68,8 +68,11 @@ import androidx.navigation.NavController
 import com.example.glimpse.firebase.SOSRepository
 import coil.compose.AsyncImage
 import com.example.glimpse.BuildConfig
-import com.example.glimpse.Location.AdaptiveLocationEngine
-import com.example.glimpse.Location.AdaptiveLocationTracker
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.glimpse.Location.NormalLocationSession
+import com.example.glimpse.Location.NormalLocationPublisher
 import com.example.glimpse.Location.LocationRepository
 import com.example.glimpse.Location.RequestLocationPermission
 import com.example.glimpse.firebase.FirebaseRepository
@@ -156,13 +159,6 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
 
     val locationRepository = remember { LocationRepository(context) }
-    val adaptiveLocationEngine = remember { AdaptiveLocationEngine() }
-    val adaptiveLocationTracker = remember {
-        AdaptiveLocationTracker(
-            locationRepository = locationRepository,
-            locationEngine = adaptiveLocationEngine
-        )
-    }
     val firebaseRepository = remember { FirebaseRepository() }
     val weatherRepository = remember { WeatherRepository() }
     val sosRepository = remember { SOSRepository() }
@@ -225,13 +221,10 @@ fun HomeScreen(
         mutableStateOf(currentUser?.photoUrl?.toString().orEmpty())
     }
 
-    val batteryLevel = rememberBatteryLevel()
-    val currentBatteryLevel = rememberUpdatedState(batteryLevel)
     val networkStatus = rememberNetworkStatus()
 
-    val myLocation = remember(userLocations, currentUid) {
-        userLocations.find { it.uid == currentUid }
-    }
+    var localFix by remember(currentUid) { mutableStateOf<UserLocation?>(null) }
+    val myLocation = localFix ?: userLocations.find { it.uid == currentUid }
 
     LaunchedEffect(Unit) {
         firebaseRepository.getCurrentUserProfile(
@@ -245,11 +238,6 @@ fun HomeScreen(
         )
     }
 
-    LaunchedEffect(Unit) {
-        firebaseRepository.getUsersLocations { locations ->
-            userLocations = locations
-        }
-    }
     LaunchedEffect(currentUid) {
         val uid = currentUid ?: return@LaunchedEffect
         firebaseRepository.getIncomingConnectionRequests(
@@ -271,6 +259,10 @@ fun HomeScreen(
         locationRepository.getCurrentLocation { location ->
             if (location == null) {
                 return@getCurrentLocation
+            }
+
+            currentUid?.let { uid ->
+                localFix = UserLocation(uid, location.latitude, location.longitude, location.time)
             }
 
             LocationPlaceUtils.getPlaceName(
@@ -298,70 +290,108 @@ fun HomeScreen(
             }
 
             if (syncToServer && currentUid != null) {
-                firebaseRepository.updateLocation(
-                    uid = currentUid,
-                    latitude = location.latitude,
-                    longitude = location.longitude,
-                    onSuccess = {
-                        firebaseRepository.getUsersLocations { locations ->
-                            userLocations = locations
-                        }
-                    }
-                )
+                NormalLocationPublisher.publish(context, currentUid, location)
             }
         }
     }
 
-    DisposableEffect(locationPermissionGranted) {
-        if (locationPermissionGranted) {
-            com.example.glimpse.Location.AppVisibility.homeActive = true
+    val homeTrackingOwner = remember { Any() }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    var homeVisible by remember(lifecycleOwner) {
+        mutableStateOf(lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val lifecycle = lifecycleOwner.lifecycle
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> {
+                    locationPermissionGranted = com.example.glimpse.Location.LocationSharingService.hasPermission(context)
+                    if (!locationPermissionGranted) localFix = null
+                    homeVisible = true
+                }
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
+                    homeVisible = false
+                }
+                else -> Unit
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer) }
+    }
+
+    // The visible map refreshes authorized peers independently of our own Firebase uploads.
+    // Stop polling when the screen loses visibility and never start overlapping reads.
+    LaunchedEffect(homeVisible, currentUid, connections.isNotEmpty()) {
+        if (!homeVisible || currentUid == null) return@LaunchedEffect
+        var inFlight = false
+        val pollScope = this
+        do {
+            if (!inFlight) {
+                inFlight = true
+                firebaseRepository.getUsersLocations { locations ->
+                    inFlight = false
+                    if (pollScope.coroutineContext[kotlinx.coroutines.Job]?.isActive == true &&
+                        FirebaseAuth.getInstance().currentUser?.uid == currentUid) {
+                        userLocations = locations
+                    }
+                }
+            }
+            delay(20_000L)
+        } while (connections.isNotEmpty())
+    }
+
+    DisposableEffect(lifecycleOwner, locationPermissionGranted, currentUid) {
+        var attached = false
+        fun attach() {
+            if (attached || currentUid == null ||
+                !com.example.glimpse.Location.LocationSharingService.hasPermission(context)) return
+            attached = true
             com.example.glimpse.trips.TripSession.restore(context)
             com.example.glimpse.journey.JourneyEngine.restore(context)
-            com.example.glimpse.Location.LocationSharingService.syncRunning(context)
-            adaptiveLocationTracker.start(
-                batteryLevelProvider = { currentBatteryLevel.value },
-                onLocationReceived = { location ->
-                    com.example.glimpse.trips.TripSession.onLocation(context, location)
-                    com.example.glimpse.alerts.PlaceAlertEngine.onLocation(context, location)
-                    com.example.glimpse.journey.JourneyEngine.onLocation(context, location)
-                    com.example.glimpse.alerts.SpeedAlertEngine.onLocation(context, location)
-                    com.example.glimpse.timeline.TimelineStore.onLocation(context, location)
+            var lastAnimatedFix: android.location.Location? = null
+            var lastGeocodedFix: android.location.Location? = null
+            NormalLocationSession.attachHome(context, homeTrackingOwner) { location ->
+                com.example.glimpse.trips.TripSession.onLocation(context, location)
+                com.example.glimpse.alerts.PlaceAlertEngine.onLocation(context, location)
+                com.example.glimpse.journey.JourneyEngine.onLocation(context, location)
+                com.example.glimpse.alerts.SpeedAlertEngine.onLocation(context, location)
+                com.example.glimpse.timeline.TimelineStore.onLocation(context, location)
+
+                localFix = UserLocation(currentUid, location.latitude, location.longitude, location.time)
+                if (lastAnimatedFix?.distanceTo(location)?.let { it > 10f } != false) {
+                    lastAnimatedFix = android.location.Location(location)
                     scope.launch {
                         cameraState.animateTo(
-                            CameraPosition(
-                                target = Position(location.longitude, location.latitude),
-                                zoom = 14.8
-                            )
-                        )
-                    }
-
-                    LocationPlaceUtils.getPlaceName(
-                        context = context,
-                        latitude = location.latitude,
-                        longitude = location.longitude
-                    ) { result ->
-                        placeName = result
-                    }
-
-                    if (currentUid != null) {
-                        firebaseRepository.updateLocation(
-                            uid = currentUid,
-                            latitude = location.latitude,
-                            longitude = location.longitude,
-                            onSuccess = {
-                                firebaseRepository.getUsersLocations { locations ->
-                                    userLocations = locations
-                                }
-                            }
+                            CameraPosition(target = Position(location.longitude, location.latitude), zoom = 14.8)
                         )
                     }
                 }
-            )
+                if (lastGeocodedFix?.distanceTo(location)?.let { it > 100f } != false) {
+                    lastGeocodedFix = android.location.Location(location)
+                    LocationPlaceUtils.getPlaceName(context, location.latitude, location.longitude) { result ->
+                        placeName = result
+                    }
+                }
+                NormalLocationPublisher.publish(context, currentUid, location)
+            }
+            com.example.glimpse.Location.LocationSharingService.syncRunning(context)
         }
-
+        fun detach() {
+            NormalLocationSession.detachHome(homeTrackingOwner)
+            attached = false
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_RESUME -> attach()
+                Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> detach()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) attach()
         onDispose {
-            com.example.glimpse.Location.AppVisibility.homeActive = false
-            adaptiveLocationTracker.stop()
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            detach()
         }
     }
     LaunchedEffect(sosCountdownActive) {

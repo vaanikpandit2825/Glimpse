@@ -53,7 +53,7 @@ fun PickPlaceOnMapScreen(
     val c = GlimpseTheme.colors
     val primary = if (c.isDark) c.accent else Color(0xFF0077BE)
     val surface = if (c.isDark) c.surface else Color.White
-    val textColor = if (c.isDark) c.textPrimary else Color(0xFF14202B)
+    val textColor = if (c.isDark) c.textPrimary else Color(0xFF101E2B)
     val cameraState = rememberCameraState()
     var selectedLatitude by remember { mutableStateOf<Double?>(null) }
     var selectedLongitude by remember { mutableStateOf<Double?>(null) }
@@ -111,7 +111,7 @@ fun PickPlaceOnMapScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (c.isDark) c.canvas else Color(0xFFFAFBFD))
+            .background(if (c.isDark) c.canvas else Color(0xFFF5F8FC))
     ) {
         MaplibreMap(
             modifier = Modifier.fillMaxSize(),
@@ -189,7 +189,7 @@ fun PickPlaceOnMapScreen(
                     },
                     modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
                     fontSize = 12.sp,
-                    color = if (c.isDark) c.textSecondary else Color(0xFF718096)
+                    color = if (c.isDark) c.textSecondary else Color(0xFF53677B)
                 )
 
                 Button(

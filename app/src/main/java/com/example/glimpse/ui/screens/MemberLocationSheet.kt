@@ -92,7 +92,7 @@ fun MemberLocationSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         containerColor = if (c.isDark) c.surface else Color.White,
-        contentColor = if (c.isDark) c.textPrimary else Color(0xFF17212B),
+        contentColor = if (c.isDark) c.textPrimary else Color(0xFF101E2B),
         shape = RoundedCornerShape(
             topStart = 28.dp,
             topEnd = 28.dp
@@ -323,7 +323,7 @@ fun MemberLocationSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = primary,
                         contentColor = if (c.isDark) c.onAccent else Color.White

@@ -74,7 +74,7 @@ fun SosCallScreen(
     }
     Surface(
         modifier = Modifier.fillMaxSize(),
-        color = Color(0xFF10121D)
+        color = Color(0xFF101C2C)
     ) {
         Column(
             modifier = Modifier
@@ -82,9 +82,9 @@ fun SosCallScreen(
                 .background(
                     Brush.verticalGradient(
                         listOf(
-                            Color(0xFF1D1830),
-                            Color(0xFF10121D),
-                            Color(0xFF10121D)
+                            Color(0xFF233B55),
+                            Color(0xFF101C2C),
+                            Color(0xFF101C2C)
                         )
                     )
                 )
@@ -102,7 +102,7 @@ fun SosCallScreen(
             Spacer(Modifier.height(8.dp))
             Text(
                 text = "Secure in-app voice call",
-                color = Color(0xFFB8B6C9),
+                color = Color(0xFFB6C7D8),
                 fontSize = 13.sp
             )
             Spacer(Modifier.weight(1f))
@@ -110,7 +110,7 @@ fun SosCallScreen(
                 modifier = Modifier
                     .size(148.dp)
                     .background(
-                        Color(0xFF8B5CF6).copy(alpha = 0.10f),
+                        Color(0xFF397FC1).copy(alpha = 0.10f),
                         CircleShape
                     ),
                 contentAlignment = Alignment.Center
@@ -119,7 +119,7 @@ fun SosCallScreen(
                     modifier = Modifier
                         .size(120.dp)
                         .background(
-                            Color(0xFF8B5CF6).copy(alpha = 0.18f),
+                            Color(0xFF397FC1).copy(alpha = 0.18f),
                             CircleShape
                         ),
                     contentAlignment = Alignment.Center
@@ -127,7 +127,7 @@ fun SosCallScreen(
                     Icon(
                         imageVector = Icons.Default.Person,
                         contentDescription = "Emergency contact",
-                        tint = Color(0xFFC4B5FD),
+                        tint = Color(0xFFB8E0FC),
                         modifier = Modifier.size(64.dp)
                     )
                 }
@@ -146,7 +146,7 @@ fun SosCallScreen(
                 color = if (callState == SosCallUiState.CONNECTED) {
                     Color(0xFF4ADE80)
                 } else {
-                    Color(0xFFC4B5FD)
+                    Color(0xFFB8E0FC)
                 },
                 fontSize = 17.sp,
                 textAlign = TextAlign.Center
@@ -162,12 +162,12 @@ fun SosCallScreen(
                         .width(180.dp)
                         .height(4.dp),
                     color = Color(0xFFF87171),
-                    trackColor = Color(0xFF343044)
+                    trackColor = Color(0xFF314459)
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "$ringSeconds seconds remaining",
-                    color = Color(0xFFB8B6C9),
+                    color = Color(0xFFB6C7D8),
                     fontSize = 12.sp
                 )
             }
@@ -178,7 +178,7 @@ fun SosCallScreen(
                 Spacer(Modifier.height(20.dp))
                 CircularProgressIndicator(
                     modifier = Modifier.size(26.dp),
-                    color = Color(0xFFC4B5FD),
+                    color = Color(0xFFB8E0FC),
                     strokeWidth = 2.dp
                 )
             }
@@ -228,7 +228,7 @@ fun SosCallScreen(
                         } else {
                             "Answering a call does not acknowledge the SOS."
                         },
-                        color = Color(0xFFB8B6C9),
+                        color = Color(0xFFB6C7D8),
                         textAlign = TextAlign.Center,
                         fontSize = 12.sp
                     )
@@ -306,7 +306,7 @@ fun SosCallScreen(
                             background = if (muted) {
                                 Color(0xFF7C3AED)
                             } else {
-                                Color(0xFF343044)
+                                Color(0xFF314459)
                             },
                             enabled = !actionPending,
                             onClick = onToggleMute
@@ -321,7 +321,7 @@ fun SosCallScreen(
                             background = if (speakerEnabled) {
                                 Color(0xFF7C3AED)
                             } else {
-                                Color(0xFF343044)
+                                Color(0xFF314459)
                             },
                             enabled = !actionPending,
                             onClick = onToggleSpeaker
@@ -345,7 +345,7 @@ fun SosCallScreen(
                             containerColor = Color(0xFF7C3AED),
                             contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(16.dp)
+                        shape = RoundedCornerShape(28.dp)
                     ) {
                         Text("Return to SOS")
                     }
@@ -380,7 +380,7 @@ private fun SosCallAction(
             colors = IconButtonDefaults.filledIconButtonColors(
                 containerColor = background,
                 contentColor = Color.White,
-                disabledContainerColor = Color(0xFF343044),
+                disabledContainerColor = Color(0xFF314459),
                 disabledContentColor = Color(0xFF777386)
             )
         ) {

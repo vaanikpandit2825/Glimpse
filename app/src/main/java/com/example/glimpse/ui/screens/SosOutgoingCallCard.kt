@@ -31,7 +31,7 @@ fun SosOutgoingCallCard(
 ) {
     if (!BuildConfig.IS_STAGING) return
     val c = GlimpseTheme.colors
-    val purple = if (c.isDark) c.accent else Color(0xFF4F46E5)
+    val purple = if (c.isDark) c.accent else Color(0xFF0077BE)
     val context = LocalContext.current
     val repository = remember { SosCallRepository() }
     var sessions by remember(senderUid, eventId) {
@@ -131,7 +131,7 @@ fun SosOutgoingCallCard(
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (c.isDark) c.surface else Color.White
         )
@@ -153,12 +153,12 @@ fun SosOutgoingCallCard(
                     text = "Emergency voice calls",
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 16.sp,
-                    color = if (c.isDark) c.textPrimary else Color(0xFF111827)
+                    color = if (c.isDark) c.textPrimary else Color(0xFF101E2B)
                 )
             }
             Text(
                 text = status,
-                color = if (c.isDark) c.textSecondary else Color(0xFF6B7280),
+                color = if (c.isDark) c.textSecondary else Color(0xFF53677B),
                 fontSize = 14.sp
             )
             if (sessions.isNotEmpty()) {

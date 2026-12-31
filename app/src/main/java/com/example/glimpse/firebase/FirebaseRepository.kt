@@ -50,30 +50,10 @@ GlimpseDatabase.instance
             "timestamp" to ServerValue.TIMESTAMP
         )
 
-        Log.d("FIREBASE", "UID = $uid")
-        Log.d("FIREBASE", "Database URL = ${database.reference}")
-
         locationsRef.child(uid)
             .setValue(location)
             .addOnSuccessListener {
-                Log.d("FIREBASE", "LOCATION WRITE SUCCESS")
                 onSuccess()
-
-                locationsRef.child(uid)
-                    .get()
-                    .addOnSuccessListener { snapshot ->
-                        Log.d(
-                            "FIREBASE",
-                            "LOCATION READ BACK = ${snapshot.value}"
-                        )
-                    }
-                    .addOnFailureListener { error ->
-                        Log.e(
-                            "FIREBASE",
-                            "LOCATION READ BACK FAILED",
-                            error
-                        )
-                    }
             }
             .addOnFailureListener { error ->
                 Log.e("FIREBASE", "LOCATION WRITE FAILED", error)

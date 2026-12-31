@@ -1,6 +1,12 @@
 package com.example.glimpse.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.sp
+import com.example.glimpse.ui.designsystem.CoastalShield
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -28,15 +34,17 @@ import com.example.glimpse.ui.theme.GlimpseTheme
 @Composable
 fun SafetyHubScreen(navController: NavController) {
     val c = GlimpseTheme.colors
-    HubPage(title = "Safety", subtitle = "Look out for each other") {
+    HubPage(title = "Safety Hub", subtitle = null) {
         item {
             GlimpseCard(modifier = Modifier.padding(horizontal = 16.dp).padding(top = 8.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    CoastalShield(Modifier.size(104.dp), 24.sp)
                     Text("Emergency SOS", style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
                     Text(
                         "Alerts your emergency contacts and shares your live location with them. " +
                             "It does not contact emergency services. In an emergency, call your local emergency number.",
                         style = MaterialTheme.typography.bodyMedium,
+                        textAlign = TextAlign.Center,
                         color = c.textSecondary
                     )
                     GlimpseButton(

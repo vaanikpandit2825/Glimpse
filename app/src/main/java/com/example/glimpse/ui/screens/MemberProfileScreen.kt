@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -49,7 +50,7 @@ fun MemberProfileScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (c.isDark) c.surface else Color.White)
+            .background(coastalCanvasBrush())
             .statusBarsPadding()
             .navigationBarsPadding()
             .verticalScroll(rememberScrollState())
@@ -88,13 +89,13 @@ fun MemberProfileScreen(
                 AsyncImage(
                     model = member.profilePhotoUrl,
                     contentDescription = "${member.name}'s profile photo",
-                    modifier = Modifier.size(120.dp).clip(CircleShape),
+                    modifier = Modifier.size(132.dp).clip(CircleShape),
                     contentScale = ContentScale.Crop
                 )
             } else {
                 Box(
                     modifier = Modifier
-                        .size(120.dp)
+                        .size(132.dp)
                         .clip(CircleShape)
                         .background(primary),
                     contentAlignment = Alignment.Center
@@ -166,7 +167,7 @@ private fun ProfileInfoCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(if (c.isDark) c.surfaceSunken else Color(0xFFF7F9FB))
             .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically

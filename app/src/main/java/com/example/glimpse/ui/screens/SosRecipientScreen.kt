@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import com.example.glimpse.ui.theme.GlimpseTheme
 
 import android.content.Intent
@@ -49,19 +50,19 @@ import com.example.glimpse.firebase.GlimpseMessagingService
 private val RecipientRed: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.safety else Color(0xFFDC3545)
 private val RecipientPurple: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF4F46E5)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF0077BE)
 private val RecipientBackground: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF8F9FC)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF5F8FC)
 private val RecipientInk: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF111827)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF101E2B)
 private val RecipientMuted: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF6B7280)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF53677B)
 private val RecipientGreen: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.live else Color(0xFF15803D)
 private val RecipientOrange: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.recent else Color(0xFFD97706)
 private val RecipientBorder: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.hairline else Color(0xFFE7E9F0)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.hairline else Color(0xFFE2EAF1)
 
 private const val LocationFreshnessMillis = 120000L
 
@@ -574,7 +575,8 @@ fun SosRecipientScreen(
         }
 
         Scaffold(
-            containerColor = RecipientBackground,
+            modifier = Modifier.background(coastalCanvasBrush()),
+            containerColor = Color.Transparent,
 
             topBar = {
 
@@ -921,8 +923,7 @@ fun SosRecipientScreen(
                                         .fillMaxWidth()
                                         .height(56.dp),
 
-                                    shape =
-                                        RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(28.dp),
 
                                     colors =
                                         ButtonDefaults.buttonColors(

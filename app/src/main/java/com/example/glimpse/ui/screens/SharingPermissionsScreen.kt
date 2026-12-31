@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -137,7 +138,7 @@ fun SharingPermissionsScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
+            .background(coastalCanvasBrush())
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -203,7 +204,7 @@ fun SharingPermissionsScreen(
                         modifier = Modifier
                             .size(62.dp)
                             .clip(CircleShape)
-                            .background(if (c.isDark) c.accentSoft else Color(0xFFE1F0FA)),
+                            .background(if (c.isDark) c.accentSoft else Color(0xFFDFEFF8)),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {

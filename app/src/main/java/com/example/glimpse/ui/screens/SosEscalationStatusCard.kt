@@ -105,10 +105,10 @@ fun SosEscalationStatusCard(
         }
     }
     val c = GlimpseTheme.colors
-    val purple = if (c.isDark) c.accent else Color(0xFF4F46E5)
+    val purple = if (c.isDark) c.accent else Color(0xFF0077BE)
     val green = if (c.isDark) c.live else Color(0xFF15803D)
     val red = if (c.isDark) c.safety else Color(0xFFDC3545)
-    val muted = if (c.isDark) c.textSecondary else Color(0xFF6B7280)
+    val muted = if (c.isDark) c.textSecondary else Color(0xFF53677B)
     val status = when {
         !connected || !acknowledgmentAvailable ->
             "Latest emergency response is unconfirmed"
@@ -169,7 +169,7 @@ fun SosEscalationStatusCard(
     }
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(24.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (c.isDark) c.surface else Color.White
         )
@@ -209,7 +209,7 @@ fun SosEscalationStatusCard(
                     },
                     modifier = Modifier.fillMaxWidth(),
                     color = accent,
-                    trackColor = if (c.isDark) c.surfaceSunken else Color(0xFFEDEBFF)
+                    trackColor = if (c.isDark) c.surfaceSunken else Color(0xFFDFEFF8)
                 )
                 Text(
                     text = "Call round $latestRound of 5",

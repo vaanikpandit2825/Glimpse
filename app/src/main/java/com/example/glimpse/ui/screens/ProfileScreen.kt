@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -27,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import coil.compose.AsyncImage
@@ -44,7 +46,7 @@ import java.util.Date
 @Composable
 fun ProfileScreen(navController: NavController) {
     val c = GlimpseTheme.colors
-    val background = if (c.isDark) c.canvas else Color(0xFFF8F7FA)
+    val background = if (c.isDark) c.canvas else Color(0xFFF5F8FC)
     val surface = if (c.isDark) c.surface else Color.White
     val blue = if (c.isDark) c.accent else Color(0xFF00689B)
     val textColor = if (c.isDark) c.textPrimary else Color(0xFF2B2A28)
@@ -134,7 +136,7 @@ fun ProfileScreen(navController: NavController) {
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(background)
+            .background(coastalCanvasBrush())
     ) {
         Column(
             modifier = Modifier
@@ -155,7 +157,7 @@ fun ProfileScreen(navController: NavController) {
                     Icon(Icons.Rounded.ArrowBack, contentDescription = "Back", tint = textColor)
                 }
 
-                Spacer(Modifier.weight(1f))
+                Text("Me", fontSize = 32.sp, fontWeight = FontWeight.SemiBold, color = textColor, modifier = Modifier.weight(1f))
 
                 Box {
                     IconButton(onClick = { showMenu = true }) {
@@ -186,7 +188,10 @@ fun ProfileScreen(navController: NavController) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp),
+                    .padding(horizontal = 16.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(surface)
+                    .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Box(
@@ -238,7 +243,7 @@ fun ProfileScreen(navController: NavController) {
 
                 OutlinedButton(
                     onClick = { navController.navigate("editProfile") },
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(28.dp)
                 ) {
                     Text("Edit Profile", color = blue)
                 }
@@ -247,7 +252,7 @@ fun ProfileScreen(navController: NavController) {
 
                 OutlinedButton(
                     onClick = { navController.navigate("glimpseCode") },
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(28.dp)
                 ) {
                     Text("Your Glimpse Code", color = blue)
                 }

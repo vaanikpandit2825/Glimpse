@@ -1,6 +1,10 @@
 package com.example.glimpse.ui.screens
 
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddLocationAlt
+import androidx.compose.ui.Modifier
+import com.example.glimpse.ui.designsystem.ActionTile
+import com.example.glimpse.ui.designsystem.ActionTileRow
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -15,7 +19,13 @@ import com.example.glimpse.ui.designsystem.SectionHeader
 /** Places tab: saved places, geofence alerts and your own movement history. */
 @Composable
 fun PlacesHubScreen(navController: NavController) {
-    HubPage(title = "Places", subtitle = "Where you go, and who is told") {
+    HubPage(title = "Places", subtitle = null) {
+        item {
+            ActionTileRow {
+                ActionTile(Icons.Rounded.AddLocationAlt, "Add place", { navController.navigate("addPlace") }, Modifier.weight(1f))
+                ActionTile(Icons.Rounded.Place, "Saved places", { navController.navigate("savedPlaces") }, Modifier.weight(1f))
+            }
+        }
         item { SectionHeader("Places") }
         item {
             GroupedCard {

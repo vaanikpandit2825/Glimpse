@@ -24,6 +24,8 @@ import androidx.navigation.NavController
 import com.example.glimpse.connection.ConnectionRequestViewModel
 import com.example.glimpse.firebase.Diag
 import com.example.glimpse.model.ConnectionRequest
+import com.example.glimpse.ui.designsystem.GlimpseAvatar
+import com.example.glimpse.ui.designsystem.GlimpseListRow
 import com.example.glimpse.ui.designsystem.ActionTile
 import com.example.glimpse.ui.designsystem.ActionTileRow
 import com.example.glimpse.ui.designsystem.GlimpseButton
@@ -59,7 +61,7 @@ fun PeopleHubScreen(navController: NavController) {
     val connectionCount = connections?.size
     val requestCount = requests?.size ?: 0
 
-    HubPage(title = "People", subtitle = "Your circle, on your terms") {
+    HubPage(title = "People", subtitle = connectionCount?.let { "$it connected" }) {
         item {
             Spacer(Modifier.height(8.dp))
             ActionTileRow {
@@ -90,6 +92,21 @@ fun PeopleHubScreen(navController: NavController) {
                     style = GlimpseButtonStyle.Text,
                     modifier = Modifier.padding(start = 8.dp)
                 )
+            }
+        }
+        if (!connections.isNullOrEmpty()) {
+            item { SectionHeader("Connections") }
+            item {
+                GroupedCard {
+                    connections.orEmpty().take(4).forEach { friend ->
+                        val name = if (friend.senderSharing.profile) friend.name.ifBlank { "Friend" } else "Private member"
+                        GlimpseListRow(
+                            title = name,
+                            subtitle = if (friend.senderSharing.location) "Sharing enabled" else "Location private",
+                            leading = { GlimpseAvatar(name, if (friend.senderSharing.profile) friend.profilePhotoUrl else null) }
+                        )
+                    }
+                }
             }
         }
         item { SectionHeader("Your network") }

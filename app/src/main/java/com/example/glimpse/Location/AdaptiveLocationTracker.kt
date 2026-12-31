@@ -20,8 +20,9 @@ class AdaptiveLocationTracker(
 
     private val handler = Handler(Looper.getMainLooper())
 
-    private val locationUpdateFilter =
-        LocationUpdateFilter()
+    private val movement = MovementHysteresis()
+    private var lastNormalFix: Location? = null
+    private var lastNormalLocationTime = 0L
 
     private val locationQualityFilter =
         LocationQualityFilter()
@@ -49,11 +50,19 @@ class AdaptiveLocationTracker(
         onLocationReceived: (Location) -> Unit
     ) {
 
-        startTracking(
-            emergency = false,
-            batteryLevelProvider = batteryLevelProvider,
+        startNormalTracking(
+            powerProvider = { TrackingPowerState(batteryLevelProvider()) },
+            responsiveProvider = { false },
             onLocationReceived = onLocationReceived
         )
+    }
+
+    fun startNormalTracking(
+        powerProvider: () -> TrackingPowerState,
+        responsiveProvider: () -> Boolean,
+        onLocationReceived: (Location) -> Unit
+    ) {
+        startTracking(false, powerProvider, responsiveProvider, onLocationReceived)
     }
 
     fun startEmergencyTracking(
@@ -62,14 +71,16 @@ class AdaptiveLocationTracker(
 
         startTracking(
             emergency = true,
-            batteryLevelProvider = { 100 },
+            powerProvider = { TrackingPowerState(100) },
+            responsiveProvider = { false },
             onLocationReceived = onLocationReceived
         )
     }
 
     private fun startTracking(
         emergency: Boolean,
-        batteryLevelProvider: () -> Int,
+        powerProvider: () -> TrackingPowerState,
+        responsiveProvider: () -> Boolean,
         onLocationReceived: (Location) -> Unit
     ) {
 
@@ -81,11 +92,12 @@ class AdaptiveLocationTracker(
 
         val trackingGeneration = generation
 
-        val initialStrategy = locationEngine.getStrategy(
-            speedMetersPerSecond = 0f,
-            batteryLevel = batteryLevelProvider(),
-            emergencyMode = emergencyMode
-        )
+        val initialStrategy = if (emergencyMode) {
+            locationEngine.getStrategy(0f, 100, emergencyMode = true)
+        } else {
+            // First fix is requested at moving cadence, not the slower stationary cadence.
+            locationEngine.normalStrategy(movement.state, powerProvider(), responsiveProvider())
+        }
 
         Log.d(
             TAG,
@@ -98,7 +110,8 @@ class AdaptiveLocationTracker(
         applyStrategy(
             intervalMillis = initialStrategy.intervalMillis,
             priority = initialStrategy.priority,
-            batteryLevelProvider = batteryLevelProvider,
+            powerProvider = powerProvider,
+            responsiveProvider = responsiveProvider,
             onLocationReceived = onLocationReceived,
             trackingGeneration = trackingGeneration
         )
@@ -107,7 +120,8 @@ class AdaptiveLocationTracker(
     private fun applyStrategy(
         intervalMillis: Long,
         priority: Int,
-        batteryLevelProvider: () -> Int,
+        powerProvider: () -> TrackingPowerState,
+        responsiveProvider: () -> Boolean,
         onLocationReceived: (Location) -> Unit,
         trackingGeneration: Int
     ) {
@@ -175,51 +189,43 @@ class AdaptiveLocationTracker(
                         return@post
                     }
 
-                    val strategy =
-                        locationEngine.getStrategy(
-                            speedMetersPerSecond = location.speed,
-                            batteryLevel = batteryLevelProvider(),
-                            emergencyMode = false
-                        )
+                    if (!location.latitude.isFinite() || !location.longitude.isFinite() ||
+                        location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0 ||
+                        !location.accuracy.isFinite() || location.accuracy < 0f ||
+                        location.elapsedRealtimeNanos <= lastNormalLocationTime
+                    ) return@post
 
-                    if (
-                        strategy.intervalMillis != currentInterval ||
-                        strategy.priority != currentPriority
-                    ) {
+                    val previous = lastNormalFix
+                    val speed = if (location.hasSpeed() && location.speed.isFinite() && location.speed >= 0f) {
+                        location.speed
+                    } else if (previous != null) {
+                        val seconds = (location.elapsedRealtimeNanos - previous.elapsedRealtimeNanos) / 1_000_000_000.0
+                        val distance = previous.distanceTo(location)
+                        // A displacement inside the uncertainty of the two fixes is inconclusive.
+                        if (seconds >= 2.0 && distance > maxOf(previous.accuracy, location.accuracy, 5f))
+                            (distance / seconds).toFloat() else Float.NaN
+                    } else Float.NaN
+                    val next = if (speed.isFinite()) locationEngine.getMovementState(speed) else MovementState.SLOW
+                    val strategy = locationEngine.normalStrategy(
+                        movement.observe(next), powerProvider(), responsiveProvider()
+                    )
+                    lastNormalLocationTime = location.elapsedRealtimeNanos
+                    lastNormalFix = Location(location)
 
+                    if (strategy.intervalMillis != currentInterval || strategy.priority != currentPriority) {
                         handler.post {
-
-                            if (
-                                trackingGeneration == generation &&
-                                activeRequestGeneration == requestGeneration
-                            ) {
-
+                            if (trackingGeneration == generation && activeRequestGeneration == requestGeneration) {
                                 applyStrategy(
-                                    intervalMillis =
-                                        strategy.intervalMillis,
-
-                                    priority =
-                                        strategy.priority,
-
-                                    batteryLevelProvider =
-                                        batteryLevelProvider,
-
-                                    onLocationReceived =
-                                        onLocationReceived,
-
-                                    trackingGeneration =
-                                        trackingGeneration
+                                    strategy.intervalMillis, strategy.priority, powerProvider,
+                                    responsiveProvider, onLocationReceived, trackingGeneration
                                 )
                             }
                         }
                     }
 
-                    if (
-                        locationUpdateFilter.shouldUpload(location)
-                    ) {
-
-                        onLocationReceived(location)
-                    }
+                    // Every valid new fix feeds local trip, journey, timeline and alert logic.
+                    // The normal publisher decides independently whether Firebase needs a write.
+                    onLocationReceived(location)
                 }
             }
     }
@@ -304,7 +310,9 @@ class AdaptiveLocationTracker(
 
         lastEmergencyLocationTime = 0L
 
-        locationUpdateFilter.reset()
+        movement.reset()
+        lastNormalFix = null
+        lastNormalLocationTime = 0L
 
         handler.removeCallbacksAndMessages(null)
 

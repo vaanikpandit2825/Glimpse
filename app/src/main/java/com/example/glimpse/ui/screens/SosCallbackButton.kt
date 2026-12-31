@@ -21,7 +21,7 @@ fun SosCallbackButton(
     enabled: Boolean
 ) {
     val c = GlimpseTheme.colors
-    val purple = if (c.isDark) c.accent else Color(0xFF4F46E5)
+    val purple = if (c.isDark) c.accent else Color(0xFF0077BE)
     val context = LocalContext.current
     val auth = remember { FirebaseAuth.getInstance() }
     val repository = remember { SosCallbackRepository() }
@@ -103,7 +103,7 @@ fun SosCallbackButton(
             }
             Text(
                 text = "Available when the sender has enabled emergency callbacks.",
-                color = if (c.isDark) c.textSecondary else Color(0xFF6B7280),
+                color = if (c.isDark) c.textSecondary else Color(0xFF53677B),
                 fontSize = 12.sp
             )
         }

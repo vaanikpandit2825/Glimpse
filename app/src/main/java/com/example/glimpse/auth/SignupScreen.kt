@@ -170,8 +170,14 @@ fun SignupScreen(
                     password = password,
                     onSuccess = {
                         creating = false
-                        navController.navigate("home") {
+                        val destination = if (EmailOtpBackend.isEnabledForProject()) {
+                            "emailOtp"
+                        } else {
+                            "home"
+                        }
+                        navController.navigate(destination) {
                             popUpTo("signup") { inclusive = true }
+                            launchSingleTop = true
                         }
                     },
                     onFailure = {

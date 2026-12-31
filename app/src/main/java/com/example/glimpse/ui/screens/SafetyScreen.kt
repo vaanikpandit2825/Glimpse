@@ -1,6 +1,8 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import com.example.glimpse.ui.theme.GlimpseTheme
+import com.example.glimpse.ui.designsystem.CoastalShieldShape
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.BackHandler
@@ -48,21 +50,21 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.text.DateFormat
 import java.util.Date
 private val SafetyPurple: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF4F46E5)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF0077BE)
 private val SafetyPurpleSoft: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFEDEBFF)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFDFEFF8)
 private val SafetyRed: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.safety else Color(0xFFDC3545)
 private val SafetyRedSoft: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.safetySoft else Color(0xFFFFEAEE)
 private val SafetyInk: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF111827)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF101E2B)
 private val SafetyMuted: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF6B7280)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF53677B)
 private val SafetyBackground: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF8F9FC)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF5F8FC)
 private val SafetyBorder: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.hairline else Color(0xFFE7E9F0)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.hairline else Color(0xFFE2EAF1)
 private val SafetyGreen: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.live else Color(0xFF15803D)
 private enum class SenderSafetyState {
@@ -460,7 +462,8 @@ fun SafetyScreen(
             )
         }
         Scaffold(
-            containerColor = SafetyBackground,
+            modifier = Modifier.background(coastalCanvasBrush()),
+            containerColor = Color.Transparent,
             topBar = {
                 Row(
                     modifier = Modifier
@@ -768,10 +771,10 @@ private fun SenderReadyContent(
         )
         Box(
             modifier = Modifier
-                .size(198.dp)
+                .size(184.dp)
                 .background(
                     if (enabled) SafetyRed else SafetyMuted,
-                    CircleShape
+                    CoastalShieldShape
                 )
                 .pointerInput(enabled) {
                     if (enabled) {
@@ -799,12 +802,6 @@ private fun SenderReadyContent(
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Icon(
-                    imageVector = Icons.Default.NotificationsActive,
-                    contentDescription = null,
-                    tint = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.onAccent else Color.White,
-                    modifier = Modifier.size(40.dp)
-                )
                 Text(
                     text = "SOS",
                     fontSize = 46.sp,
@@ -853,7 +850,7 @@ private fun SenderReadyContent(
     OutlinedButton(
         onClick = onManageContacts,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(28.dp)
     ) {
         Text(
             "Manage emergency contacts",
@@ -993,7 +990,7 @@ private fun SenderActiveContent(
         onClick = onResumeTracking,
         enabled = !closingEvent,
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(28.dp)
     ) {
         Icon(
             imageVector = Icons.Default.LocationOn,
@@ -1018,7 +1015,7 @@ private fun SenderActiveContent(
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(28.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = SafetyGreen
         )
@@ -1034,7 +1031,7 @@ private fun SenderActiveContent(
         modifier = Modifier
             .fillMaxWidth()
             .height(54.dp),
-        shape = RoundedCornerShape(14.dp)
+        shape = RoundedCornerShape(28.dp)
     ) {
         Text(
             "Cancel SOS",

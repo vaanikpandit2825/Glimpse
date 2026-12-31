@@ -5,6 +5,10 @@ import android.content.Context
 import android.location.LocationManager
 import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -114,6 +118,29 @@ fun TripsScreen(navController: NavController) {
                             onClick = { viewModel.stop(context) },
                             modifier = Modifier.fillMaxWidth()
                         )
+                    }
+                }
+            }
+            if (state.history.isNotEmpty()) {
+                item {
+                    val recent = state.history.take(7).reversed()
+                    val maxDistance = recent.maxOf { it.distanceMeters }.coerceAtLeast(1.0)
+                    GlimpseCard {
+                        Text("Trip statistics", style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
+                        Text("Recorded trips", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                        Spacer(Modifier.height(12.dp))
+                        Text(km(state.history.sumOf { it.distanceMeters }), style = MaterialTheme.typography.headlineLarge, color = c.accent)
+                        Text("Total saved distance", style = MaterialTheme.typography.bodyMedium, color = c.textSecondary)
+                        Spacer(Modifier.height(12.dp))
+                        Row(Modifier.fillMaxWidth().height(88.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                            recent.forEach { trip ->
+                                Box(Modifier.weight(1f).height((8 + 80 * (trip.distanceMeters / maxDistance).coerceIn(0.0, 1.0)).dp)
+                                    .clip(RoundedCornerShape(topStart = 8.dp, topEnd = 8.dp)).background(c.accent))
+                            }
+                        }
+                        Text("Distance of last " + recent.size + " saved trips", style = MaterialTheme.typography.bodySmall, color = c.textSecondary)
+                        Spacer(Modifier.height(12.dp))
+                        Text("${state.history.size} trips · ${duration(state.history.sumOf { it.durationMs })}", style = MaterialTheme.typography.titleMedium, color = c.textPrimary)
                     }
                 }
             }

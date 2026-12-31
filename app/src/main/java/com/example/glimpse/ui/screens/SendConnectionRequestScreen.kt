@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -120,7 +121,7 @@ fun ConnectionRequestScreen(navController: NavController, receiverUid: String) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(background)
+            .background(coastalCanvasBrush())
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -203,7 +204,7 @@ fun ConnectionRequestScreen(navController: NavController, receiverUid: String) {
                         modifier = Modifier
                             .size(96.dp)
                             .clip(CircleShape)
-                            .background(if (c.isDark) c.accentSoft else Color(0xFFE8F2FF)),
+                            .background(if (c.isDark) c.accentSoft else Color(0xFFE5F1F8)),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -424,7 +425,7 @@ fun ConnectionRequestScreen(navController: NavController, receiverUid: String) {
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(28.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = primaryContainer)
             ) {
                 if (sending) {
