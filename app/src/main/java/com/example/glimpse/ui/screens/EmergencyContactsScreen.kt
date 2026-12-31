@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -42,17 +43,17 @@ import com.example.glimpse.ui.designsystem.*
 import com.example.glimpse.ui.theme.GlimpseTheme
 
 private val Purple: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF4F46E5)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF0077BE)
 private val PurpleSoft: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFEDEBFF)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFDFEFF8)
 private val Ink: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF111827)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF101E2B)
 private val Muted: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF6B7280)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF53677B)
 private val Background: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF8F9FC)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF5F8FC)
 private val CardBorder: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.hairlineStrong else Color(0xFFE7E9F0)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.hairlineStrong else Color(0xFFE2EAF1)
 private val CardSurface: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
 private val OnPurple: Color
@@ -103,12 +104,13 @@ fun EmergencyContactsScreen(
     }
 
     Scaffold(
-        containerColor=Background,
+            modifier = Modifier.background(coastalCanvasBrush()),
+            containerColor = Color.Transparent,
         topBar={
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Background)
+                    .background(Color.Transparent)
                     .statusBarsPadding()
                     .padding(
                         horizontal = 12.dp,
@@ -127,7 +129,7 @@ fun EmergencyContactsScreen(
                     Text(
                         text="Emergency Contacts",
                         color=Ink,
-                        fontSize = 20.sp,
+                        fontSize = 26.sp,
                         fontWeight= FontWeight.Bold
                     )
                     Text (
@@ -196,7 +198,7 @@ fun EmergencyContactsScreen(
                                     enabled = busyUid == null,
                                     onClick = { answer(entry, true) },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(28.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Purple,
                                         contentColor = OnPurple
@@ -212,7 +214,7 @@ fun EmergencyContactsScreen(
                                     enabled = busyUid == null,
                                     onClick = { answer(entry, false) },
                                     modifier = Modifier.weight(1f),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(28.dp),
                                     border = BorderStroke(1.dp, CardBorder)
                                 ) {
                                     Text("Decline", color = if (busyUid == null) Purple else Muted)
@@ -285,7 +287,7 @@ fun EmergencyContactsScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(52.dp),
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(28.dp),
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = Purple,
                                         contentColor = OnPurple
@@ -350,7 +352,7 @@ fun EmergencyContactsScreen(
                             onClick = onAddContact,
                             enabled = busyUid == null,
                             modifier = Modifier.fillMaxWidth().height(52.dp),
-                            shape = RoundedCornerShape(16.dp),
+                            shape = RoundedCornerShape(28.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = Purple, contentColor = OnPurple)
                         ) {
                             Icon(Icons.Outlined.Add, contentDescription = null)
