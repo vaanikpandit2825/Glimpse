@@ -61,10 +61,6 @@ enum class MainTab(val route: String, val label: String, val icon: ImageVector, 
     }
 }
 
-/**
- * Bottom navigation shared by every root screen. Tap selects a tab; the centre button opens the
- * safety hub on tap and runs [onSosLongPress] on press-and-hold (the map uses it to start SOS).
- */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun GlimpseBottomBar(
@@ -75,58 +71,78 @@ fun GlimpseBottomBar(
 ) {
     val c = GlimpseTheme.colors
     val haptics = rememberGlimpseHaptics()
-    Box(
-        modifier = modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 10.dp, vertical = 3.dp).height(83.dp),
-        contentAlignment = Alignment.BottomCenter
+    Row(
+        modifier = modifier.fillMaxWidth().navigationBarsPadding()
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth().height(66.dp),
-            color = c.surface,
-            shape = RoundedCornerShape(28.dp),
+            modifier = Modifier.weight(1f).height(62.dp),
+            color = c.surface.copy(alpha = 0.97f),
+            shape = RoundedCornerShape(34.dp),
             border = BorderStroke(1.dp, c.hairline),
-            shadowElevation = 8.dp
+            shadowElevation = if (c.isDark) 0.dp else 4.dp
         ) {
-            Row(Modifier.fillMaxSize().padding(horizontal = 4.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically) {
-                MainTab.values().forEach { tab ->
-                    if (tab == MainTab.Safety) {
-                        Spacer(Modifier.weight(1.15f))
-                    } else {
-                        val selected = selectedRoute == tab.route
-                        val tint = if (selected) (if (c.isDark) c.accent else Color(0xFF4F46E5)) else c.textSecondary
-                        Column(
-                            Modifier.weight(1f).clip(RoundedCornerShape(16.dp))
-                                .selectable(selected = selected, role = Role.Tab) {
-                                    if (!selected) { haptics.tick(); onSelect(tab) }
-                                }.padding(vertical = 5.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Box(
-                                Modifier.size(width = 44.dp, height = 28.dp).clip(CircleShape)
-                                    .background(if (selected) (if (c.isDark) c.accentSoft else Color(0xFFEDEBFF)) else Color.Transparent),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(if (selected) tab.selectedIcon else tab.icon, null, tint = tint, modifier = Modifier.size(22.dp))
-                            }
-                            Text(tab.label, color = tint, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal, maxLines = 1)
-                        }
-                    }
-                }
+            Row(Modifier.fillMaxSize().padding(3.dp)) {
+                CoastalNavItem(MainTab.Map, selectedRoute, onSelect, Modifier.weight(1f))
+                CoastalNavItem(MainTab.People, selectedRoute, onSelect, Modifier.weight(1f))
             }
         }
-        Surface(
-            modifier = Modifier.align(Alignment.TopCenter).size(70.dp)
-                .clip(CircleShape).combinedClickable(
+        Box(
+            modifier = Modifier.size(width = 62.dp, height = 68.dp)
+                .combinedClickable(
                     role = Role.Button,
                     onClick = { haptics.press(); onSelect(MainTab.Safety) },
                     onLongClick = { haptics.press(); onSosLongPress() }
-                ).semantics { contentDescription = "Emergency SOS. Tap to open Safety; press and hold to start SOS on the map." },
-            color = c.safety, shape = CircleShape,
-            border = BorderStroke(4.dp, c.surface), shadowElevation = 10.dp
+                )
+                .semantics(mergeDescendants = true) {
+                    contentDescription = "Emergency SOS. Tap to open Safety; press and hold for SOS on the map."
+                },
+            contentAlignment = Alignment.Center
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(MainTab.Safety.icon, contentDescription = null, tint = c.onSafety, modifier = Modifier.size(34.dp))
+            if (selectedRoute == MainTab.Safety.route) {
+                Box(Modifier.fillMaxSize().clip(CircleShape).background(c.safetySoft))
+            }
+            CoastalShield(Modifier.size(width = 58.dp, height = 64.dp), 13.sp)
+        }
+        Surface(
+            modifier = Modifier.weight(1f).height(62.dp),
+            color = c.surface.copy(alpha = 0.97f),
+            shape = RoundedCornerShape(34.dp),
+            border = BorderStroke(1.dp, c.hairline),
+            shadowElevation = if (c.isDark) 0.dp else 4.dp
+        ) {
+            Row(Modifier.fillMaxSize().padding(3.dp)) {
+                CoastalNavItem(MainTab.Places, selectedRoute, onSelect, Modifier.weight(1f))
+                CoastalNavItem(MainTab.Me, selectedRoute, onSelect, Modifier.weight(1f))
             }
         }
+    }
+}
+
+@Composable
+private fun CoastalNavItem(
+    tab: MainTab,
+    selectedRoute: String?,
+    onSelect: (MainTab) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val c = GlimpseTheme.colors
+    val haptics = rememberGlimpseHaptics()
+    val selected = selectedRoute == tab.route
+    val tint = if (selected) c.accent else c.textSecondary
+    Column(
+        modifier = modifier.fillMaxSize().clip(RoundedCornerShape(27.dp))
+            .background(if (selected) c.accentSoft else Color.Transparent)
+            .selectable(selected = selected, role = Role.Tab) {
+                if (!selected) { haptics.tick(); onSelect(tab) }
+            },
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Icon(if (selected) tab.selectedIcon else tab.icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        Spacer(Modifier.height(3.dp))
+        Text(tab.label, color = tint, fontSize = 10.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal, maxLines = 1)
     }
 }
