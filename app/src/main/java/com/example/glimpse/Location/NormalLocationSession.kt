@@ -7,7 +7,10 @@ import android.net.NetworkCapabilities
 import android.os.BatteryManager
 import android.os.PowerManager
 import android.os.SystemClock
+import com.example.glimpse.domain.FixTiming
 import com.example.glimpse.firebase.FirebaseRepository
+import com.example.glimpse.firebase.LocationConnectivity
+import com.example.glimpse.firebase.ServerClock
 import com.example.glimpse.firebase.SharingGate
 import com.google.firebase.auth.FirebaseAuth
 
@@ -21,11 +24,14 @@ object NormalLocationSession {
     private var home: Consumer? = null
     private var service: Consumer? = null
     private var tracker: AdaptiveLocationTracker? = null
+    private var stopConnectionObserver: (() -> Unit)? = null
+    private var stopDeviceObserver: (() -> Unit)? = null
 
     fun attachHome(context: Context, owner: Any, onFix: (Location) -> Unit) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         home = Consumer(owner, uid, onFix)
         AppVisibility.homeActive = true
+        ensureObservers(context.applicationContext)
         startIfNeeded(context.applicationContext)
     }
 
@@ -39,6 +45,7 @@ object NormalLocationSession {
     fun attachService(context: Context, owner: Any, onFix: (Location) -> Unit) {
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         service = Consumer(owner, uid, onFix)
+        ensureObservers(context.applicationContext)
         startIfNeeded(context.applicationContext)
     }
 
@@ -48,11 +55,33 @@ object NormalLocationSession {
         stopIfIdle()
     }
 
+    private fun ensureObservers(context: Context) {
+        if (stopDeviceObserver == null) {
+            stopDeviceObserver = LocationAvailability.observe(context) { enabled ->
+                if (enabled) startIfNeeded(context) else stopTracker()
+            }
+        }
+        if (stopConnectionObserver == null) {
+            var previous: Boolean? = null
+            stopConnectionObserver = LocationConnectivity.observe { connected ->
+                // Obtain a new fix instead of replaying the last offline sample.
+                if (connected && previous == false) {
+                    NormalLocationPublisher.onReconnected()
+                    stopTracker()
+                    startIfNeeded(context)
+                }
+                previous = connected
+            }
+        }
+    }
+
     private fun startIfNeeded(context: Context) {
-        if (tracker != null) return
+        if (tracker != null || (home == null && service == null) ||
+            !LocationAvailability.enabled(context) || !LocationSharingService.hasPermission(context)
+        ) return
         val newTracker = AdaptiveLocationTracker(LocationRepository(context), AdaptiveLocationEngine())
         tracker = newTracker
-        newTracker.startNormalTracking(
+        try { newTracker.startNormalTracking(
             powerProvider = { readPower(context) },
             responsiveProvider = {
                 com.example.glimpse.trips.TripSession.isActive() ||
@@ -63,20 +92,31 @@ object NormalLocationSession {
             },
             onLocationReceived = { fix ->
                 val uid = FirebaseAuth.getInstance().currentUser?.uid
-                if (uid != null) {
+                if (uid != null && LocationAvailability.enabled(context) &&
+                    LocationSharingService.hasPermission(context)) {
                     // Only one consumer feeds private features, even while both are attached.
                     val active = home?.takeIf { it.uid == uid } ?: service?.takeIf { it.uid == uid }
                     active?.deliver?.invoke(fix)
                 }
             }
-        )
+        ) } catch (_: SecurityException) {
+            stopTracker()
+        }
     }
 
     private fun stopIfIdle() {
         if (home != null || service != null) return
+        stopTracker()
+        stopConnectionObserver?.invoke()
+        stopConnectionObserver = null
+        stopDeviceObserver?.invoke()
+        stopDeviceObserver = null
+        // Do not discard an already in-flight write. A later subscription shares its throttle.
+    }
+
+    private fun stopTracker() {
         tracker?.stop()
         tracker = null
-        // Do not discard an already in-flight write. A later subscription shares its throttle.
     }
 
     private fun readPower(context: Context): TrackingPowerState = try {
@@ -99,6 +139,10 @@ object NormalLocationPublisher {
     private var lastSent: Location? = null
     private var pending = false
     private var generation = 0L
+    private var lastAttemptSample: Long? = null
+    private var freshUploadNeeded = true
+
+    fun onReconnected() { freshUploadNeeded = true }
 
     fun publish(context: Context, accountUid: String, fix: Location) {
         if (FirebaseAuth.getInstance().currentUser?.uid != accountUid) return
@@ -110,25 +154,29 @@ object NormalLocationPublisher {
             reset(accountUid)
             return
         }
-        if (!fix.latitude.isFinite() || !fix.longitude.isFinite() ||
-            fix.latitude !in -90.0..90.0 || fix.longitude !in -180.0..180.0 ||
-            !fix.hasAccuracy() || !fix.accuracy.isFinite() || fix.accuracy !in 0f..50f
+        if (!LocationAvailability.enabled(context) || !LocationSharingService.hasPermission(context) ||
+            !LocationAvailability.usableFix(fix) || !LocationConnectivity.connected ||
+            !online(context) || pending
         ) return
-        if (!online(context) || pending) return
         val now = SystemClock.elapsedRealtime()
         val sampleTime = fix.elapsedRealtimeNanos / 1_000_000L
-        if (sampleTime <= 0L || now - sampleTime !in 0L..30_000L) return
+        if (!FixTiming.newerThanLastAttempt(sampleTime, lastAttemptSample)) return
+        val serverNow = ServerClock.synchronizedNow() ?: return
+        val capturedAt = FixTiming.captureTime(serverNow, now, sampleTime) ?: return
         val distance = lastSent?.distanceTo(fix)
-        if (!cadence.shouldAttempt(now, distance, fix.accuracy)) return
+        if (!freshUploadNeeded && !cadence.shouldAttempt(now, distance, fix.accuracy)) return
 
         val candidate = Location(fix)
         val token = generation
         pending = true
+        lastAttemptSample = sampleTime
+        freshUploadNeeded = false
         cadence.markAttempt(now)
-        repository.updateLocation(
+        repository.updateNormalLocation(
             uid = accountUid,
             latitude = candidate.latitude,
             longitude = candidate.longitude,
+            capturedAtMillis = capturedAt,
             onSuccess = {
                 if (token == generation) {
                     pending = false
@@ -150,6 +198,8 @@ object NormalLocationPublisher {
         generation++
         uid = nextUid
         lastSent = null
+        lastAttemptSample = null
+        freshUploadNeeded = true
         pending = false
         cadence.reset()
     }

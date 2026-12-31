@@ -57,6 +57,7 @@ import com.example.glimpse.BuildConfig
 import com.example.glimpse.Location.LocationRepository
 import com.example.glimpse.connection.ConnectionRequestViewModel
 import com.example.glimpse.domain.Freshness
+import com.example.glimpse.ui.components.rememberLocationConnectionAvailable
 import com.example.glimpse.firebase.Diag
 import com.example.glimpse.firebase.FirebaseRepository
 import com.example.glimpse.firebase.ServerClock
@@ -149,7 +150,16 @@ fun GroupMapScreen(
         mutableStateOf(0)
     }
 
-    val nowMs = remember(freshnessTick) { ServerClock.now() }
+    val locationConnected = rememberLocationConnectionAvailable()
+    var nowMs by remember { mutableStateOf(ServerClock.synchronizedNow()) }
+    LaunchedEffect(lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                nowMs = ServerClock.synchronizedNow()
+                delay(10_000L)
+            }
+        }
+    }
     var loadError by remember { mutableStateOf<String?>(null) }
     var attempt by remember { mutableStateOf(0) }
     var selectedMemberUid by remember { mutableStateOf<String?>(null) }
@@ -181,7 +191,7 @@ fun GroupMapScreen(
         return
     }
 
-    LaunchedEffect(groupId, currentUid, attempt, freshnessTick) {
+    LaunchedEffect(groupId, currentUid, attempt, freshnessTick, locationConnected) {
         requestGeneration++
         val generation = requestGeneration
         loadError = null
@@ -192,6 +202,16 @@ fun GroupMapScreen(
         members = emptyList()
         locations = emptyList()
         groupSharingPermissions = emptyMap()
+        selectedMemberPlaceName = null
+        if (!locationConnected) {
+            selectedMemberUid = null
+            loadError = "Offline. Shared locations are hidden until you reconnect."
+            groupLoaded = true
+            membersLoaded = true
+            locationsLoaded = true
+            return@LaunchedEffect
+        }
+
         selectedMemberUid = null
         selectedMemberPlaceName = null
 
@@ -301,7 +321,8 @@ fun GroupMapScreen(
         members,
         locations,
         groupSharingPermissions,
-        currentUid
+        currentUid,
+        nowMs
     ){
         val currentGroup = group
             ?: return@remember emptyList()
@@ -325,7 +346,7 @@ fun GroupMapScreen(
                 member.uid == currentUid ||
                         groupSharingPermissions[member.uid]?.location == true
 
-            if (!canShowLocation || !location.latitude.isFinite() || !location.longitude.isFinite() ||
+            if (!canShowLocation || Freshness.age(nowMs, location.timestamp) == null || !location.latitude.isFinite() || !location.longitude.isFinite() ||
                 location.latitude !in -90.0..90.0 || location.longitude !in -180.0..180.0
             ) {
                 return@mapNotNull null
@@ -343,7 +364,7 @@ fun GroupMapScreen(
         }
     }
 
-    val shownLocations = if (isLoading || loadError != null) emptyList() else visibleLocations
+    val shownLocations = if (!locationConnected || isLoading || loadError != null) emptyList() else visibleLocations
     val selectedMember = shownLocations.firstOrNull { it.member.uid == selectedMemberUid }
     val cameraState = rememberCameraState()
 
@@ -405,7 +426,7 @@ fun GroupMapScreen(
                         )
                     )
 
-                    val dot = Freshness.of(nowMs - item.location.timestamp).dotColor()
+                    val dot = Freshness.of(Freshness.age(nowMs, item.location.timestamp)).dotColor()
                     val ring = MapPanel
                     CircleLayer(
                         id = "group-location-${item.member.uid}",
@@ -549,7 +570,7 @@ fun GroupMapScreen(
                 ErrorState(message = err, onRetry = { attempt++ })
             }
         }
-        if (!isLoading && loadError == null && visibleLocations.isEmpty()) {
+        if (locationConnected && !isLoading && loadError == null && visibleLocations.isEmpty()) {
 
             Box(
                 modifier = Modifier
@@ -625,8 +646,8 @@ fun GroupMapScreen(
                     title = { Text("Shared location") },
                     text = {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(selectedMemberPlaceName ?: "Current location")
-                            Text(Freshness.label(nowMs - item.location.timestamp), color = MapSecondary)
+                            Text(selectedMemberPlaceName ?: if (Freshness.of(Freshness.age(nowMs, item.location.timestamp)) == Freshness.LIVE) "Recent location" else "Last known location")
+                            Text(Freshness.detail(Freshness.age(nowMs, item.location.timestamp)), color = MapSecondary)
                             Text("This member has not shared their profile.", color = MapSecondary)
                         }
                     },
@@ -637,7 +658,7 @@ fun GroupMapScreen(
             }
         }
 
-        if (!isLoading && loadError == null && visibleLocations.isNotEmpty()) {
+        if (locationConnected && !isLoading && loadError == null && visibleLocations.isNotEmpty()) {
 
             Column(
                 modifier = Modifier
@@ -653,7 +674,7 @@ fun GroupMapScreen(
             ) {
 
                 Text(
-                    text = "${visibleLocations.size} sharing location",
+                    text = "${shownLocations.size} visible locations",
                     style = MaterialTheme.typography.titleMedium,
                     color = MapText
                 )
@@ -690,7 +711,7 @@ fun GroupMapScreen(
                         ) {
 
                             FreshnessDot(
-                                Freshness.of(nowMs - item.location.timestamp)
+                                Freshness.of(Freshness.age(nowMs, item.location.timestamp))
                             )
 
                             Spacer(
@@ -705,7 +726,7 @@ fun GroupMapScreen(
                                 )
 
                                 Text(
-                                    text = Freshness.label(nowMs - item.location.timestamp),
+                                    text = Freshness.detail(Freshness.age(nowMs, item.location.timestamp)),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MapSecondary
                                 )

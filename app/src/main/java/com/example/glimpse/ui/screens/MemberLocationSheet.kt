@@ -73,18 +73,18 @@ fun MemberLocationSheet(
     val canViewProfile = isMe || permissions.profile
     val canViewLocation = isMe || permissions.location
     val displayName = if (canViewProfile) member.name.ifBlank { "GLIMPSE member" } else "Group member"
-    var nowMs by remember(location.timestamp) { mutableStateOf(ServerClock.now()) }
+    var nowMs by remember(location.timestamp) { mutableStateOf(ServerClock.synchronizedNow()) }
 
     LaunchedEffect(location.timestamp, canViewLocation) {
         if (canViewLocation) {
             while (true) {
-                nowMs = ServerClock.now()
-                delay(15_000L)
+                nowMs = ServerClock.synchronizedNow()
+                delay(10_000L)
             }
         }
     }
 
-    val age = location.timestamp.takeIf { it > 0L }?.let { nowMs - it }
+    val age = Freshness.age(nowMs, location.timestamp)
     val freshness = Freshness.of(age)
     val isLive = canViewLocation && freshness == Freshness.LIVE
     val locationStatus = if (canViewLocation) Freshness.label(age) else "Location not shared"
@@ -258,7 +258,7 @@ fun MemberLocationSheet(
                         text = when {
                             !canViewLocation -> "Location not shared"
                             freshness == Freshness.UNKNOWN -> "No location available"
-                            else -> placeName?.takeIf { it.isNotBlank() } ?: "Current location"
+                            else -> placeName?.takeIf { it.isNotBlank() } ?: if (isLive) "Recent location" else "Last known location"
                         },
                         style = MaterialTheme.typography.bodyLarge,
                         fontWeight = FontWeight.Medium
@@ -268,7 +268,7 @@ fun MemberLocationSheet(
                         Spacer(modifier = Modifier.height(3.dp))
 
                         Text(
-                            text = if (isLive) "Last updated just now" else "Last updated $locationStatus",
+                            text = Freshness.elapsedLabel(age)?.let { "Updated $it" } ?: "Update time unavailable",
                             style = MaterialTheme.typography.bodySmall,
                             color = muted
                         )

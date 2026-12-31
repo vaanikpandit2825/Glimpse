@@ -68,6 +68,16 @@ import com.example.glimpse.Location.LocationNameRepository
 import com.example.glimpse.connection.ConnectionRequestViewModel
 import com.example.glimpse.firebase.Diag
 import com.example.glimpse.firebase.FirebaseRepository
+import com.example.glimpse.firebase.ServerClock
+import com.example.glimpse.domain.Freshness
+import com.example.glimpse.ui.components.rememberLocationConnectionAvailable
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import com.example.glimpse.groups.GroupsViewModel
 import com.example.glimpse.model.ConnectionRequest
 import com.example.glimpse.model.GlimpseGroup
@@ -101,13 +111,9 @@ fun GroupsScreen(
         mutableStateOf<List<GlimpseGroup>>(emptyList())
     }
 
-    var locations by remember {
-        mutableStateOf<List<UserLocation>>(emptyList())
-    }
-
-    var connections by remember {
-        mutableStateOf<List<ConnectionRequest>>(emptyList())
-    }
+    val locationConnected = rememberLocationConnectionAvailable()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val repository = remember { FirebaseRepository() }
 
     var groupLocations by remember {
         mutableStateOf<Map<String, String>>(emptyMap())
@@ -126,19 +132,14 @@ fun GroupsScreen(
     }
 
     var attempt by remember { mutableIntStateOf(0) }
-    var geoGeneration by remember { mutableIntStateOf(0) }
-    var groupLocationSources by remember { mutableStateOf<Map<String, Set<String>>>(emptyMap()) }
 
     LaunchedEffect(currentUser?.uid, attempt) {
         val uid = currentUser?.uid
         isLoading = true
         errorMessage = null
         groupLocations = emptyMap()
-        groupLocationSources = emptyMap()
         groupMembers = emptyMap()
         groupList = emptyList()
-        connections = emptyList()
-        locations = emptyList()
         val requestedAttempt = attempt
         val requestedUid = uid
 
@@ -182,79 +183,59 @@ fun GroupsScreen(
             }
         )
 
-        connectionViewModel.getConnections(
-            onResult = {
-                if (requestedAttempt == attempt && FirebaseAuth.getInstance().currentUser?.uid == requestedUid) {
-                    connections = it
-                }
-            },
-            onFailure = {}
-        )
-
-        FirebaseRepository().getUsersLocations {
-            if (requestedAttempt == attempt && FirebaseAuth.getInstance().currentUser?.uid == requestedUid) {
-                locations = it
-            }
-        }
     }
 
-    LaunchedEffect(
-        groupList,
-        groupMembers,
-        locations,
-        connections
-    ) {
-        val locationRepository = LocationNameRepository()
-        geoGeneration++
-        val generation = geoGeneration
-        val activeGroups = groupList.map { it.id }.toSet()
-        groupLocations = groupLocations.filterKeys { it in activeGroups }
-        groupLocationSources = groupLocationSources.filterKeys { it in activeGroups }
-
-        groupList.forEach { group ->
-
-            val sharingMemberIds = connections
-                .filter { it.senderSharing.location }
-                .map { it.senderUid }
-                .toSet()
-
-            val visibleLocations = groupMembers[group.id]
-                .orEmpty()
-                .filter { member ->
-                    member.uid == currentUser?.uid ||
-                            member.uid in sharingMemberIds
-                }
-                .mapNotNull { member ->
-                    locations.firstOrNull {
-                        it.uid == member.uid
+    // The optional group-area summary must not use stale or group-private positions.
+    LaunchedEffect(groupList, currentUser?.uid, locationConnected, lifecycle) {
+        groupLocations = emptyMap()
+        val uid = currentUser?.uid ?: return@LaunchedEffect
+        if (!locationConnected || groupList.isEmpty()) return@LaunchedEffect
+        val geocoder = LocationNameRepository()
+        // Reuse an in-memory area name for the same authorized members and ~100 m area.
+        // Do not call the geocoder on each stationary refresh.
+        val nameCache = mutableMapOf<String, Pair<String, String>>()
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                groupLocations = emptyMap()
+                val summaries = withTimeoutOrNull(20_000L) {
+                    val locations = suspendCancellableCoroutine<List<UserLocation>> { continuation ->
+                        repository.getUsersLocations { if (continuation.isActive) continuation.resume(it) }
                     }
+                    val now = ServerClock.synchronizedNow()
+                    val result = mutableMapOf<String, String>()
+                    for (group in groupList) {
+                        val memberIds = group.members.filterValues { it }.keys
+                        val visible = mutableListOf<UserLocation>()
+                        for (location in locations) {
+                            if (location.uid !in memberIds ||
+                                Freshness.of(Freshness.age(now, location.timestamp)) != Freshness.LIVE) continue
+                            val allowed = if (location.uid == uid) true else {
+                                suspendCancellableCoroutine<Boolean> { continuation ->
+                                    repository.getGroupSharingPermissions(group.id, location.uid,
+                                        onSuccess = { if (continuation.isActive) continuation.resume(it.location) },
+                                        onFailure = { if (continuation.isActive) continuation.resume(false) })
+                                }
+                            }
+                            if (allowed) visible.add(location)
+                        }
+                        if (visible.isEmpty()) continue
+                        val lat = visible.map { it.latitude }.average()
+                        val lon = visible.map { it.longitude }.average()
+                        val cacheKey = "${visible.map { it.uid }.sorted()}:${kotlin.math.round(lat * 1000)}:${kotlin.math.round(lon * 1000)}"
+                        val cached = nameCache[group.id]?.takeIf { it.first == cacheKey }?.second
+                        val name = cached ?: suspendCancellableCoroutine<String?> { continuation ->
+                            geocoder.getLocationName(latitude = lat, longitude = lon,
+                                onResult = { if (continuation.isActive) continuation.resume(it) })
+                        }
+                        if (!name.isNullOrBlank()) {
+                            result[group.id] = name
+                            nameCache[group.id] = cacheKey to name
+                        }
+                    }
+                    result.toMap()
                 }
-
-            val sourceIds = visibleLocations.map { it.uid }.toSet()
-            if (groupLocationSources[group.id] != sourceIds) {
-                groupLocations = groupLocations - group.id
-                groupLocationSources = groupLocationSources + (group.id to sourceIds)
-            }
-            if (visibleLocations.isEmpty()) {
-                groupLocations = groupLocations - group.id
-                return@forEach
-            }
-
-            val averageLatitude =
-                visibleLocations.map { it.latitude }.average()
-
-            val averageLongitude =
-                visibleLocations.map { it.longitude }.average()
-
-            locationRepository.getLocationName(
-                latitude = averageLatitude,
-                longitude = averageLongitude
-            ) { name ->
-
-                if (!name.isNullOrBlank() && generation == geoGeneration && FirebaseAuth.getInstance().currentUser?.uid == currentUser?.uid) {
-                    groupLocations =
-                        groupLocations + (group.id to name)
-                }
+                if (FirebaseAuth.getInstance().currentUser?.uid == uid) groupLocations = summaries.orEmpty()
+                delay(60_000L)
             }
         }
     }
@@ -344,7 +325,7 @@ fun GroupsScreen(
                                 GroupCard(
                                     group = group,
                                     members = groupMembers[group.id] ?: emptyList(),
-                                    locationName = groupLocations[group.id],
+                                    locationName = if (locationConnected) groupLocations[group.id]?.let { "Recent area · $it" } else null,
                                     onClick = {
                                         onGroupClick(group)
                                     }

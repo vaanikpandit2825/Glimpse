@@ -166,13 +166,16 @@ class DomainLogicTest {
         assertEquals(Freshness.UNKNOWN, Freshness.of(null))
         assertEquals(Freshness.UNKNOWN, Freshness.of(-5))
         assertEquals(Freshness.LIVE, Freshness.of(90_000))
-        assertEquals(Freshness.RECENT, Freshness.of(10 * 60_000L))
+        assertEquals(Freshness.RECENT, Freshness.of(3 * 60_000L))
+        assertEquals(Freshness.STALE, Freshness.of(10 * 60_000L))
         assertEquals(Freshness.STALE, Freshness.of(40 * 60_000L))
         assertEquals("Live", Freshness.label(30_000))
-        assertEquals("10 min ago", Freshness.label(10 * 60_000L))
-        assertEquals("3 h ago", Freshness.label(3 * 3_600_000L))
-        assertEquals("2 d ago", Freshness.label(2 * 86_400_000L))
-        assertEquals("No location", Freshness.label(null))
+        assertEquals("Delayed", Freshness.label(3 * 60_000L))
+        assertEquals("Last known", Freshness.label(10 * 60_000L))
+        assertEquals("10 min ago", Freshness.elapsedLabel(10 * 60_000L))
+        assertEquals("3 h ago", Freshness.elapsedLabel(3 * 3_600_000L))
+        assertEquals("2 d ago", Freshness.elapsedLabel(2 * 86_400_000L))
+        assertEquals("Location unavailable", Freshness.label(null))
     }
 
     @Test fun initialsFallbacks() {

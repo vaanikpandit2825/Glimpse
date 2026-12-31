@@ -1,5 +1,6 @@
 package com.example.glimpse.firebase
 
+import android.os.SystemClock
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.ValueEventListener
@@ -14,6 +15,8 @@ import com.google.firebase.database.ValueEventListener
 object ServerClock {
     @Volatile private var offsetMs = 0L
     @Volatile private var started = false
+    private data class TimeAnchor(val serverMs: Long, val elapsedMs: Long)
+    @Volatile private var anchor: TimeAnchor? = null
 
     /** Pure so it can be unit tested without Firebase. */
     fun applyOffset(localMs: Long, offsetMs: Long): Long = localMs + offsetMs
@@ -26,10 +29,14 @@ object ServerClock {
             GlimpseDatabase.instance.getReference(".info/serverTimeOffset")
                 .addValueEventListener(object : ValueEventListener {
                     override fun onDataChange(snapshot: DataSnapshot) {
-                        offsetMs = snapshot.getValue(Long::class.java) ?: 0L
+                        val offset = snapshot.getValue(Long::class.java)
+                        if (offset != null) offsetMs = offset
+                        anchor = offset?.let { TimeAnchor(applyOffset(System.currentTimeMillis(), it), SystemClock.elapsedRealtime()) }
                     }
 
                     override fun onCancelled(error: DatabaseError) {
+                        anchor = null
+                        started = false
                         Diag.fail("clock.offset", error.toException())
                     }
                 })
@@ -43,6 +50,13 @@ object ServerClock {
     fun now(): Long {
         ensureStarted()
         return applyOffset(System.currentTimeMillis(), offsetMs)
+    }
+
+    /** Normal location uploads wait for an offset instead of guessing the capture time. */
+    fun synchronizedNow(): Long? {
+        ensureStarted()
+        val sample = anchor ?: return null
+        return sample.serverMs + (SystemClock.elapsedRealtime() - sample.elapsedMs)
     }
 
     /** How far the device clock is from the server clock (positive = device is behind). 0 until connected. */

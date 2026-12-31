@@ -64,74 +64,102 @@ GlimpseDatabase.instance
 
 
 
-    fun getUsersLocations(
-        onResult: (List<UserLocation>) -> Unit
+    /** Normal-only write: preserve the acquisition timestamp even if RTDB transmits it later. */
+    fun updateNormalLocation(
+        uid: String,
+        latitude: Double,
+        longitude: Double,
+        capturedAtMillis: Long,
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
     ) {
-        val myUid = FirebaseAuth.getInstance().currentUser?.uid
+        SharingGate.ensureStarted()
+        if (FirebaseAuth.getInstance().currentUser?.uid != uid ||
+            !LocationConnectivity.connected || !SharingGate.canShare()
+        ) {
+            onFailure(IllegalStateException("Location sharing unavailable"))
+            return
+        }
+        val location = mapOf(
+            "latitude" to latitude,
+            "longitude" to longitude,
+            "timestamp" to capturedAtMillis
+        )
+        locationsRef.child(uid).setValue(location)
+            .addOnSuccessListener { onSuccess() }
+            .addOnFailureListener { error ->
+                Diag.fail("location.normal.write", error)
+                onFailure(error)
+            }
+    }
 
-        if (myUid == null) {
-            onResult(emptyList())
+    fun getUsersLocations(onResult: (List<UserLocation>) -> Unit) {
+        getLocationSnapshot { _, locations -> onResult(locations) }
+    }
+
+    /**
+     * Re-read the connection permission mirror and every authorized location together.
+     * Fail closed on a denied/missing/malformed read, sign-out or known backend disconnect.
+     * The server's location read rules are authoritative, including Invisible Mode and blocks.
+     */
+    fun getLocationSnapshot(onResult: (List<ConnectionRequest>, List<UserLocation>) -> Unit) {
+        val myUid = FirebaseAuth.getInstance().currentUser?.uid
+        LocationConnectivity.ensureStarted()
+        val connectionEpoch = LocationConnectivity.generation
+        fun stillConnected() = myUid != null &&
+            FirebaseAuth.getInstance().currentUser?.uid == myUid &&
+            LocationConnectivity.connected && LocationConnectivity.generation == connectionEpoch
+
+        if (!stillConnected() || myUid == null) {
+            onResult(emptyList(), emptyList())
             return
         }
 
-        fun loadLocations(uids: List<String>) {
+        fun loadLocations(connections: List<ConnectionRequest>) {
+            if (!stillConnected()) {
+                onResult(emptyList(), emptyList())
+                return
+            }
+            val allowedUids = (listOf(myUid) + connections.filter { it.senderSharing.location }
+                .map { it.senderUid }).distinct()
             val locations = mutableListOf<UserLocation>()
-            var remaining = uids.size
+            var remaining = allowedUids.size
+            fun completed() {
+                remaining--
+                if (remaining == 0) {
+                    if (stillConnected()) onResult(connections, locations.toList())
+                    else onResult(emptyList(), emptyList())
+                }
+            }
 
-            uids.forEach { uid ->
-                locationsRef.child(uid)
-                    .get()
+            allowedUids.forEach { uid ->
+                locationsRef.child(uid).get()
                     .addOnSuccessListener { snapshot ->
-                        snapshot.getValue(UserLocation::class.java)
-                            ?.copy(uid = uid)
-                            ?.let { locations.add(it) }
-
-                        remaining--
-
-                        if (remaining == 0) {
-                            onResult(locations)
+                        // Never make missing/invalid coordinates look like the model's (0,0) default.
+                        try {
+                            val latitude = snapshot.child("latitude").getValue(Double::class.java)
+                            val longitude = snapshot.child("longitude").getValue(Double::class.java)
+                            val timestamp = snapshot.child("timestamp").getValue(Long::class.java)
+                            if (latitude != null && longitude != null && timestamp != null &&
+                                latitude.isFinite() && longitude.isFinite() &&
+                                latitude in -90.0..90.0 && longitude in -180.0..180.0 && timestamp > 0L
+                            ) locations.add(UserLocation(uid, latitude, longitude, timestamp))
+                        } catch (error: Exception) {
+                            Diag.fail("location.parse", error)
                         }
+                        completed()
                     }
                     .addOnFailureListener { error ->
-                        Log.e(
-                            "FIREBASE",
-                            "Failed to read location for $uid",
-                            error
-                        )
-
-                        remaining--
-
-                        if (remaining == 0) {
-                            onResult(locations)
-                        }
+                        Diag.fail("location.read", error)
+                        completed()
                     }
             }
         }
 
-        getConnections(
-            uid = myUid,
-
-            onResult = { connections ->
-                val allowedUids = (
-                        listOf(myUid) +
-                                connections
-                                    .filter { it.senderSharing.location }
-                                    .map { it.senderUid }
-                        ).distinct()
-
-                loadLocations(allowedUids)
-            },
-
-            onFailure = { error ->
-                Log.e(
-                    "FIREBASE",
-                    "Failed to load connections",
-                    error
-                )
-
-                loadLocations(listOf(myUid))
-            }
-        )
+        getConnections(uid = myUid, onResult = { loadLocations(it) }, onFailure = {
+            Diag.fail("location.connections", it)
+            onResult(emptyList(), emptyList())
+        })
     }
 
 

@@ -71,6 +71,15 @@ import com.example.glimpse.BuildConfig
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.example.glimpse.Location.LocationAvailability
+import com.example.glimpse.domain.FixTiming
+import com.example.glimpse.domain.Freshness
+import com.example.glimpse.ui.components.rememberDeviceLocationEnabled
+import com.example.glimpse.ui.components.rememberLocationConnectionAvailable
+import android.os.SystemClock
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import com.example.glimpse.Location.NormalLocationSession
 import com.example.glimpse.Location.NormalLocationPublisher
 import com.example.glimpse.Location.LocationRepository
@@ -221,10 +230,21 @@ fun HomeScreen(
         mutableStateOf(currentUser?.photoUrl?.toString().orEmpty())
     }
 
-    val networkStatus = rememberNetworkStatus()
+    val locationConnected = rememberLocationConnectionAvailable()
+    val deviceLocationEnabled = rememberDeviceLocationEnabled()
 
     var localFix by remember(currentUid) { mutableStateOf<UserLocation?>(null) }
-    val myLocation = localFix ?: userLocations.find { it.uid == currentUid }
+    var localFixElapsed by remember(currentUid) { mutableStateOf<Long?>(null) }
+    val visibleLocations = if (locationConnected) userLocations else emptyList()
+    val myLocation = if (locationPermissionGranted) {
+        localFix ?: visibleLocations.find { it.uid == currentUid }
+    } else null
+    var nowMs by remember { mutableStateOf(ServerClock.synchronizedNow()) }
+    var monotonicNow by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
+    val myAge = if (localFix != null) {
+        Freshness.age(monotonicNow, localFixElapsed)
+    } else Freshness.age(nowMs, myLocation?.timestamp)
+    val ownFresh = deviceLocationEnabled && Freshness.of(myAge) == Freshness.LIVE
 
     LaunchedEffect(Unit) {
         firebaseRepository.getCurrentUserProfile(
@@ -247,22 +267,24 @@ fun HomeScreen(
         )
     }
 
-    LaunchedEffect(currentUid) {
-        val uid = currentUid ?: return@LaunchedEffect
-        firebaseRepository.getConnections(
-            uid = uid,
-            onResult = { result -> connections = result },
-            onFailure = { error -> Log.e("GLIMPSE_CONNECTIONS", "Failed to load connected people", error) }
-        )
-    }
     fun refreshLocation(syncToServer: Boolean) {
         locationRepository.getCurrentLocation { location ->
-            if (location == null) {
+            if (location == null || !LocationAvailability.enabled(context) ||
+                !LocationAvailability.usableFix(location) ||
+                !com.example.glimpse.Location.LocationSharingService.hasPermission(context) ||
+                FirebaseAuth.getInstance().currentUser?.uid != currentUid
+            ) {
+                android.widget.Toast.makeText(context, "Fresh location unavailable", android.widget.Toast.LENGTH_SHORT).show()
                 return@getCurrentLocation
             }
 
             currentUid?.let { uid ->
-                localFix = UserLocation(uid, location.latitude, location.longitude, location.time)
+                val elapsed = location.elapsedRealtimeNanos / 1_000_000L
+                val capturedAt = FixTiming.captureTime(ServerClock.now(), SystemClock.elapsedRealtime(), elapsed)
+                    ?: return@getCurrentLocation
+                localFixElapsed = elapsed
+                monotonicNow = SystemClock.elapsedRealtime()
+                localFix = UserLocation(uid, location.latitude, location.longitude, capturedAt)
             }
 
             LocationPlaceUtils.getPlaceName(
@@ -306,11 +328,12 @@ fun HomeScreen(
             when (event) {
                 Lifecycle.Event.ON_RESUME -> {
                     locationPermissionGranted = com.example.glimpse.Location.LocationSharingService.hasPermission(context)
-                    if (!locationPermissionGranted) localFix = null
+                    if (!locationPermissionGranted) { localFix = null; localFixElapsed = null }
                     homeVisible = true
                 }
                 Lifecycle.Event.ON_PAUSE, Lifecycle.Event.ON_STOP -> {
                     homeVisible = false
+                    userLocations = emptyList()
                 }
                 else -> Unit
             }
@@ -319,25 +342,40 @@ fun HomeScreen(
         onDispose { lifecycle.removeObserver(observer) }
     }
 
-    // The visible map refreshes authorized peers independently of our own Firebase uploads.
-    // Stop polling when the screen loses visibility and never start overlapping reads.
-    LaunchedEffect(homeVisible, currentUid, connections.isNotEmpty()) {
-        if (!homeVisible || currentUid == null) return@LaunchedEffect
-        var inFlight = false
-        val pollScope = this
-        do {
-            if (!inFlight) {
-                inFlight = true
-                firebaseRepository.getUsersLocations { locations ->
-                    inFlight = false
-                    if (pollScope.coroutineContext[kotlinx.coroutines.Job]?.isActive == true &&
-                        FirebaseAuth.getInstance().currentUser?.uid == currentUid) {
-                        userLocations = locations
+    // UI time refresh is local, independent of Firebase polling.
+    LaunchedEffect(homeVisible) {
+        if (!homeVisible) return@LaunchedEffect
+        while (true) {
+            nowMs = ServerClock.synchronizedNow()
+            monotonicNow = SystemClock.elapsedRealtime()
+            delay(10_000L)
+        }
+    }
+
+    // A timed-out read cannot leave an old result or permanently block the next refresh.
+    LaunchedEffect(homeVisible, currentUid, locationConnected) {
+        userLocations = emptyList()
+        if (!homeVisible || currentUid == null || !locationConnected) return@LaunchedEffect
+        while (true) {
+            val snapshot = withTimeoutOrNull(15_000L) {
+                suspendCancellableCoroutine<Pair<List<ConnectionRequest>, List<UserLocation>>> { continuation ->
+                    firebaseRepository.getLocationSnapshot { peers, locations ->
+                        if (continuation.isActive) continuation.resume(peers to locations)
                     }
                 }
             }
-            delay(20_000L)
-        } while (connections.isNotEmpty())
+            if (FirebaseAuth.getInstance().currentUser?.uid != currentUid) {
+                userLocations = emptyList()
+                break
+            }
+            if (snapshot == null) {
+                userLocations = emptyList()
+            } else {
+                connections = snapshot.first
+                userLocations = snapshot.second
+            }
+            delay(if (connections.isEmpty()) 60_000L else 20_000L)
+        }
     }
 
     DisposableEffect(lifecycleOwner, locationPermissionGranted, currentUid) {
@@ -357,7 +395,12 @@ fun HomeScreen(
                 com.example.glimpse.alerts.SpeedAlertEngine.onLocation(context, location)
                 com.example.glimpse.timeline.TimelineStore.onLocation(context, location)
 
-                localFix = UserLocation(currentUid, location.latitude, location.longitude, location.time)
+                val elapsed = location.elapsedRealtimeNanos / 1_000_000L
+                val capturedAt = FixTiming.captureTime(ServerClock.now(), SystemClock.elapsedRealtime(), elapsed)
+                    ?: return@attachHome
+                localFixElapsed = elapsed
+                monotonicNow = SystemClock.elapsedRealtime()
+                localFix = UserLocation(currentUid, location.latitude, location.longitude, capturedAt)
                 if (lastAnimatedFix?.distanceTo(location)?.let { it > 10f } != false) {
                     lastAnimatedFix = android.location.Location(location)
                     scope.launch {
@@ -472,7 +515,9 @@ fun HomeScreen(
                     userName = userName,
                     placeName = placeName,
                     friends = connections,
-                    userLocations = userLocations,
+                    userLocations = visibleLocations,
+                    nowMs = nowMs,
+                    locationConnected = locationConnected,
                     onAddFriend = { navController.navigate("addperson") },
                     onViewFriends = { navController.navigate("connections") },
                     onShareLocation = { navController.navigate("connections") },
@@ -506,20 +551,20 @@ fun HomeScreen(
                             id = "home-my-location-halo",
                             source = source,
                             radius = const(28.dp),
-                            color = const((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF1976F3))),
+                            color = const(if (!ownFresh) GlimpseTheme.colors.offline else if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF1976F3)),
                             opacity = const(0.14f)
                         )
                         CircleLayer(
                             id = "home-my-location",
                             source = source,
                             radius = const(7.dp),
-                            color = const((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF1976F3))),
+                            color = const(if (!ownFresh) GlimpseTheme.colors.offline else if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF1976F3)),
                             strokeColor = const((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White)),
                             strokeWidth = const(3.dp)
                         )
                     }
                     connections.filter { showPeopleOnMap && it.senderSharing.location }.forEach { friend ->
-                        val friendLocation = userLocations.find { it.uid == friend.senderUid }
+                        val friendLocation = visibleLocations.find { it.uid == friend.senderUid && Freshness.age(nowMs, it.timestamp) != null }
                         if (friendLocation != null) {
                             val friendSource = rememberGeoJsonSource(
                                 data = GeoJsonData.Features(
@@ -530,7 +575,11 @@ fun HomeScreen(
                                 id = "home-friend-${friend.senderUid.hashCode()}",
                                 source = friendSource,
                                 radius = const(8.dp),
-                                color = const(GlimpseViolet),
+                                color = const(when (Freshness.of(Freshness.age(nowMs, friendLocation.timestamp))) {
+                                    Freshness.LIVE -> GlimpseGreen
+                                    Freshness.RECENT -> GlimpseAmber
+                                    else -> GlimpseTheme.colors.offline
+                                }),
                                 strokeColor = const((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White)),
                                 strokeWidth = const(3.dp)
                             )
@@ -554,6 +603,27 @@ fun HomeScreen(
                     hasUnreadNotifications = pendingRequests > 0
                 )
 
+                val locationNotice = when {
+                    !locationPermissionGranted -> "Location permission required"
+                    !deviceLocationEnabled -> "Device location is off"
+                    !locationConnected -> "Offline · shared locations hidden"
+                    myLocation == null -> "Waiting for your location"
+                    !ownFresh -> "Your location: ${Freshness.detail(myAge)}"
+                    else -> null
+                }
+                if (locationNotice != null) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopCenter)
+                            .statusBarsPadding().padding(top = 68.dp, start = 16.dp, end = 16.dp),
+                        shape = RoundedCornerShape(18.dp),
+                        color = GlimpseWhite,
+                        shadowElevation = 2.dp
+                    ) {
+                        Text(locationNotice, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                            fontSize = 12.sp, color = GlimpseNavy)
+                    }
+                }
+
                 AnimatedVisibility(
                     visible = sheetState.targetValue != SheetValue.Expanded &&
                             sheetState.targetValue != SheetValue.Hidden,
@@ -566,12 +636,12 @@ fun HomeScreen(
                     MapControls(
                         peopleVisible = showPeopleOnMap,
                         onMyLocation = {
-                            if (locationPermissionGranted) {
+                            if (locationPermissionGranted && deviceLocationEnabled) {
                                 refreshLocation(syncToServer = false)
                             } else {
                                 android.widget.Toast.makeText(
                                     context,
-                                    "Allow location access to center the map.",
+                                    "Enable device location and allow access to center the map.",
                                     android.widget.Toast.LENGTH_SHORT
                                 ).show()
                             }
@@ -855,6 +925,8 @@ private fun HomeBottomSheet(
     placeName: String?,
     friends: List<ConnectionRequest>,
     userLocations: List<UserLocation>,
+    nowMs: Long?,
+    locationConnected: Boolean,
     onAddFriend: () -> Unit,
     onViewFriends: () -> Unit,
     onShareLocation: () -> Unit,
@@ -864,14 +936,6 @@ private fun HomeBottomSheet(
     onPlaces: () -> Unit,
     onLocationSettings: () -> Unit
 ) {
-    var nowMs by remember { mutableStateOf(ServerClock.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            nowMs = ServerClock.now()
-            delay(15_000L)
-        }
-    }
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -915,14 +979,14 @@ private fun HomeBottomSheet(
             }
             friends.take(5).forEach { friend ->
                 val location = if (friend.senderSharing.location) userLocations.find { it.uid == friend.senderUid } else null
-                val ageMs = location?.timestamp?.takeIf { it > 0L }?.let { nowMs - it }
+                val ageMs = Freshness.age(nowMs, location?.timestamp)
                 val displayName = if (friend.senderSharing.profile) friend.name.ifBlank { "Friend" } else "Private member"
                 val photoUrl = if (friend.senderSharing.profile) friend.profilePhotoUrl else ""
                 val fresh = com.example.glimpse.domain.Freshness.of(ageMs)
                 val status = when {
-                    !friend.senderSharing.location -> "Private"
-                    location == null || ageMs == null -> "No location"
-                    else -> com.example.glimpse.domain.Freshness.label(ageMs)
+                    !friend.senderSharing.location -> "Location private"
+                    !locationConnected -> "Offline"
+                    else -> Freshness.detail(ageMs)
                 }
                 val ringColor = when {
                     !friend.senderSharing.location -> GlimpseTheme.colors.hairlineStrong
@@ -978,7 +1042,7 @@ private fun HomeBottomSheet(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Text(text = status, fontSize = 10.sp, color = GlimpseTextGray, maxLines = 1)
+                    Text(text = status, fontSize = 10.sp, color = GlimpseTextGray, maxLines = 2)
                     }
                 }
             }

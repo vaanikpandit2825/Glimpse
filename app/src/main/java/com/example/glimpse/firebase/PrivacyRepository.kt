@@ -19,7 +19,13 @@ class PrivacyRepository {
     private fun uid(): String? = auth.currentUser?.uid
 
     /** Returns a function that removes the listener. */
-    fun listenPrivacy(onChange: (invisible: Boolean, shareUntil: Long?) -> Unit): () -> Unit {
+    fun listenPrivacy(onChange: (invisible: Boolean, shareUntil: Long?) -> Unit): () -> Unit =
+        listenPrivacy({}, onChange)
+
+    fun listenPrivacy(
+        onUnavailable: () -> Unit,
+        onChange: (invisible: Boolean, shareUntil: Long?) -> Unit
+    ): () -> Unit {
         val uid = uid() ?: return {}
         val ref = database.getReference("privacy").child(uid)
         val listener = object : ValueEventListener {
@@ -30,7 +36,7 @@ class PrivacyRepository {
                 )
             }
 
-            override fun onCancelled(error: DatabaseError) {}
+            override fun onCancelled(error: DatabaseError) { onUnavailable() }
         }
         ref.addValueEventListener(listener)
         return { ref.removeEventListener(listener) }
@@ -101,18 +107,27 @@ object SharingGate {
     @Volatile private var shareUntil: Long? = null
     @Volatile private var cleared = false
     private var boundUid: String? = null
+    private var listenerFailed = false
     private var stop: (() -> Unit)? = null
 
     fun ensureStarted() {
+        LocationConnectivity.ensureStarted()
         val uid = FirebaseAuth.getInstance().currentUser?.uid
-        if (uid == boundUid) return
+        if (uid == boundUid && !listenerFailed) return
         stop?.invoke()
         boundUid = uid
+        listenerFailed = false
         loaded = false
         invisible = false
         shareUntil = null
         cleared = false
-        stop = PrivacyRepository().listenPrivacy { inv, until ->
+        stop = PrivacyRepository().listenPrivacy(onUnavailable = {
+            if (boundUid == uid) {
+                loaded = false
+                listenerFailed = true
+            }
+        }) { inv, until ->
+            if (boundUid != uid || FirebaseAuth.getInstance().currentUser?.uid != uid) return@listenPrivacy
             invisible = inv
             shareUntil = until
             loaded = true
@@ -127,8 +142,13 @@ object SharingGate {
 
     /** Call when [canShare] is false so the stale position is removed once. */
     fun clearPositionOnce(uid: String) {
-        if (cleared || !loaded) return
+        if (cleared || !loaded || boundUid != uid || canShare() ||
+            FirebaseAuth.getInstance().currentUser?.uid != uid || !LocationConnectivity.connected) return
         cleared = true
         GlimpseDatabase.instance.getReference("locations").child(uid).removeValue()
+            .addOnFailureListener {
+                if (boundUid == uid) cleared = false
+                Diag.fail("location.clear", it)
+            }
     }
 }
