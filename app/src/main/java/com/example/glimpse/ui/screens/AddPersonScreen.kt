@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -137,7 +138,7 @@ fun AddPersonScreen(navController: NavController) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(background)
+            .background(coastalCanvasBrush())
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -167,7 +168,7 @@ fun AddPersonScreen(navController: NavController) {
                 text = "Add Person",
                 modifier = Modifier.weight(1f),
                 textAlign = TextAlign.Center,
-                fontSize = 20.sp,
+                fontSize = 26.sp,
                 fontWeight = FontWeight.Medium,
                 color = textColor
             )
@@ -681,7 +682,7 @@ fun AddPersonScreen(navController: NavController) {
                         .fillMaxWidth()
                         .height(48.dp),
                     enabled = code.length == GlimpseCode.LENGTH && !looking,
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = primaryContainer)
                 ) {
                     if (looking) {
