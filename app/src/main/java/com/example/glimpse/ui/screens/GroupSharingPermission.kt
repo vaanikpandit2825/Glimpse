@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.screens
 
+import androidx.compose.foundation.background
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -128,6 +130,8 @@ fun GroupSharingPermissionsScreen(
     }
 
     Scaffold(
+        modifier = Modifier.background(coastalCanvasBrush()),
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
