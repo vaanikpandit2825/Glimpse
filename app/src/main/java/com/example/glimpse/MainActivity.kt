@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import com.example.glimpse.Location.SosTrackingRecovery
+import com.example.glimpse.auth.EmailOtpBackend
 import com.example.glimpse.cloudinary.CloudinaryConfig
 import com.example.glimpse.firebase.GlimpseMessagingService
 import com.example.glimpse.navigation.AppNavigation
@@ -33,15 +34,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         CloudinaryConfig.initialize(this)
-        // Start the server clock and repair a signed-in account whose profile or GLIMPSE ID is missing.
         com.example.glimpse.firebase.ServerClock.ensureStarted()
-        com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.let { user ->
-            com.example.glimpse.firebase.FirebaseRepository().ensureProfile(
-                uid = user.uid,
-                fallbackName = user.displayName.orEmpty(),
-                onSuccess = { },
-                onFailure = { }
-            )
+        if (!EmailOtpBackend.isEnabledForProject()) {
+            com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.let { user ->
+                com.example.glimpse.firebase.FirebaseRepository().ensureProfile(
+                    uid = user.uid,
+                    fallbackName = user.displayName.orEmpty(),
+                    onSuccess = { },
+                    onFailure = { }
+                )
+            }
         }
         if (!Places.isInitialized()) {
             Places.initializeWithNewPlacesApiEnabled(
@@ -67,63 +69,23 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             GlimpseTheme {
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                    AppNavigation(
-                        incomingSenderUid = incomingSos?.first,
-                        incomingEventId = incomingSos?.second,
-                        incomingRequestId = incomingRequestId,
-                        onIncomingSosConsumed = { requestId ->
-                            if (requestId == incomingRequestId) {
-                                incomingSos = null
-                                intent?.removeExtra("senderUid")
-                                intent?.removeExtra("eventId")
+                androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
+                    com.example.glimpse.ui.components.OfflineBanner()
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
+                        AppNavigation(
+                            incomingSenderUid = incomingSos?.first,
+                            incomingEventId = incomingSos?.second,
+                            incomingRequestId = incomingRequestId,
+                            onIncomingSosConsumed = { requestId ->
+                                if (requestId == incomingRequestId) {
+                                    incomingSos = null
+                                    intent?.removeExtra("senderUid")
+                                    intent?.removeExtra("eventId")
+                                }
                             }
-                        }
-                    )
-                    // Overlay so the banner never shifts layout or doubles the status-bar padding.
-                    androidx.compose.foundation.layout.Box(
-                        androidx.compose.ui.Modifier.align(androidx.compose.ui.Alignment.TopCenter)
-                    ) {
-                        com.example.glimpse.ui.components.OfflineBanner()
+                        )
                     }
                 }
-            }
-        }
-        if (savedInstanceState == null) {
-            handleIncomingSos(intent)
-        } else {
-            val senderUid = savedInstanceState.getString("pendingSenderUid")
-            val eventId = savedInstanceState.getString("pendingEventId")
-            incomingRequestId = savedInstanceState.getLong("incomingRequestId", 0L)
-            if (
-                senderUid != null &&
-                eventId != null &&
-                isValidKey(senderUid) &&
-                isValidKey(eventId)
-            ) {
-                incomingSos = senderUid to eventId
-            }
-        }
-        enableEdgeToEdge()
-        setContent {
-            GlimpseTheme {
-              androidx.compose.foundation.layout.Column(androidx.compose.ui.Modifier.fillMaxSize()) {
-                com.example.glimpse.ui.components.OfflineBanner()
-                androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.weight(1f)) {
-                AppNavigation(
-                    incomingSenderUid = incomingSos?.first,
-                    incomingEventId = incomingSos?.second,
-                    incomingRequestId = incomingRequestId,
-                    onIncomingSosConsumed = { requestId ->
-                        if (requestId == incomingRequestId) {
-                            incomingSos = null
-                            intent?.removeExtra("senderUid")
-                            intent?.removeExtra("eventId")
-                        }
-                    }
-                )
-                }
-              }
             }
         }
         if (savedInstanceState == null) {
