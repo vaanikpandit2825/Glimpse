@@ -1,5 +1,6 @@
 package com.example.glimpse.ui.screens
 
+import com.example.glimpse.ui.designsystem.coastalCanvasBrush
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -68,11 +69,11 @@ private val GlimpseBlue: Color
 private val AddPeopleSurface: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White
 private val AddPeopleText: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF17212B)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF101E2B)
 private val AddPeopleMuted: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF71808A)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF53677B)
 private val AddPeopleBorder: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary.copy(alpha = 0.25f) else Color(0xFFE2E7EA)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary.copy(alpha = 0.25f) else Color(0xFFE2EAF1)
 
 @Composable
 fun AddPeopleToGroupScreen(
@@ -194,7 +195,7 @@ fun AddPeopleToGroupScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF9FBFC))
+            .background(coastalCanvasBrush())
             .statusBarsPadding()
             .navigationBarsPadding()
             .imePadding()
@@ -222,7 +223,7 @@ fun AddPeopleToGroupScreen(
             ) {
                 Text(
                     text = "Add people",
-                    fontSize = 21.sp,
+                    fontSize = 26.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = AddPeopleText
                 )
@@ -394,7 +395,7 @@ fun AddPeopleToGroupScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = GlimpseBlue,
                         disabledContainerColor = if (GlimpseTheme.colors.isDark) AddPeopleBorder else Color(0xFFD5DEE4)
@@ -473,7 +474,7 @@ private fun PersonSelectionItem(
                 modifier = Modifier
                     .size(50.dp)
                     .clip(CircleShape)
-                    .background(if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFE1F0FA)),
+                    .background(if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFDFEFF8)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
