@@ -4,6 +4,7 @@ import com.example.glimpse.ui.theme.GlimpseTheme
 import androidx.compose.runtime.ReadOnlyComposable
 import com.example.glimpse.navigation.navigateToTab
 import com.example.glimpse.ui.designsystem.MainTab
+import com.example.glimpse.ui.designsystem.GlimpseBottomBar
 import com.example.glimpse.firebase.ServerClock
 import android.content.BroadcastReceiver
 import android.content.Intent
@@ -99,23 +100,23 @@ import com.example.glimpse.network.SosBackend
 
 private val GlimpseBlue: Color
 
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF4F46E5)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF0077BE)
 private val GlimpseBlueLight: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF6C7BFF)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF39A7D9)
 private val GlimpseViolet: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF8B5CF6)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF178BBF)
 private val GlimpseBlueSoft: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFEDEBFF)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accentSoft else Color(0xFFDFEFF8)
 private val GlimpseActionBlueBg: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFEEF0FF)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFE5F1F8)
 private val GlimpseSheet: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color(0xFFFBFBFF)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color(0xFFF8FBFD)
 private val GlimpseNavTint: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF5F5FC)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF5F8FC)
 private val GlimpseNavy: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF111827)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textPrimary else Color(0xFF101E2B)
 private val GlimpseTextGray: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF6B7280)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.textSecondary else Color(0xFF53677B)
 private val GlimpseHandle: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surfaceSunken else Color(0xFFD9DCE6)
 private val GlimpseWhite
@@ -129,7 +130,7 @@ private val GlimpseRed: Color
 private val GlimpseRedSoft: Color
     @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.safetySoft else Color(0xFFFFEAEE)
 private val GlimpseBackground: Color
-    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF8F9FC)
+    @Composable @ReadOnlyComposable get() = if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.canvas else Color(0xFFF5F8FC)
 private val LogoBrush
     @Composable get() = Brush.linearGradient(listOf(GlimpseBlueLight, GlimpseViolet))
 
@@ -141,7 +142,7 @@ private val CardBorder
     @Composable get() = BorderStroke(1.dp, GlimpseHandle.copy(alpha = 0.55f))
 private val SheetCorner = 28.dp
 
-private val SheetPeekHeight = 250.dp
+private val SheetPeekHeight = 180.dp
 
 private val MapStyleUrl =
     "https://api.maptiler.com/maps/streets-v2/style.json?key=${BuildConfig.MAPTILER_API_KEY}"
@@ -413,21 +414,11 @@ fun HomeScreen(
         containerColor = GlimpseSheet,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(GlimpseSheet)
-                    .navigationBarsPadding()
-                    .padding(start = ScreenMargin, end = ScreenMargin, bottom = 8.dp)
-            ) {
-                HomeBottomNavigation(
-                    modifier = Modifier.fillMaxWidth(),
-                    onHome = {},
-                    onGroups = { navController.navigate("groups") },
-                    onEmergencySos = { navController.navigateToTab(MainTab.Safety) },
-                    onLongPressEmergencySos = { beginHomeSos() }
-                )
-            }
+            GlimpseBottomBar(
+                selectedRoute = MainTab.Map.route,
+                onSelect = { navController.navigateToTab(it) },
+                onSosLongPress = { beginHomeSos() }
+            )
         }
     ) { barPadding ->
 
@@ -484,14 +475,14 @@ fun HomeScreen(
                         CircleLayer(
                             id = "home-my-location-halo",
                             source = source,
-                            radius = const(58.dp),
+                            radius = const(28.dp),
                             color = const((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF1976F3))),
                             opacity = const(0.14f)
                         )
                         CircleLayer(
                             id = "home-my-location",
                             source = source,
-                            radius = const(9.dp),
+                            radius = const(7.dp),
                             color = const((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.accent else Color(0xFF1976F3))),
                             strokeColor = const((if (GlimpseTheme.colors.isDark) GlimpseTheme.colors.surface else Color.White)),
                             strokeWidth = const(3.dp)
@@ -526,7 +517,7 @@ fun HomeScreen(
                 }
 
                 HomeHeader(
-                    userName = userName,
+                    connectedCount = connections.size,
                     profilePhotoUrl = profilePhotoUrl,
                     onNotifications = { navController.navigate("connectionRequests") },
                     onProfile = { navController.navigate("profile") },
@@ -539,8 +530,8 @@ fun HomeScreen(
                     enter = fadeIn(),
                     exit = fadeOut(),
                     modifier = Modifier
-                        .align(Alignment.CenterStart)
-                        .padding(start = 12.dp, top = 70.dp)
+                        .align(Alignment.BottomCenter)
+                        .padding(start = 12.dp, end = 12.dp, bottom = mapPadding.calculateBottomPadding() + 12.dp)
                 ) {
                     MapControls(
                         peopleVisible = showPeopleOnMap,
@@ -669,80 +660,32 @@ fun HomeScreen(
 
 @Composable
 private fun BoxScope.HomeHeader(
-    userName: String,
+    connectedCount: Int,
     profilePhotoUrl: String,
     onNotifications: () -> Unit,
     onProfile: () -> Unit,
     hasUnreadNotifications: Boolean
 ) {
-    Column(
-        modifier = Modifier
-            .align(Alignment.TopCenter)
-            .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    0f to GlimpseWhite.copy(alpha = 0.92f),
-                    0.55f to GlimpseWhite.copy(alpha = 0.70f),
-                    1f to GlimpseWhite.copy(alpha = 0f)
-                )
-            )
-            .statusBarsPadding()
-            .padding(
-                start = ScreenMargin,
-                end = ScreenMargin,
-                top = 4.dp,
-                bottom = 12.dp
-            )
+    Row(
+        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth()
+            .statusBarsPadding().padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-
-            Text(
-                text = "GLIMPSE",
-                style = TextStyle(
-                    brush = LogoBrush,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold
-                )
-            )
-
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                NotificationButton(
-                    hasUnread = hasUnreadNotifications,
-                    onClick = onNotifications
-                )
-                ProfileButton(
-                    profilePhotoUrl = profilePhotoUrl,
-                    onClick = onProfile
-                )
+        Surface(color = GlimpseWhite.copy(alpha = 0.95f), shape = RoundedCornerShape(28.dp), shadowElevation = 3.dp) {
+            Row(Modifier.padding(horizontal = 12.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Box(Modifier.size(8.dp).background(GlimpseBlue, CircleShape))
+                Text("$connectedCount connected", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = GlimpseNavy)
             }
         }
-
-        Text(
-            text = userName,
-            fontSize = 22.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = GlimpseNavy,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-
-        Spacer(modifier = Modifier.height(2.dp))
-
-        Text(
-            text = "\u201CSame place, new memories.\u201D",
-            fontSize = 12.sp,
-            color = GlimpseTextGray.copy(alpha = 0.85f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Spacer(Modifier.weight(1f))
+        Surface(color = GlimpseWhite.copy(alpha = 0.95f), shape = RoundedCornerShape(28.dp), shadowElevation = 3.dp) {
+            Row(Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                NotificationButton(hasUnreadNotifications, onNotifications)
+                ProfileButton(profilePhotoUrl, onProfile)
+            }
+        }
     }
 }
 
@@ -829,34 +772,26 @@ private fun MapControls(
     onNavigation: () -> Unit,
     onLayers: () -> Unit
 ) {
-    Surface(
-        shape = RoundedCornerShape(50),
-        color = GlimpseWhite.copy(alpha = 0.96f),
-        shadowElevation = 6.dp
-    ) {
-        Column(
-            modifier = Modifier.padding(2.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Surface(
+            modifier = Modifier.clip(RoundedCornerShape(28.dp)).clickable(role = Role.Button, onClick = onNavigation),
+            shape = RoundedCornerShape(28.dp), color = Color(0xFF142238), shadowElevation = 4.dp
         ) {
-            MapControlButton(
-                icon = Icons.Outlined.NearMe,
-                contentDescription = "Safe Journey",
-                tint = GlimpseBlue,
-                onClick = onNavigation
-            )
-            MapControlButton(
-                icon = Icons.Outlined.Layers,
-                contentDescription = if (peopleVisible) "Hide people on map" else "Show people on map",
-                tint = if (peopleVisible) GlimpseNavy else GlimpseTextGray,
-                onClick = onLayers
-            )
-            MapControlButton(
-                icon = Icons.Outlined.GpsFixed,
-                contentDescription = "My location",
-                tint = GlimpseNavy,
-                onClick = onMyLocation
-            )
+            Row(Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(Icons.Outlined.Shield, null, tint = Color(0xFF96D6FF), modifier = Modifier.size(20.dp))
+                Text("Safe Journey", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        Surface(shape = CircleShape, color = GlimpseWhite.copy(alpha = 0.96f), shadowElevation = 4.dp) {
+            MapControlButton(Icons.Outlined.Layers,
+                if (peopleVisible) "Hide people on map" else "Show people on map",
+                if (peopleVisible) GlimpseBlue else GlimpseTextGray, onLayers)
+        }
+        Surface(shape = CircleShape, color = GlimpseWhite.copy(alpha = 0.96f), shadowElevation = 4.dp) {
+            MapControlButton(Icons.Outlined.GpsFixed, "My location", GlimpseBlue, onMyLocation)
         }
     }
 }
@@ -917,7 +852,7 @@ private fun HomeBottomSheet(
     ) {
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text("Your circle", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GlimpseNavy)
+                Text("People", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = GlimpseNavy)
                 Text(
                     text = if (friends.isEmpty()) "Build your private circle" else "${friends.size} connected ${if (friends.size == 1) "person" else "people"}",
                     fontSize = 13.sp,
@@ -925,13 +860,13 @@ private fun HomeBottomSheet(
                 )
             }
             TextButton(onClick = onViewFriends) {
-                Text("View all", color = GlimpseBlue, fontWeight = FontWeight.SemiBold)
+                Text("Manage", color = GlimpseBlue, fontWeight = FontWeight.SemiBold)
             }
         }
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 100.dp)
+                .heightIn(min = 75.dp)
                 .horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -967,10 +902,10 @@ private fun HomeBottomSheet(
                         else -> GlimpseTheme.colors.offline
                     }
                 }
-                Column(modifier = Modifier.width(64.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Row(modifier = Modifier.width(160.dp).clip(RoundedCornerShape(20.dp)).background(GlimpseBlueSoft.copy(alpha = 0.55f)).padding(8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Box {
                         Surface(
-                            modifier = Modifier.size(56.dp),
+                            modifier = Modifier.size(44.dp),
                             shape = CircleShape,
                             color = GlimpseBlueSoft,
                             border = BorderStroke(
@@ -1004,7 +939,7 @@ private fun HomeBottomSheet(
                             )
                         }
                     }
-                    Spacer(Modifier.height(7.dp))
+                    Column(Modifier.weight(1f)) {
                     Text(
                         text = displayName,
                         fontSize = 12.sp,
@@ -1014,6 +949,7 @@ private fun HomeBottomSheet(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(text = status, fontSize = 10.sp, color = GlimpseTextGray, maxLines = 1)
+                    }
                 }
             }
         }
