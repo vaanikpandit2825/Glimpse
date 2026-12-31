@@ -2,6 +2,7 @@ package com.example.glimpse.auth
 
 import com.example.glimpse.firebase.FirebaseRepository
 import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.UserProfileChangeRequest
 import com.google.firebase.database.FirebaseDatabase
 import com.example.glimpse.firebase.FCMTokenRepository
 import com.example.glimpse.firebase.GlimpseDatabase
@@ -11,8 +12,8 @@ class AuthRepository {
 
     private val auth = FirebaseAuth.getInstance()
 
-    private val database = 
-GlimpseDatabase.instance
+    private val database =
+        GlimpseDatabase.instance
 
     private val firebaseRepository=FirebaseRepository()
 
@@ -33,15 +34,35 @@ GlimpseDatabase.instance
         )
             .addOnSuccessListener { result ->
 
-                val uid = result.user?.uid
-
-                if (uid == null) {
+                val user = result.user
+                if (user == null) {
                     onFailure(Exception("Firebase created the account but returned no user ID"))
                     return@addOnSuccessListener
                 }
+                val uid = user.uid
 
-                result.user?.sendEmailVerification()
-                    ?.addOnFailureListener {
+                if (EmailOtpBackend.isEnabledForProject()) {
+                    val profileUpdate = UserProfileChangeRequest.Builder()
+                        .setDisplayName(name.trim().take(80))
+                        .build()
+                    user.updateProfile(profileUpdate)
+                        .addOnSuccessListener {
+                            if (auth.currentUser?.uid == uid) {
+                                onSuccess()
+                            } else {
+                                onFailure(Exception("Your account was created. Sign in to continue verification."))
+                            }
+                        }
+                        .addOnFailureListener { exception ->
+                            if (auth.currentUser?.uid == uid) auth.signOut()
+                            Diag.fail("signup.authProfile", exception)
+                            onFailure(accountCreatedButSetupFailed(exception))
+                        }
+                    return@addOnSuccessListener
+                }
+
+                user.sendEmailVerification()
+                    .addOnFailureListener {
                         android.util.Log.w("GLIMPSE_AUTH", "Verification email could not be sent")
                     }
 
@@ -93,10 +114,6 @@ GlimpseDatabase.instance
             }
     }
 
-    /**
-     * The Firebase account exists but the profile or ID step failed. Retrying signup would say the
-     * email is already in use, so tell the person to log in: login repairs the profile.
-     */
     private fun accountCreatedButSetupFailed(cause: Exception) = Exception(
         "Your account was created, but setting up your profile failed. Log in with the same email and password to finish setup.",
         cause
@@ -114,7 +131,10 @@ GlimpseDatabase.instance
         )
             .addOnSuccessListener { result ->
                 Diag.ok("login")
-                // Repairs an account whose signup was interrupted. Never blocks or fails the login.
+                if (EmailOtpBackend.isEnabledForProject()) {
+                    onSuccess()
+                    return@addOnSuccessListener
+                }
                 result.user?.uid?.let { uid ->
                     firebaseRepository.ensureProfile(
                         uid = uid,
@@ -145,6 +165,74 @@ GlimpseDatabase.instance
     }
 
 
+    fun completeVerifiedAccountSetup(
+        onSuccess: () -> Unit,
+        onFailure: (Exception) -> Unit
+    ) {
+        if (!EmailOtpBackend.isEnabledForProject()) {
+            onFailure(Exception("Email OTP is not enabled for this project."))
+            return
+        }
+        val user = auth.currentUser
+        if (user == null || user.email.isNullOrBlank()) {
+            onFailure(Exception("Please sign in again."))
+            return
+        }
+        val uid = user.uid
+        val email = user.email
+        fun sameAccount(): Boolean =
+            auth.currentUser?.uid == uid && auth.currentUser?.email == email
+
+        fun finish() {
+            if (sameAccount()) onSuccess()
+            else onFailure(Exception("Your account has changed. Sign in again."))
+        }
+
+        user.reload()
+            .addOnSuccessListener reloadSuccess@{
+                if (!sameAccount() || auth.currentUser?.isEmailVerified != true) {
+                    onFailure(Exception("Verify your email before continuing."))
+                    return@reloadSuccess
+                }
+                user.getIdToken(true)
+                    .addOnSuccessListener tokenSuccess@{ token ->
+                        if (!sameAccount() || token.claims["email_verified"] != true) {
+                            onFailure(Exception("Unable to confirm email verification. Try again."))
+                            return@tokenSuccess
+                        }
+
+                        firebaseRepository.ensureProfile(
+                            uid = uid,
+                            fallbackName = user.displayName.orEmpty(),
+                            onSuccess = {
+                                if (!sameAccount()) {
+                                    onFailure(Exception("Your account has changed. Sign in again."))
+                                } else {
+                                    fcmTokenRepository.registerCurrentDevice(
+                                        onSuccess = { finish() },
+                                        onFailure = { exception ->
+                                            Diag.fail("auth.verified.fcm", exception)
+                                            finish()
+                                        }
+                                    )
+                                }
+                            },
+                            onFailure = { exception ->
+                                Diag.fail("auth.verified.profile", exception)
+                                onFailure(
+                                    Exception(
+                                        "Your email is verified, but setting up your profile failed. Try again.",
+                                        exception
+                                    )
+                                )
+                            }
+                        )
+                    }
+                    .addOnFailureListener { onFailure(it) }
+            }
+            .addOnFailureListener { onFailure(it) }
+    }
+
     fun sendPasswordReset(
         email: String,
         onSuccess: () -> Unit,
@@ -157,7 +245,6 @@ GlimpseDatabase.instance
 
     fun isEmailVerified(): Boolean = auth.currentUser?.isEmailVerified == true
 
-    /** Reloads the user from Firebase so a freshly clicked verification link is noticed. */
     fun refreshEmailVerified(onResult: (Boolean) -> Unit) {
         val user = auth.currentUser
         if (user == null) {
@@ -173,6 +260,10 @@ GlimpseDatabase.instance
         onSuccess: () -> Unit,
         onFailure: (Exception) -> Unit
     ) {
+        if (EmailOtpBackend.isEnabledForProject()) {
+            onFailure(Exception("Use the email verification code instead."))
+            return
+        }
         val user = auth.currentUser
         if (user == null) {
             onFailure(Exception("You are not logged in"))
@@ -183,7 +274,6 @@ GlimpseDatabase.instance
             .addOnFailureListener { onFailure(it) }
     }
 
-    /** Removes this device's push token first so a logged-out phone stops receiving alerts. */
     fun signOut(onDone: () -> Unit) {
         fcmTokenRepository.removeCurrentDeviceToken(
             onSuccess = {
@@ -197,12 +287,6 @@ GlimpseDatabase.instance
         )
     }
 
-    /**
-     * Permanently deletes the account. Requires the current password (re-authentication).
-     * Removes the data this user owns, then the Firebase Auth user.
-     * Known limitation: group, SOS-history and emergency-contact records that other users also
-     * hold are not removed from the client; they need a server-side cleanup job.
-     */
     fun deleteAccount(
         password: String,
         onSuccess: () -> Unit,
@@ -219,23 +303,15 @@ GlimpseDatabase.instance
 
         user.reauthenticate(credential)
             .addOnSuccessListener {
-                // Best effort: if any part of this cleanup is refused, the account is still deleted below.
                 cleanupOwnedData(uid) { wipeAccount(user, uid, onSuccess, onFailure) }
             }
             .addOnFailureListener { onFailure(it) }
     }
 
-    /**
-     * Removes groups and meet-ups the user created and their finished SOS history. An ACTIVE SOS
-     * event is left alone because the rules do not allow deleting one. Groups the user only joined,
-     * emergency-contact records and the reserved GLIMPSE ID are not removed here.
-     */
     private fun cleanupOwnedData(uid: String, done: () -> Unit) {
-        // First stop treating this account as an emergency contact anywhere (best effort).
         cancelEmergencyContacts { cleanupGroupsAndHistory(uid, done) }
     }
 
-    /** Marks every live emergency-contact link this user is part of as cancelled. */
     private fun cancelEmergencyContacts(done: () -> Unit) {
         val repo = com.example.glimpse.firebase.EmergencyContactRepository()
         repo.load(
@@ -272,7 +348,7 @@ GlimpseDatabase.instance
             val groupIds = if (groupsTask.isSuccessful) groupsTask.result.children.mapNotNull { it.key } else emptyList()
             val meetupIds = if (meetupsTask.isSuccessful) meetupsTask.result.children.mapNotNull { it.key } else emptyList()
             val lookups = groupIds.map { database.getReference("groups").child(it).get() } +
-                meetupIds.map { database.getReference("meetups").child(it).get() }
+                    meetupIds.map { database.getReference("meetups").child(it).get() }
             com.google.android.gms.tasks.Tasks.whenAllComplete(lookups).addOnCompleteListener {
                 lookups.forEachIndexed { i, task ->
                     if (!task.isSuccessful) return@forEachIndexed
@@ -302,37 +378,35 @@ GlimpseDatabase.instance
         run {
             run {
                 database.getReference("profiles").child(uid).child("glimpseId").get().addOnCompleteListener { idTask ->
-                val glimpseId = if (idTask.isSuccessful) idTask.result.getValue(String::class.java) else null
-                database.getReference("connections").child(uid).get()
-                    .addOnSuccessListener { snapshot ->
-                        val updates = HashMap<String, Any?>()
-                        snapshot.children.forEach { child ->
-                            val other = child.key ?: return@forEach
-                            updates["connections/$uid/$other"] = null
-                            updates["connections/$other/$uid"] = null
-                        }
-                        listOf("users", "profiles", "fcmTokens", "SavedPlaces", "locations", "privacy", "trips", "placeAlerts", "journeys", "speedAlerts", "userMeetups")
-                            .forEach { updates["$it/$uid"] = null }
+                    val glimpseId = if (idTask.isSuccessful) idTask.result.getValue(String::class.java) else null
+                    database.getReference("connections").child(uid).get()
+                        .addOnSuccessListener { snapshot ->
+                            val updates = HashMap<String, Any?>()
+                            snapshot.children.forEach { child ->
+                                val other = child.key ?: return@forEach
+                                updates["connections/$uid/$other"] = null
+                                updates["connections/$other/$uid"] = null
+                            }
+                            listOf("users", "profiles", "fcmTokens", "SavedPlaces", "locations", "privacy", "trips", "placeAlerts", "journeys", "speedAlerts", "userMeetups")
+                                .forEach { updates["$it/$uid"] = null }
 
-                        val removeData = {
-                            database.reference.updateChildren(updates)
-                                .addOnSuccessListener {
-                                    user.delete()
-                                        .addOnSuccessListener { onSuccess() }
-                                        .addOnFailureListener { onFailure(it) }
-                                }
-                                .addOnFailureListener { onFailure(it) }
+                            val removeData = {
+                                database.reference.updateChildren(updates)
+                                    .addOnSuccessListener {
+                                        user.delete()
+                                            .addOnSuccessListener { onSuccess() }
+                                            .addOnFailureListener { onFailure(it) }
+                                    }
+                                    .addOnFailureListener { onFailure(it) }
+                            }
+                            if (glimpseId.isNullOrBlank()) {
+                                removeData()
+                            } else {
+                                database.getReference("glimpseIds").child(glimpseId).removeValue()
+                                    .addOnCompleteListener { removeData() }
+                            }
                         }
-                        if (glimpseId.isNullOrBlank()) {
-                            removeData()
-                        } else {
-                            // Free the reserved ID so it cannot be squatted forever. Separate and best effort:
-                            // if the rules do not allow it yet, deleting the account must still work.
-                            database.getReference("glimpseIds").child(glimpseId).removeValue()
-                                .addOnCompleteListener { removeData() }
-                        }
-                    }
-                    .addOnFailureListener { onFailure(it) }
+                        .addOnFailureListener { onFailure(it) }
                 }
             }
         }
