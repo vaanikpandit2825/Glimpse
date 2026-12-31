@@ -16,6 +16,7 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.example.glimpse.auth.EmailOtpBackend
 import com.example.glimpse.MainActivity
 import com.example.glimpse.R
 import com.google.firebase.auth.FirebaseAuth
@@ -81,7 +82,9 @@ class GlimpseMessagingService : FirebaseMessagingService() {
             )
             return
         }
-        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val user = FirebaseAuth.getInstance().currentUser ?: return
+        if (EmailOtpBackend.isEnabledForProject() && !user.isEmailVerified) return
+        val uid = user.uid
         GlimpseDatabase.instance
             .getReference("fcmTokens")
             .child(uid)
@@ -98,6 +101,9 @@ class GlimpseMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         if (isEmulatorBuild()) return
+        if (EmailOtpBackend.isEnabledForProject() &&
+            FirebaseAuth.getInstance().currentUser?.isEmailVerified != true
+        ) return
         when (message.data["type"].orEmpty()) {
             "SOS_CALL" -> {
                 SosIncomingCallNotification.show(
@@ -269,12 +275,12 @@ class GlimpseMessagingService : FirebaseMessagingService() {
         createNotificationChannels()
         val c = java.util.Calendar.getInstance()
         val quiet = message.data["urgent"] != "1" &&
-            com.example.glimpse.Location.SharingPreferences.isQuietHoursEnabled(this) &&
-            com.example.glimpse.domain.QuietHours.isQuiet(
-                c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE),
-                com.example.glimpse.Location.SharingPreferences.quietStartMinute(this),
-                com.example.glimpse.Location.SharingPreferences.quietEndMinute(this)
-            )
+                com.example.glimpse.Location.SharingPreferences.isQuietHoursEnabled(this) &&
+                com.example.glimpse.domain.QuietHours.isQuiet(
+                    c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE),
+                    com.example.glimpse.Location.SharingPreferences.quietStartMinute(this),
+                    com.example.glimpse.Location.SharingPreferences.quietEndMinute(this)
+                )
         val notificationId = (
                 message.messageId
                     ?: System.currentTimeMillis().toString()
