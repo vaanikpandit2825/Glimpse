@@ -138,7 +138,7 @@ fun EmergencyCallConsent(verifiedPhone: String) {
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = message,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = if (isError) {
                         if (c.isDark) c.safety else Color(0xFFD32F2F)
                     } else {
@@ -172,7 +172,7 @@ private fun EmergencyConsentRow(
         Column(modifier = Modifier.weight(1f)) {
             Text(text = title, fontSize = 16.sp, color = blue)
             Spacer(Modifier.height(4.dp))
-            Text(text = description, fontSize = 12.sp, color = if (c.isDark) c.textSecondary else Color.Gray)
+            Text(text = description, fontSize = 13.sp, color = if (c.isDark) c.textSecondary else Color.Gray)
         }
         Spacer(Modifier.width(12.dp))
         Switch(
