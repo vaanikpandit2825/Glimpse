@@ -1,5 +1,7 @@
 package com.example.glimpse.ui.designsystem
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +23,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,30 +42,31 @@ fun GlimpseTopBar(
 ) {
     val c = GlimpseTheme.colors
     val haptics = rememberGlimpseHaptics()
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(horizontal = 4.dp)
-            .padding(top = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
+    Column(
+        modifier = modifier.fillMaxWidth().statusBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        if (onBack != null) {
-            IconButton(onClick = { haptics.tick(); onBack() }, modifier = Modifier.size(48.dp)) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back", tint = c.textPrimary)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (onBack != null) {
+                IconButton(
+                    onClick = { haptics.tick(); onBack() },
+                    modifier = Modifier.size(48.dp).clip(CircleShape).background(c.surface.copy(alpha = 0.9f))
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back", tint = c.textPrimary)
+                }
             }
-        } else {
-            Box(Modifier.size(width = 16.dp, height = 48.dp))
+            Box(Modifier.weight(1f))
+            Row(verticalAlignment = Alignment.CenterVertically, content = actions)
         }
         Text(
             text = title,
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.displaySmall,
             color = c.textPrimary,
-            maxLines = 1,
+            maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f).semantics { heading() }
+            modifier = Modifier.semantics { heading() }
         )
-        Row(verticalAlignment = Alignment.CenterVertically, content = actions)
     }
 }
 
@@ -96,8 +101,9 @@ fun GlimpseScaffold(
     content: @Composable (PaddingValues) -> Unit,
 ) {
     Scaffold(
-        modifier = modifier.fillMaxSize(),
-        containerColor = GlimpseTheme.colors.canvas,
+        modifier = modifier.fillMaxSize().background(coastalCanvasBrush()),
+        containerColor = Color.Transparent,
+        contentColor = GlimpseTheme.colors.textPrimary,
         contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
         topBar = { GlimpseTopBar(title = title, onBack = onBack, actions = actions) },
         bottomBar = bottomBar,
