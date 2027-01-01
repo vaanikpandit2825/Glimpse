@@ -15,6 +15,43 @@ const validUid = uid => typeof uid === "string" && /^[A-Za-z0-9_-]{1,128}$/.test
 const validEmail = email => typeof email === "string" && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 const normalizedEmail = email => email.trim().toLowerCase();
 
+const safeProviderReasons = new Set([
+  "PERMISSION_DENIED", "UNAUTHENTICATED", "INVALID_ARGUMENT", "RESOURCE_EXHAUSTED",
+  "FAILED_PRECONDITION", "INTERNAL", "NOT_FOUND", "UNAVAILABLE", "SERVICE_DISABLED",
+  "API_KEY_INVALID", "API_KEY_SERVICE_BLOCKED", "CONFIGURATION_NOT_FOUND",
+  "OPERATION_NOT_ALLOWED", "EMAIL_NOT_FOUND", "INVALID_EMAIL", "INVALID_ID_TOKEN",
+  "USER_DISABLED", "INVALID_OOB_CODE", "EXPIRED_OOB_CODE", "PROJECT_NOT_FOUND",
+  "TOO_MANY_ATTEMPTS_TRY_LATER", "INSUFFICIENT_PERMISSION",
+  "invalid_grant", "invalid_scope", "unauthorized_client", "invalid_client",
+  "unauthorized", "invalid_parameter", "missing_parameter", "permission_denied",
+  "not_enough_credits", "document_not_found", "account_under_validation",
+  "method_not_allowed", "out_of_range", "duplicate_parameter"
+]);
+
+export function otpTrace(step, status, reason) {
+  const fields = { step };
+  if (Number.isInteger(status)) fields.httpStatus = status;
+  if (safeProviderReasons.has(reason)) fields.reason = reason;
+  console.log("[GLIMPSE_OTP]", JSON.stringify(fields));
+}
+
+export async function otpHttp(step, response) {
+  let reason;
+  if (!response.ok) {
+    try {
+      const body = await response.json();
+      const candidates = [
+        body?.code, body?.error?.status,
+        typeof body?.error?.message === "string" ? body.error.message.split(/[:\\s]/, 1)[0] : null,
+        typeof body?.error === "string" ? body.error : null,
+        ...(Array.isArray(body?.error?.details) ? body.error.details.map(item => item?.reason) : [])
+      ];
+      reason = candidates.find(candidate => safeProviderReasons.has(candidate));
+    } catch {}
+  }
+  otpTrace(step, response.status, reason);
+}
+
 function randomOtp() {
   const sample = new Uint32Array(1);
   const limit = Math.floor(4294967296 / 1000000) * 1000000;
@@ -65,9 +102,15 @@ export function createEmailOtpService({env, projectId, databaseUrl, accessToken,
     const response = await fetcher(`${databaseUrl}/${path}.json`, {
       headers: {Authorization:`Bearer ${accessToken}`,"X-Firebase-ETag":"true"},
     });
-    if (!response.ok) throw new Error("OTP state unavailable");
+    if (!response.ok) {
+      await otpHttp("rtdb_read_failed", response);
+      throw new Error("OTP state unavailable");
+    }
     const etag = response.headers.get("etag");
-    if (!etag) throw new Error("OTP state version unavailable");
+    if (!etag) {
+      otpTrace("rtdb_etag_missing");
+      throw new Error("OTP state version unavailable");
+    }
     return {value:await response.json(),etag};
   }
 
@@ -78,7 +121,10 @@ export function createEmailOtpService({env, projectId, databaseUrl, accessToken,
       body:JSON.stringify(value),
     });
     if (response.status === 412) return false;
-    if (!response.ok) throw new Error("OTP state write failed");
+    if (!response.ok) {
+      await otpHttp("rtdb_write_failed", response);
+      throw new Error("OTP state write failed");
+    }
     return true;
   }
 
@@ -110,10 +156,14 @@ export function createEmailOtpService({env, projectId, databaseUrl, accessToken,
       body:JSON.stringify({requestType:"VERIFY_EMAIL",email,returnOobLink:true}),
       signal:AbortSignal.timeout(15000),
     });
+    await otpHttp("firebase_oob_response", response);
     if (!response.ok) throw new Error("Firebase verification code could not be created");
     const data = await response.json();
     const oobCode = data.oobCode || (data.oobLink ? new URL(data.oobLink).searchParams.get("oobCode") : null);
-    if (typeof oobCode !== "string" || !oobCode || oobCode.length > 4096) throw new Error("Firebase verification code missing");
+    if (typeof oobCode !== "string" || !oobCode || oobCode.length > 4096) {
+      otpTrace("firebase_oob_missing");
+      throw new Error("Firebase verification code missing");
+    }
     return oobCode;
   }
 
@@ -130,6 +180,7 @@ export function createEmailOtpService({env, projectId, databaseUrl, accessToken,
       }),
       signal:AbortSignal.timeout(15000),
     });
+    await otpHttp("brevo_send_response", response);
     if (!response.ok) throw new Error("Email delivery was not confirmed");
   }
 
@@ -144,6 +195,7 @@ export function createEmailOtpService({env, projectId, databaseUrl, accessToken,
     const day = dayOf(ts);
     const id = crypto.randomUUID();
     let reserved = false;
+    otpTrace("rtdb_reserve_start");
     for (let retry=0;retry<8;retry++) {
       const current = await read(path);
       const previous = current.value || {};
@@ -155,21 +207,30 @@ export function createEmailOtpService({env, projectId, databaseUrl, accessToken,
       if (await compareSet(path,current.etag,next)) { reserved=true; break; }
     }
     if (!reserved) return result(409,{error:"Another verification request is in progress. Try again shortly."});
+    let phase = "quota";
+    otpTrace("rtdb_reserve_ok");
     try {
       if (!await quota(`emailOtpQuotas/email/${emailHash}`,MAX_DAILY_EMAIL,day) ||
           !await quota("emailOtpQuotas/global",MAX_DAILY_GLOBAL,day)) {
         await changeChallenge(path,id,s=>({...s,status:"locked"}));
         return result(429,{error:"Daily verification email limit reached. Try again tomorrow."});
       }
+      phase = "firebase_oob";
+      otpTrace("firebase_oob_start");
       const otp = randomOtp();
       const firebaseCode = await firebaseAction(email);
+      phase = "challenge_activation";
       const encrypted = await seal(firebaseCode,bind(uid,emailHash,id));
       const digest = await codeHash(uid,emailHash,id,otp);
       const activated = await changeChallenge(path,id,s=>s.status==="sending" && s.expiresAt>now()?{...s,status:"active",digest,encrypted}:null);
       if (!activated) return result(409,{error:"This code was replaced. Request another code."});
+      phase = "brevo_send";
+      otpTrace("brevo_send_start");
       await sendEmail(email,otp);
+      otpTrace("delivery_accepted");
       return result(200,{sent:true,expiresInSeconds:Math.max(0,Math.floor((ts+TTL_MS-now())/1000)),resendAfterSeconds:Math.max(0,Math.ceil((ts+COOLDOWN_MS-now())/1000))});
     } catch {
+      otpTrace("send_failed_" + phase);
       return result(502,{error:"Unable to confirm email delivery. Check your inbox or try again after the cooldown."});
     }
   }
@@ -207,6 +268,7 @@ export function createEmailOtpService({env, projectId, databaseUrl, accessToken,
           body:JSON.stringify({oobCode:firebaseCode}),
           signal:AbortSignal.timeout(15000),
         });
+        await otpHttp("firebase_apply_response", response);
         if (!response.ok) throw new Error("Verification did not complete");
         const verified = await response.json();
         if (verified.localId !== uid || normalizedEmail(verified.email || "") !== normalizedEmail(user.email) ||
