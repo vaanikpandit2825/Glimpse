@@ -268,7 +268,7 @@ class LocationSharingService : Service() {
             .setContentText(
                 when {
                     SharingPreferences.isBackgroundSharingEnabled(this) -> "Your approved connections can see where you are."
-                    com.example.glimpse.journey.JourneyEngine.isActive() -> "Your chosen contacts are told when you arrive."
+                    com.example.glimpse.journey.JourneyEngine.isActive() -> "Journey updates need a connection; contact delivery is not guaranteed."
                     com.example.glimpse.trips.TripSession.isActive() -> "Trip stats stay private. Your location is not being shared."
                     com.example.glimpse.timeline.TimelineStore.isEnabled(this) -> "Stays on this phone. Not uploaded or shared."
                     else -> "Used only for the alerts you turned on."
