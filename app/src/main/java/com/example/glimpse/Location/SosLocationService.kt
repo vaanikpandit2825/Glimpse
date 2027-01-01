@@ -15,6 +15,9 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
+import com.example.glimpse.domain.FixTiming
+import com.example.glimpse.firebase.ServerClock
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import com.example.glimpse.MainActivity
@@ -91,6 +94,8 @@ class SosLocationService : Service() {
     private var uploadInProgress = false
     private var sessionGeneration = 0L
     private var lastUploadedTimestamp = 0L
+    private var lastUploadedFixElapsed = 0L
+    private var acceptFixAfter = 0L
     private var latestLocation: Location? = null
     private var uploadFailed = false
     private var lastNotificationMessage = ""
@@ -197,9 +202,13 @@ class SosLocationService : Service() {
                 if (stopping || generation != sessionGeneration) {
                     return
                 }
+                val wasConnected = connected
                 connected = snapshot.getValue(Boolean::class.java) == true
-                if (connected && eventActive) {
-                    uploadLatestLocation()
+                if (connected != wasConnected) {
+                    // Require a newly acquired fix after reconnect, never replay a cached
+                    // pre-disconnection location as current.
+                    latestLocation = null
+                    acceptFixAfter = SystemClock.elapsedRealtime()
                 }
                 refreshNotification()
             }
@@ -208,6 +217,7 @@ class SosLocationService : Service() {
                     return
                 }
                 connected = false
+                latestLocation = null
                 refreshNotification()
             }
         }
@@ -288,8 +298,8 @@ class SosLocationService : Service() {
                     if (!hasLocationPermission(this)) {
                         stopTrackingService()
                     } else if (isValidLocation(location)) {
-                        val previousTimestamp = latestLocation?.time ?: 0L
-                        if (location.time > previousTimestamp) {
+                        val previousElapsed = latestLocation?.let(::fixElapsed) ?: 0L
+                        if (fixElapsed(location) > previousElapsed && fixElapsed(location) >= acceptFixAfter) {
                             latestLocation = Location(location)
                             uploadLatestLocation()
                             refreshNotification()
@@ -305,16 +315,13 @@ class SosLocationService : Service() {
             refreshNotification()
         }
     }
-    private fun isValidLocation(location: Location): Boolean {
-        val now = System.currentTimeMillis()
-        return location.latitude.isFinite() &&
-                location.longitude.isFinite() &&
-                location.latitude in -90.0..90.0 &&
-                location.longitude in -180.0..180.0 &&
-                location.time > 0L &&
-                location.time <= now + 30000L &&
-                now - location.time <= LOCATION_MAX_AGE
-    }
+    private fun fixElapsed(location: Location) = location.elapsedRealtimeNanos / 1_000_000L
+
+    private fun isValidLocation(location: Location): Boolean =
+        location.latitude.isFinite() && location.longitude.isFinite() &&
+            location.latitude in -90.0..90.0 && location.longitude in -180.0..180.0 &&
+            FixTiming.ageMillis(SystemClock.elapsedRealtime(), fixElapsed(location)) != null
+
     private fun uploadLatestLocation() {
         val ownerUid = senderUid ?: return
         val activeEventId = eventId ?: return
@@ -332,13 +339,12 @@ class SosLocationService : Service() {
             stopTrackingService()
             return
         }
-        if (
-            !isValidLocation(location) ||
-            location.time <= lastUploadedTimestamp
-        ) {
-            return
-        }
-        val timestamp = location.time
+        val capturedElapsed = fixElapsed(location)
+        if (!isValidLocation(location) || capturedElapsed < acceptFixAfter ||
+            capturedElapsed <= lastUploadedFixElapsed) return
+        val serverNow = ServerClock.synchronizedNow() ?: return
+        val timestamp = FixTiming.captureTime(serverNow, SystemClock.elapsedRealtime(), capturedElapsed) ?: return
+        if (timestamp <= lastUploadedTimestamp) return
         val generation = sessionGeneration
         uploadInProgress = true
         val reference = database.getReference("sosLocations")
@@ -362,6 +368,7 @@ class SosLocationService : Service() {
                 uploadInProgress = false
                 uploadFailed = false
                 lastUploadedTimestamp = timestamp
+                lastUploadedFixElapsed = capturedElapsed
                 refreshNotification()
                 uploadLatestLocation()
             }
@@ -381,10 +388,10 @@ class SosLocationService : Service() {
         if (stopping) {
             return
         }
-        val now = System.currentTimeMillis()
+        val now = SystemClock.elapsedRealtime()
         val message = when {
             !connected ->
-                "Offline. Location sharing will resume when connected."
+                "Offline — emergency location not updating. Retrying when connected."
             !eventActive ->
                 "Checking emergency status."
             !trackingStarted ->
@@ -393,8 +400,8 @@ class SosLocationService : Service() {
                 "Uploading emergency location."
             uploadFailed ->
                 "Location upload failed. Retrying when possible."
-            lastUploadedTimestamp > 0L &&
-                    now - lastUploadedTimestamp <= LOCATION_MAX_AGE ->
+            lastUploadedFixElapsed >= acceptFixAfter && lastUploadedFixElapsed > 0L &&
+                    now - lastUploadedFixElapsed <= LOCATION_MAX_AGE ->
                 "Recent emergency location uploaded."
             lastUploadedTimestamp > 0L ->
                 "Waiting for a new GPS location. Last update may be outdated."
@@ -463,6 +470,8 @@ class SosLocationService : Service() {
         uploadInProgress = false
         uploadFailed = false
         lastUploadedTimestamp = 0L
+        lastUploadedFixElapsed = 0L
+        acceptFixAfter = 0L
         lastNotificationMessage = ""
         latestLocation = null
         tracker?.stop()
