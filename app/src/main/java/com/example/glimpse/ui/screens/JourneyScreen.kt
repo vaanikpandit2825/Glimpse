@@ -64,6 +64,7 @@ fun JourneyScreen(navController: NavController) {
     val vm: JourneyViewModel = viewModel()
     val state by vm.state.collectAsState()
     val active by vm.active.collectAsState()
+    val syncMessage by vm.syncMessage.collectAsState()
     val context = LocalContext.current
     val c = GlimpseTheme.colors
     val timeFmt = DateFormat.getTimeInstance(DateFormat.SHORT)
@@ -75,27 +76,46 @@ fun JourneyScreen(navController: NavController) {
         }
     }
 
+    LaunchedEffect(active?.id, active?.overdueReported, active?.pendingStatus) {
+        if (active?.pendingStatus == null) vm.refreshHistory()
+    }
+
     GlimpseScaffold(title = "Safe Journey", onBack = { navController.popBackStack() }) { padding ->
         Column(
             Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp)
         ) {
             val a = active
+            syncMessage?.let {
+                Text(it, color = c.textSecondary, modifier = Modifier.padding(16.dp))
+            }
             if (a != null) {
                 SectionHeader("In progress")
                 GlimpseCard(modifier = Modifier.padding(horizontal = 16.dp)) {
                     Text("Heading to ${a.destinationName}", style = MaterialTheme.typography.titleLarge, color = c.textPrimary)
                     Spacer(Modifier.height(4.dp))
                     Text("Expected by ${timeFmt.format(Date(a.expectedBy))}", style = MaterialTheme.typography.bodyLarge, color = c.textSecondary)
-                    if (a.overdueReported) {
+                    val terminalPending = a.pendingStatus == "arrived" || a.pendingStatus == "cancelled"
+                    if (a.pendingStatus != null) {
+                        Spacer(Modifier.height(12.dp))
+                        val label = when (a.pendingStatus) {
+                            "arrived" -> "Arrival"
+                            "cancelled" -> "Cancellation"
+                            else -> "Overdue status"
+                        }
+                        InlineBanner(
+                            text = "$label saved on this device. Waiting for server confirmation; contact delivery is not confirmed.",
+                            tone = GlimpseTone.Neutral
+                        )
+                    } else if (a.overdueReported) {
                         Spacer(Modifier.height(12.dp))
                         InlineBanner(
-                            text = "You are past your expected time. Your contacts have been told.",
+                            text = "You are past your expected time. Status synced; contact delivery is not confirmed.",
                             tone = GlimpseTone.Safety
                         )
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        "Your contacts are told when you arrive, or if you have not arrived by the deadline. " +
+                        "GLIMPSE attempts to notify your selected contacts when you arrive or are overdue. " +
                             "Arrival is detected from your phone's location, so keep GLIMPSE allowed to run.",
                         style = MaterialTheme.typography.bodySmall,
                         color = c.textSecondary
@@ -104,6 +124,7 @@ fun JourneyScreen(navController: NavController) {
                     GlimpseButton(
                         text = "I have arrived safely",
                         onClick = { vm.arrivedManually(context) },
+                        enabled = !terminalPending,
                         leadingIcon = Icons.Rounded.CheckCircle,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -112,6 +133,7 @@ fun JourneyScreen(navController: NavController) {
                         text = "Cancel journey",
                         style = GlimpseButtonStyle.Secondary,
                         onClick = { vm.cancel(context) },
+                        enabled = !terminalPending,
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -180,7 +202,7 @@ fun JourneyScreen(navController: NavController) {
                 }
                 if (state.invisible) {
                     Text(
-                        "Invisible Mode is on. Your live location stays hidden, but the people you pick here will still get journey updates.",
+                        "Invisible Mode is on. Your live location stays hidden, but the people you pick here may still receive journey updates when the server can send them.",
                         style = MaterialTheme.typography.bodySmall,
                         color = c.textSecondary,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp)
