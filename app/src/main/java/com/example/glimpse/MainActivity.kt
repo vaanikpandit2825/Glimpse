@@ -95,9 +95,11 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         sosTrackingRecovery.start()
+        com.example.glimpse.journey.JourneyEngine.onResume(this)
     }
     override fun onPause() {
         sosTrackingRecovery.stop()
+        com.example.glimpse.journey.JourneyEngine.onPause()
         super.onPause()
     }
     override fun onNewIntent(intent: Intent) {
