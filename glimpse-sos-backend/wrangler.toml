@@ -18,7 +18,7 @@ workers_dev = true
 GLIMPSE_ENV = "staging"
 FIREBASE_PROJECT_ID = "glimpse-staging-28022505"
 FIREBASE_DATABASE_URL = "https://glimpse-staging-28022505-default-rtdb.asia-southeast1.firebasedatabase.app"
-EMAIL_OTP_ENABLED = "false"
+EMAIL_OTP_ENABLED = "true"
 SOS_LIVE_DELIVERY_ENABLED = "false"
 
 [env.staging.triggers]
