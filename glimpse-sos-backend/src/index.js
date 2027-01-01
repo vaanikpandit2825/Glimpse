@@ -12,7 +12,7 @@ import {
   isSpeedDuplicate, parseJourneyKey, sweepAction, validateMeetupRequest, meetupMatchesKind, planMeetupRecipients, meetupText } from "./alerts.mjs";
 import { planCreate, isAuthorizedRecipient } from "./sos.mjs";
 import { buildSignString, sha256Hex, photoUploadParams, signRateLimited } from "./photo.mjs";
-import { createEmailOtpService, otpConfigured } from "./emailOtp.mjs";
+import { createEmailOtpService, otpConfigured, otpTrace, otpHttp } from "./emailOtp.mjs";
 
 const EXPECTED_PROJECTS = Object.freeze({
   production: "glimpse-e0aab",
@@ -68,7 +68,7 @@ function createWorker(deployment) {
 
     const unsignedToken = [
       encodeText(JSON.stringify({ alg: "RS256", typ: "JWT" })),
-      encodeText({
+      encodeText(JSON.stringify({
         iss: serviceAccount.client_email,
         scope:
           "https://www.googleapis.com/auth/userinfo.email " +
@@ -78,7 +78,7 @@ function createWorker(deployment) {
         aud: serviceAccount.token_uri,
         iat: now,
         exp: now + 3600,
-      }),
+      })),
     ].join(".");
 
     const pem = serviceAccount.private_key
@@ -117,6 +117,7 @@ function createWorker(deployment) {
       }),
     });
 
+    if (forOtp) await otpHttp("google_oauth_response", response);
     if (!response.ok) {
       throw new Error("Google authentication failed");
     }
@@ -128,6 +129,13 @@ function createWorker(deployment) {
     }
 
     return result.access_token;
+  }
+
+  class StagingAccountAccessError extends Error {
+    constructor(message, status) {
+      super(message);
+      this.status = status;
+    }
   }
 
   async function verifyFirebaseIdToken(idToken, apiKey, returnUser = false) {
@@ -161,6 +169,7 @@ function createWorker(deployment) {
       }
     );
 
+    if (returnUser && deployment.environment === "staging") await otpHttp("firebase_identity_response", response);
     if (!response.ok) {
       throw new Error("Invalid or expired Firebase ID token");
     }
@@ -170,6 +179,15 @@ function createWorker(deployment) {
 
     if (!user?.localId || user.localId !== claims.sub) {
       throw new Error("Firebase user could not be verified");
+    }
+
+    if (deployment.environment === "staging") {
+      if (user.disabled === true) {
+        throw new StagingAccountAccessError("Unauthorized", 401);
+      }
+      if (!returnUser && (user.emailVerified !== true || claims.email_verified !== true)) {
+        throw new StagingAccountAccessError("Email verification required", 403);
+      }
     }
 
     return returnUser ? user : user.localId;
@@ -738,6 +756,9 @@ function createWorker(deployment) {
       const result = await handler(uid, body || {}, accessToken);
       return Response.json(result.body, { status: result.status });
     } catch (error) {
+      if (error instanceof StagingAccountAccessError) {
+        return Response.json({ error: error.message }, { status: error.status });
+      }
       console.error(`${label} failed:`, error instanceof Error ? error.message : "Unknown error");
       return Response.json({ error: `${label} failed` }, { status: 502 });
     }
@@ -839,11 +860,14 @@ function createWorker(deployment) {
     }
     const match = (request.headers.get("Authorization") || "").match(/^Bearer (.+)$/);
     if (!match) return Response.json({error:"Unauthorized"}, {status:401});
+    otpTrace(verify ? "verify_request" : "send_request");
     let user;
     try {
       user = await verifyFirebaseIdToken(match[1],env.FIREBASE_WEB_API_KEY,true);
       if (user.disabled === true) return Response.json({error:"Unauthorized"}, {status:401});
+      otpTrace("firebase_identity_ok");
     } catch {
+      otpTrace("firebase_identity_rejected");
       return Response.json({error:"Please sign in again."}, {status:401});
     }
     let code;
@@ -870,13 +894,20 @@ function createWorker(deployment) {
         return Response.json({error:"Invalid verification request"}, {status:400});
       }
     }
+    let phase = "service_account";
     try {
       const serviceAccount = await getServiceAccount(env);
+      otpTrace("service_account_ok");
+      phase = "google_oauth";
       const accessToken = await getGoogleAccessToken(serviceAccount,true);
+      otpTrace("google_oauth_ok");
+      phase = "otp_service";
       const service = createEmailOtpService({env,projectId:PROJECT_ID,databaseUrl:DATABASE_URL,accessToken});
       const outcome = verify ? await service.verify(user,code) : await service.send(user);
+      otpTrace(verify ? "verify_result" : "send_result", outcome.status);
       return Response.json(outcome.body,{status:outcome.status,headers:{"Cache-Control":"no-store"}});
     } catch {
+      otpTrace("backend_failed_" + phase);
       return Response.json({error:"Email verification is temporarily unavailable."},{status:502,headers:{"Cache-Control":"no-store"}});
     }
   }
@@ -955,6 +986,9 @@ function createWorker(deployment) {
 
           return Response.json(result.body, { status: result.status });
         } catch (error) {
+          if (error instanceof StagingAccountAccessError) {
+            return Response.json({ error: error.message }, { status: error.status });
+          }
           console.error(
             "SOS notification request failed:",
             error instanceof Error ? error.message : "Unknown error"
@@ -993,6 +1027,9 @@ function createWorker(deployment) {
           const result = await notifyPlaceAlert(senderUid, parsed.value, accessToken);
           return Response.json(result.body, { status: result.status });
         } catch (error) {
+          if (error instanceof StagingAccountAccessError) {
+            return Response.json({ error: error.message }, { status: error.status });
+          }
           console.error(
             "Place alert request failed:",
             error instanceof Error ? error.message : "Unknown error"
@@ -1027,6 +1064,9 @@ function createWorker(deployment) {
           const result = await notifyJourney(senderUid, parsed.value, accessToken);
           return Response.json(result.body, { status: result.status });
         } catch (error) {
+          if (error instanceof StagingAccountAccessError) {
+            return Response.json({ error: error.message }, { status: error.status });
+          }
           console.error(
             "Journey request failed:",
             error instanceof Error ? error.message : "Unknown error"
@@ -1061,6 +1101,9 @@ function createWorker(deployment) {
           const result = await notifySpeed(senderUid, parsed.value, accessToken);
           return Response.json(result.body, { status: result.status });
         } catch (error) {
+          if (error instanceof StagingAccountAccessError) {
+            return Response.json({ error: error.message }, { status: error.status });
+          }
           console.error(
             "Speed alert request failed:",
             error instanceof Error ? error.message : "Unknown error"
@@ -1095,6 +1138,9 @@ function createWorker(deployment) {
           const result = await notifyMeetup(senderUid, parsed.value, accessToken);
           return Response.json(result.body, { status: result.status });
         } catch (error) {
+          if (error instanceof StagingAccountAccessError) {
+            return Response.json({ error: error.message }, { status: error.status });
+          }
           console.error(
             "Meet-up request failed:",
             error instanceof Error ? error.message : "Unknown error"
