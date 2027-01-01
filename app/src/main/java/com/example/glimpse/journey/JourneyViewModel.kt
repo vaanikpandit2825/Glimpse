@@ -1,6 +1,7 @@
 package com.example.glimpse.journey
 
 import com.example.glimpse.firebase.ServerClock
+import com.example.glimpse.firebase.LocationConnectivity
 import android.content.Context
 import androidx.lifecycle.ViewModel
 import com.example.glimpse.Location.LocationSharingService
@@ -32,6 +33,7 @@ class JourneyViewModel : ViewModel() {
     private val _state = MutableStateFlow(JourneyUiState())
     val state: StateFlow<JourneyUiState> = _state.asStateFlow()
     val active: StateFlow<ActiveJourney?> = JourneyEngine.active
+    val syncMessage = JourneyEngine.syncMessage
 
     private var stopPrivacy: (() -> Unit)? = null
 
@@ -61,26 +63,35 @@ class JourneyViewModel : ViewModel() {
     }
 
     fun start(context: Context) {
+        JourneyEngine.restore(context)
         val s = _state.value
+        val owner = FirebaseAuth.getInstance().currentUser?.uid ?: return msg("Please sign in")
         val place = s.places.firstOrNull { it.id == s.selectedPlaceId }
         when {
-            JourneyEngine.isActive() -> return
+            s.starting || JourneyEngine.isActive() -> return
+            !LocationConnectivity.connected -> return msg("Connect to the internet before starting a journey")
             place == null -> return msg("Choose a destination first")
             s.selectedContacts.isEmpty() -> return msg("Choose at least one person to notify")
             !LocationSharingService.hasPermission(context) -> return msg("Allow location access first")
         }
         place ?: return
         _state.update { it.copy(starting = true) }
-        val expectedBy = ServerClock.now() + s.minutes * 60_000L
+        val now = ServerClock.synchronizedNow()
+        if (now == null) {
+            _state.update { it.copy(starting = false, message = "Waiting for server time. Try again shortly.") }
+            return
+        }
+        val expectedBy = now + s.minutes * 60_000L
         repository.start(
             NewJourney(place.name, place.latitude, place.longtitude, place.radius.coerceIn(100.0, 2000.0), expectedBy, s.selectedContacts)
         ) { id, error ->
             if (error != null || id == null) {
-                _state.update { it.copy(starting = false, message = "Could not start the journey. Try again") }
+                _state.update { it.copy(starting = false, message = "Journey start was not confirmed. Check your history before trying again.") }
             } else {
                 JourneyEngine.begin(
                     context,
-                    ActiveJourney(id, place.name, place.latitude, place.longtitude, place.radius.coerceIn(100.0, 2000.0), expectedBy)
+                    ActiveJourney(id, place.name, place.latitude, place.longtitude, place.radius.coerceIn(100.0, 2000.0), expectedBy),
+                    owner
                 )
                 _state.update { it.copy(starting = false, selectedContacts = emptySet()) }
                 refreshHistory()
